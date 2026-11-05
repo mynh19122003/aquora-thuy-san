@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý nước — Aquora</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    .params { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 480px) { .params { grid-template-columns: 1fr; } }
+    .water-grid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 48px; align-items: start; }
+    .water-grid > * { min-width: 0; }
+    @media (max-width: 900px) { .water-grid { grid-template-columns: 1fr; } }
+    .score { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+    .score b { font-family: var(--serif); font-weight: 500; font-size: 2.4rem; }
+  </style>
+</head>
+<body>
+<header id="site-header"></header>
+<main>
+  <div class="page-head"><div class="container">
+    <span class="eyebrow">Quản lý nước</span>
+    <h1>Kiểm tra chất lượng nước ao</h1>
+    <p class="lead">Nhập kết quả đo gần nhất. Hệ thống đối chiếu với ngưỡng an toàn của từng loài và gợi ý cách điều chỉnh. Nên đo pH và oxy 2 lần/ngày (6 giờ sáng và 14 giờ chiều), kiềm và khí độc 2–3 lần/tuần.</p>
+  </div></div>
+  <div class="page-body"><div class="container water-grid">
+    <form id="wf" class="card" novalidate>
+      <div class="field"><label for="wsp">Đối tượng nuôi</label><select id="wsp"></select></div>
+      <div class="params" id="params"></div>
+      <p class="hint">Số liệu đang điền là ví dụ. Thay bằng kết quả đo của ao bạn; ô để trống sẽ được bỏ qua.</p>
+    </form>
+    <div id="wres"></div>
+  </div></div>
+</main>
+<footer id="site-footer"></footer>
+<script src="/assets/app.js"></script>
+<script>
+  const PARAMS = [
+    { key: "temp", label: "Nhiệt độ", unit: "°C", step: "0.1" },
+    { key: "ph", label: "pH", unit: "", step: "0.1" },
+    { key: "alk", label: "Kiềm", unit: "mg/L", step: "1" },
+    { key: "do", label: "Oxy hoà tan", unit: "mg/L", step: "0.1" },
+    { key: "nh3", label: "NH₃", unit: "mg/L", step: "0.01" },
+    { key: "no2", label: "NO₂", unit: "mg/L", step: "0.1" },
+    { key: "sal", label: "Độ mặn", unit: "‰", step: "1" },
+  ];
+  // [min tốt, max tốt, min chấp nhận, max chấp nhận]; null = không giới hạn
+  const STD = {
+    "tom-the": { temp: [28, 32, 26, 34], ph: [7.5, 8.5, 7.2, 8.8], alk: [120, 180, 90, 220], do: [5, null, 4, null], nh3: [null, 0.1, null, 0.3], no2: [null, 1, null, 2], sal: [10, 25, 5, 35] },
+    "tom-su": { temp: [28, 30, 26, 33], ph: [7.5, 8.5, 7.2, 8.8], alk: [100, 150, 80, 200], do: [5, null, 4, null], nh3: [null, 0.1, null, 0.3], no2: [null, 1, null, 2], sal: [15, 25, 10, 35] },
+    "ca-tra": { temp: [26, 30, 24, 33], ph: [6.5, 8, 6, 8.5], alk: [60, 120, 40, 180], do: [3, null, 2, null], nh3: [null, 0.3, null, 0.5], no2: [null, 0.5, null, 1], sal: [0, 3, 0, 6] },
+    "ca-ro-phi": { temp: [25, 32, 22, 35], ph: [6.5, 8.5, 6, 9], alk: [50, 150, 30, 200], do: [4, null, 3, null], nh3: [null, 0.2, null, 0.5], no2: [null, 0.5, null, 1], sal: [0, 15, 0, 25] },
+  };
+  const FIX = {
+    temp: { low: ["Giữ mực nước sâu 1,2–1,5 m, che bạt hoặc nhà kính vào mùa lạnh, giảm thức ăn.", []], high: ["Tăng mực nước, che mát một phần ao, tăng quạt khí buổi trưa, giảm ăn cữ trưa.", ["vitamin-c-25"]] },
+    ph: { low: ["Bón vôi Dolomite vào buổi tối để nâng pH và kiềm.", ["voi-dolomite"]], high: ["Thay 20–30% nước, cấy vi sinh xử lý nước để giảm tảo, tránh bón vôi.", ["men-vi-sinh-nuoc"]] },
+    alk: { low: ["Bón vôi Dolomite và khoáng tạt vào ban đêm, lặp lại sau 2–3 ngày đến khi đạt.", ["voi-dolomite", "khoang-tat"]], high: ["Thay một phần nước ngọt, ngưng bón vôi và khoáng.", []] },
+    do: { low: ["Bật thêm quạt khí ngay, nhất là 0–6 giờ sáng. Trường hợp nổi đầu dùng oxy viên.", ["oxy-vien"]] },
+    nh3: { high: ["Giảm 30% thức ăn, siphon đáy, dùng vi sinh xử lý đáy và Zeolite hấp thụ khí độc.", ["men-vi-sinh-day", "zeolite-hat"]] },
+    no2: { high: ["Tăng quạt khí, cấy vi sinh xử lý nước, thay 20% nước. Bổ sung khoáng giúp giảm độc NO₂.", ["men-vi-sinh-nuoc", "khoang-tat"]] },
+    sal: { low: ["Bổ sung khoáng tạt để bù khoáng, hạn chế thay nước ngọt.", ["khoang-tat"]], high: ["Cấp thêm nước ngọt từ từ, mỗi ngày giảm không quá 2–3‰.", []] },
+  };
+  const SAMPLE = { temp: 31.5, ph: 8.9, alk: 95, do: 4.2, nh3: 0.05, no2: 0.6, sal: 15 };
+  const fmtN = (n) => String(n).replace(".", ",");
+  const rangeText = ([a, b]) => (a == null ? `< ${fmtN(b)}` : b == null ? `≥ ${fmtN(a)}` : `${fmtN(a)} – ${fmtN(b)}`);
+  function judge(v, [a, b, a2, b2]) {
+    const below = (l) => l != null && v < l, above = (l) => l != null && v > l;
+    if (below(a2) || above(b2)) return ["bad", below(a2) ? "low" : "high"];
+    if (below(a) || above(b)) return ["warn", below(a) ? "low" : "high"];
+    return ["ok", null];
+  }
+
+  loadCatalog().then(({ species, products }) => {
+    const P = Object.fromEntries(products.map((p) => [p.id, p]));
+    document.getElementById("wsp").innerHTML = Object.entries(species).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+    document.getElementById("params").innerHTML = PARAMS.map((p) => `<div><label for="w-${p.key}">${p.label}${p.unit ? ` <span class="muted">(${p.unit})</span>` : ""}</label><input id="w-${p.key}" type="number" inputmode="decimal" step="${p.step}" value="${SAMPLE[p.key]}"></div>`).join("");
+
+    const draw = () => {
+      const sp = document.getElementById("wsp").value, std = STD[sp];
+      const rows = PARAMS.map((p) => ({ p, raw: document.getElementById("w-" + p.key).value }))
+        .filter((r) => r.raw !== "" && !Number.isNaN(Number(r.raw)))
+        .map((r) => ({ ...r, v: Number(r.raw), j: judge(Number(r.raw), std[r.p.key]) }));
+      const bad = rows.filter((r) => r.j[0] === "bad").length, warn = rows.filter((r) => r.j[0] === "warn").length;
+      const state = !rows.length ? ["", "Chưa có số liệu", "Nhập ít nhất một chỉ tiêu để đánh giá."]
+        : bad ? ["bad", "Cần xử lý ngay", `${bad} chỉ tiêu vượt ngưỡng an toàn${warn ? `, ${warn} chỉ tiêu cần theo dõi` : ""}.`]
+        : warn ? ["warn", "Cần theo dõi", `${warn} chỉ tiêu lệch khỏi khoảng tối ưu.`]
+        : ["ok", "Môi trường tốt", "Tất cả chỉ tiêu đã nhập nằm trong khoảng tối ưu."];
+      const actions = rows.filter((r) => r.j[1] && FIX[r.p.key]?.[r.j[1]]).map((r) => ({ r, fix: FIX[r.p.key][r.j[1]] }));
+      const prodIds = [...new Set(actions.flatMap((a) => a.fix[1]))].filter((id) => P[id]);
+      const word = { ok: "Tốt", warn: "Theo dõi", bad: "Vượt ngưỡng" };
+      document.getElementById("wres").innerHTML = `<div class="card">
+        <span class="eyebrow">Đánh giá · ${esc(species[sp])}</span>
+        <div class="score"><span class="status-dot ${state[0]}" style="width:12px;height:12px"></span><b>${state[1]}</b></div><p class="muted">${state[2]}</p>
+        <div class="table-wrap"><table class="param-table"><thead><tr><th>Chỉ tiêu</th><th>Đo được</th><th>Khoảng tối ưu</th><th>Trạng thái</th></tr></thead><tbody>
+          ${rows.map(({ p, v, j }) => `<tr><td>${p.label}${p.unit ? ` <span class="muted small">${p.unit}</span>` : ""}</td><td>${fmtN(v)}</td><td>${rangeText(std[p.key])}</td><td><span class="status-dot ${j[0]}"></span>${word[j[0]]}${j[1] ? (j[1] === "low" ? " (thấp)" : " (cao)") : ""}</td></tr>`).join("")}
+        </tbody></table></div>
+        ${actions.length ? `<div class="result-block"><h3>Khuyến nghị điều chỉnh</h3><ul class="list-check">${actions.map((a) => `<li><strong>${a.r.p.label}:</strong> ${esc(a.fix[0])}</li>`).join("")}</ul></div>` : ""}
+        ${prodIds.length ? `<div class="result-block"><h3>Sản phẩm hỗ trợ</h3><div class="mini-products">${prodIds.map((id) => { const p = P[id]; return `<div class="mini-product"><div class="info"><strong>${esc(p.name)}</strong><span>${esc(p.unit)} · ${esc(p.dose)}</span></div><span class="price">${vnd(p.price)}</span><button class="btn ghost sm" onclick="addToCart('${p.id}', ${esc(JSON.stringify(p.name))})">Thêm</button></div>`; }).join("")}</div></div>` : ""}
+        ${bad ? `<div class="notice bad">Chỉ tiêu vượt ngưỡng kéo dài dễ làm vật nuôi sốc và phát bệnh. Nếu thấy tôm, cá nổi đầu hoặc bỏ ăn, hãy <a href="/chan-doan.html">gửi ảnh chẩn đoán</a>.</div>` : ""}
+      </div>`;
+    };
+    document.getElementById("wf").addEventListener("input", draw);
+    draw();
+  });
+</script>
+</body>
+</html>

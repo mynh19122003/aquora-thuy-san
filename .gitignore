@@ -1,0 +1,16 @@
+node_modules/
+.env
+data/*.json
+data/uploads/
+
+.vercel
+.env*
+
+# File build / tài li?u g?i khách (không dua lên git)
+*.apk
+*.exe
+*.zip
+*.docx
+app/dist/
+.claude/settings.local.json
+.DS_Store

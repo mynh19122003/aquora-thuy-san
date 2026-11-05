@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giỏ hàng — Aquora</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main>
+  <div class="page-head"><div class="container"><span class="eyebrow">Giỏ hàng</span><h1>Đơn hàng của bạn</h1></div></div>
+  <div class="page-body"><div class="container" id="cart-root"></div></div>
+</main>
+<footer id="site-footer"></footer>
+<script src="/assets/app.js"></script>
+<script>
+  const root = document.getElementById("cart-root");
+  let products = [];
+
+  loadCatalog().then((c) => { products = c.products; draw(); });
+
+  function draw() {
+    const lines = Cart.get().map((i) => ({ ...i, p: products.find((p) => p.id === i.id) })).filter((l) => l.p);
+    if (!lines.length) {
+      root.innerHTML = `<div class="result-empty"><h3>Giỏ hàng đang trống</h3><p class="muted">Chọn sản phẩm theo phác đồ hoặc chẩn đoán bệnh để nhận gợi ý phù hợp.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn" href="/san-pham.html">Xem sản phẩm</a><a class="btn ghost" href="/chan-doan.html">Chẩn đoán AI</a></div></div>`;
+      return;
+    }
+    const subtotal = lines.reduce((s, l) => s + l.p.price * l.qty, 0);
+    const shipping = subtotal >= 1000000 ? 0 : 30000;
+    root.innerHTML = `<div class="cart-grid">
+      <div>
+        ${lines.map((l) => `<div class="cart-line">
+          <div class="name"><strong>${esc(l.p.name)}</strong><span class="muted small">${esc(l.p.unit)} · ${vnd(l.p.price)}</span></div>
+          <div class="qty"><button data-dec="${l.id}">−</button><input value="${l.qty}" data-qty="${l.id}" inputmode="numeric"><button data-inc="${l.id}">+</button></div>
+          <span class="price">${vnd(l.p.price * l.qty)}</span>
+          <button class="remove" data-rm="${l.id}">Xoá</button>
+        </div>`).join("")}
+      </div>
+      <form class="card" id="checkout">
+        <h3>Thông tin giao hàng</h3>
+        <div class="field"><label>Họ tên <span class="req">*</span></label><input name="name" required autocomplete="name"></div>
+        <div class="field"><label>Số điện thoại <span class="req">*</span></label><input name="phone" type="tel" required autocomplete="tel"></div>
+        <div class="field"><label>Địa chỉ <span class="req">*</span></label><input name="address" required autocomplete="street-address"></div>
+        <div class="field"><label>Ghi chú</label><input name="note"></div>
+        <div class="summary-row"><span>Tạm tính</span><span>${vnd(subtotal)}</span></div>
+        <div class="summary-row"><span>Phí giao hàng</span><span>${shipping ? vnd(shipping) : "Miễn phí"}</span></div>
+        <div class="summary-row total"><span>Tổng cộng</span><span>${vnd(subtotal + shipping)}</span></div>
+        <p class="hint">Thanh toán khi nhận hàng (COD). Nhân viên sẽ gọi xác nhận đơn trước khi giao.</p>
+        <button class="btn" style="width:100%;margin-top:8px">Đặt hàng</button>
+      </form>
+    </div>`;
+  }
+
+  root.addEventListener("click", (e) => {
+    const d = e.target.dataset;
+    const qtyOf = (id) => Cart.get().find((i) => i.id === id)?.qty || 1;
+    if (d.inc) { Cart.update(d.inc, qtyOf(d.inc) + 1); draw(); }
+    if (d.dec) { Cart.update(d.dec, qtyOf(d.dec) - 1); draw(); }
+    if (d.rm) { Cart.remove(d.rm); draw(); }
+  });
+  root.addEventListener("change", (e) => {
+    const id = e.target.dataset.qty;
+    if (id) { Cart.update(id, parseInt(e.target.value, 10) || 1); draw(); }
+  });
+  root.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    if (!PHONE_RE.test(normalizePhone(data.phone))) return toast("Số điện thoại chưa đúng định dạng");
+    const r = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, items: Cart.get() }) });
+    const res = await r.json();
+    if (!r.ok) return toast(res.error || "Có lỗi, vui lòng thử lại");
+    Cart.clear();
+    root.innerHTML = `<div class="result-empty"><span class="eyebrow">Đặt hàng thành công</span><h2>Mã đơn ${esc(res.order.id)}</h2>
+      <p class="muted">Tổng cộng ${vnd(res.order.total)}. Nhân viên sẽ gọi đến ${esc(res.order.phone)} để xác nhận và hướng dẫn sử dụng.</p>
+      <a class="btn" href="/">Về trang chủ</a></div>`;
+  });
+</script>
+</body>
+</html>

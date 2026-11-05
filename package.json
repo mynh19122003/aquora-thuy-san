@@ -1,0 +1,22 @@
+{
+  "name": "aquora-thuy-san",
+  "version": "1.0.0",
+  "description": "Website chẩn đoán bệnh thuỷ sản bằng AI, quản lý nước nuôi và cửa hàng thuốc thuỷ sản",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@google/genai": "^2.30.0",
+    "@upstash/redis": "^1.39.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

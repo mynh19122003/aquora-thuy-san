@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thư viện bệnh — Aquora</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main id="main"></main>
+<footer id="site-footer"></footer>
+<script src="/assets/app.js"></script>
+<script>
+  const main = document.getElementById("main");
+  const id = new URLSearchParams(location.search).get("id");
+
+  loadCatalog().then(({ diseases, products, species }) => {
+    const d = id && diseases.find((x) => x.id === id);
+    d ? renderDetail(d, products, species) : renderList(diseases, species);
+  });
+
+  function renderList(diseases, species) {
+    main.innerHTML = `
+      <div class="page-head"><div class="container">
+        <span class="eyebrow">Thư viện bệnh</span>
+        <h1>Bệnh thường gặp trên tôm, cá</h1>
+        <p class="lead">Dấu hiệu nhận biết, nguyên nhân, phác đồ xử lý và biện pháp phòng ngừa cho từng bệnh.</p>
+      </div></div>
+      <div class="page-body"><div class="container">
+        <div class="filters" id="filters"></div>
+        <div class="grid cols-3" id="list"></div>
+      </div></div>`;
+    const keys = ["all", ...Object.keys(species)];
+    let current = "all";
+    const draw = () => {
+      document.getElementById("filters").innerHTML = keys.map((k) => `<button class="chip ${k === current ? "active" : ""}" data-k="${k}">${k === "all" ? "Tất cả" : esc(species[k])}</button>`).join("");
+      document.getElementById("list").innerHTML = diseases.filter((d) => current === "all" || d.species.includes(current)).map((d) => `
+        <a class="card disease-card" href="/benh.html?id=${d.id}">
+          ${severityTag(d.severity)} <span class="tag">${esc(d.group)}</span>
+          <h3>${esc(d.name)}</h3><span class="agent">${esc(d.agent)}</span><p>${esc(d.summary)}</p>
+          <p class="small muted" style="margin-top:14px">${esc(d.species.map((s) => species[s]).join(" · "))}</p>
+        </a>`).join("");
+    };
+    document.addEventListener("click", (e) => { const k = e.target.dataset?.k; if (k) { current = k; draw(); } });
+    draw();
+  }
+
+  function renderDetail(d, products, species) {
+    document.title = `${d.name} — Aquora`;
+    const prods = d.productIds.map((pid) => products.find((p) => p.id === pid)).filter(Boolean);
+    const li = (arr) => arr.map((s) => `<li>${esc(s)}</li>`).join("");
+    main.innerHTML = `
+      <div class="page-head"><div class="container">
+        <a class="back" href="/benh.html">← Thư viện bệnh</a><br>
+        ${severityTag(d.severity)} <span class="tag">${esc(d.group)}</span>
+        <h1 style="margin-top:16px">${esc(d.name)}</h1>
+        <p class="muted" style="font-style:italic">${esc(d.agent)} · ${esc(d.species.map((s) => species[s]).join(", "))}</p>
+        <p class="lead">${esc(d.summary)}</p>
+      </div></div>
+      <div class="page-body"><div class="container detail-grid">
+        <div>
+          <div class="result-block" style="margin-top:0"><h3>Dấu hiệu nhận biết</h3><ul class="list-check">${li(d.symptoms)}</ul></div>
+          <div class="result-block"><h3>Nguyên nhân</h3><ul class="list-check">${li(d.causes)}</ul></div>
+          <div class="result-block"><h3>Phác đồ điều trị</h3><ol class="protocol">${li(d.protocol)}</ol></div>
+          <div class="result-block"><h3>Phòng bệnh</h3><ul class="list-check">${li(d.prevention)}</ul></div>
+          <div class="notice" style="margin-top:32px">Phác đồ mang tính tham khảo. Liều lượng cụ thể cần điều chỉnh theo diện tích, độ sâu và tình trạng thực tế của ao. Liên hệ kỹ thuật viên để được hướng dẫn.</div>
+        </div>
+        <aside>
+          <div class="card">
+            <span class="eyebrow">Nghi ngờ ao bị bệnh này?</span>
+            <p>Gửi ảnh để AI đối chiếu dấu hiệu và kỹ thuật viên xác nhận.</p>
+            <a class="btn" href="/chan-doan.html" style="width:100%">Chẩn đoán bằng ảnh</a>
+          </div>
+          <div class="result-block"><h3>Sản phẩm điều trị</h3><div class="mini-products">${prods.map((p) => `
+            <div class="mini-product"><div class="info"><strong>${esc(p.name)}</strong><span>${esc(p.unit)}</span></div>
+            <span class="price">${vnd(p.price)}</span>
+            <button class="btn ghost sm" onclick="addToCart('${p.id}', ${esc(JSON.stringify(p.name))})">Thêm</button></div>`).join("")}
+          </div></div>
+        </aside>
+      </div></div>`;
+  }
+</script>
+</body>
+</html>

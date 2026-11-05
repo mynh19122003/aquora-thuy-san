@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Quản trị — Aquora</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="container" style="padding-top:48px;padding-bottom:96px">
+  <span class="eyebrow">Chăm sóc khách hàng</span>
+  <h1>Quản trị</h1>
+  <form id="login" style="max-width:360px;display:flex;gap:8px">
+    <input type="password" id="key" placeholder="Mật khẩu quản trị">
+    <button class="btn">Đăng nhập</button>
+  </form>
+  <div id="app" hidden>
+    <div class="filters"><button class="chip active" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button></div>
+    <div class="table-wrap"><table class="param-table" id="table"></table></div>
+  </div>
+</main>
+<script src="/assets/app.js"></script>
+<script>
+  let key = sessionStorage.getItem("adminKey") || "";
+  let tab = "leads";
+  const STATUS = { moi: "Mới", "da-lien-he": "Đã liên hệ", "dang-theo-doi": "Đang theo dõi", "hoan-tat": "Hoàn tất" };
+  const api = (url, opt = {}) => fetch(url, { ...opt, headers: { "x-admin-key": key, "Content-Type": "application/json", ...(opt.headers || {}) } });
+
+  document.getElementById("login").addEventListener("submit", (e) => { e.preventDefault(); key = document.getElementById("key").value; load(); });
+  document.querySelector(".filters").addEventListener("click", (e) => {
+    if (!e.target.dataset.tab) return;
+    tab = e.target.dataset.tab;
+    document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === e.target));
+    load();
+  });
+
+  async function load() {
+    const r = await api(`/api/admin/${tab}`);
+    if (!r.ok) { toast("Sai mật khẩu"); return; }
+    sessionStorage.setItem("adminKey", key);
+    document.getElementById("login").hidden = true;
+    document.getElementById("app").hidden = false;
+    const rows = await r.json();
+    const t = document.getElementById("table");
+    const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+    const time = (s) => new Date(s).toLocaleString("vi-VN");
+    if (tab === "leads") {
+      t.innerHTML = `<thead><tr><th>Thời gian</th><th>Khách hàng</th><th>Nội dung</th><th>Kết quả AI</th><th>Ảnh</th><th>Trạng thái / ghi chú</th></tr></thead><tbody>${rows.map((x) => `<tr>
+        <td class="small">${time(x.createdAt)}</td>
+        <td><strong>${esc(x.name || "—")}</strong><br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td>
+        <td class="small" style="max-width:320px">${esc(x.description)}${x.pondInfo ? `<br><span class="muted">Ao: ${esc(x.pondInfo)}</span>` : ""}</td>
+        <td class="small">${x.diagnosis ? `${esc(x.diagnosis.name || x.diagnosis.disease_id)}<br><span class="muted">${x.diagnosis.confidence}%</span>` : "Yêu cầu tư vấn"}</td>
+        <td>${x.image ? `<a href="/api/admin/uploads/${esc(x.image)}?key=${encodeURIComponent(key)}" target="_blank">Xem</a>` : "—"}</td>
+        <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú" style="margin-top:6px"></td>
+      </tr>`).join("")}</tbody>`;
+    } else {
+      t.innerHTML = `<thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng</th><th>Trạng thái</th></tr></thead><tbody>${rows.map((x) => `<tr>
+        <td><strong>${esc(x.id)}</strong><br><span class="small muted">${time(x.createdAt)}</span></td>
+        <td>${esc(x.name)}<br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a><br><span class="small muted">${esc(x.address)}</span></td>
+        <td class="small">${x.items.map((i) => `${esc(i.name)} × ${i.qty}`).join("<br>")}${x.note ? `<br><em>${esc(x.note)}</em>` : ""}</td>
+        <td>${vnd(x.total)}</td>
+        <td>${statusSel(x)}</td>
+      </tr>`).join("")}</tbody>`;
+    }
+  }
+
+  document.getElementById("table").addEventListener("change", async (e) => {
+    const { id, field } = e.target.dataset;
+    if (!id) return;
+    const r = await api(`/api/admin/${tab}/${id}`, { method: "PATCH", body: JSON.stringify({ [field]: e.target.value }) });
+    toast(r.ok ? "Đã lưu" : "Lưu thất bại");
+  });
+
+  if (key) load();
+</script>
+</body>
+</html>

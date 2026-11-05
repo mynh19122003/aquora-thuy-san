@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sản phẩm — Aquora</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main>
+  <div class="page-head"><div class="container">
+    <span class="eyebrow">Sản phẩm</span>
+    <h1>Thuốc và chế phẩm thuỷ sản</h1>
+    <p class="lead">Sát trùng, vi sinh, dinh dưỡng và khoáng chất — mỗi sản phẩm gắn với phác đồ điều trị cụ thể. Miễn phí giao hàng cho đơn từ 1.000.000 ₫.</p>
+  </div></div>
+  <div class="page-body"><div class="container">
+    <div class="filters" id="filters"></div>
+    <div class="grid cols-4" id="list"></div>
+  </div></div>
+</main>
+<footer id="site-footer"></footer>
+<script src="/assets/app.js"></script>
+<script>
+  loadCatalog().then(({ products }) => {
+    const cats = ["Tất cả", ...new Set(products.map((p) => p.category))];
+    let current = "Tất cả";
+    const draw = () => {
+      document.getElementById("filters").innerHTML = cats.map((c) => `<button class="chip ${c === current ? "active" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+      document.getElementById("list").innerHTML = products.filter((p) => current === "Tất cả" || p.category === current).map(productCard).join("");
+    };
+    document.addEventListener("click", (e) => { const c = e.target.dataset?.c; if (c) { current = c; draw(); } });
+    draw();
+  });
+</script>
+</body>
+</html>

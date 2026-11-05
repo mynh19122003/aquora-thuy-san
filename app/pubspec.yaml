@@ -1,0 +1,41 @@
+name: aquora_app
+description: App chẩn đoán bệnh và quản lý nước nuôi thuỷ sản (Android, iOS, Windows).
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.2
+  http: ^1.2.2
+  http_parser: ^4.0.2
+  image_picker: ^1.1.2
+  shared_preferences: ^2.3.2
+  google_fonts: ^6.2.1
+  desktop_drop: ^0.8.4
+  image: ^4.12.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  image_path: assets/icon/icon.png
+  android: true
+  adaptive_icon_background: "#234B43"
+  adaptive_icon_foreground: assets/icon/foreground.png
+  ios: true
+  remove_alpha_ios: true
+  background_color_ios: "#234B43"
+  windows:
+    generate: true
+    image_path: assets/icon/icon.png
+    icon_size: 256
