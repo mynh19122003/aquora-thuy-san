@@ -8,7 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { products, productById, SPECIES, GROUPS, BRAND } from "./src/catalog.js";
 import { GALLERIES, getLibrary, isMediaFile, publicDisease, saveDisease, saveGallery, saveMedia, SEVERITIES } from "./src/library.js";
 import { aiConfigured, aiProvider, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult, PROMPT_VERSION, resultMeta } from "./src/ai.js";
-import { login, logout, register, userFromRequest } from "./src/accounts.js";
+import { findUser, hasOwner, listStaff, login, logout, register, ROLES, setPassword, setRole, userFromRequest } from "./src/accounts.js";
 import { store, storageKind } from "./src/store.js";
 import { createNote, listNotes, promptSection, publishedByDisease, updateNote } from "./src/knowledge.js";
 
@@ -315,13 +315,85 @@ app.get("/api/me/uploads/:file", requireUser, async (req, res) => {
 });
 
 // ---------- API quản trị (nhân viên chăm sóc khách hàng) ----------
-function requireAdmin(req, res, next) {
-  const key = req.get("x-admin-key") || req.query.key || "";
-  const a = Buffer.from(String(key));
+// Mỗi người đăng nhập bằng số điện thoại + mật khẩu riêng; nhật ký ghi đúng người thao tác.
+// Mật khẩu chung (ADMIN_PASSWORD) chỉ dùng để thiết lập quản trị chính lần đầu / lấy lại mật khẩu của quản trị chính.
+// Khi chưa có quản trị chính, mật khẩu chung vẫn mở được trang quản trị như trước (giai đoạn chuyển tiếp).
+const sharedKeyOk = (key) => {
+  const a = Buffer.from(String(key || ""));
   const b = Buffer.from(ADMIN_PASSWORD);
-  if (a.length === b.length && crypto.timingSafeEqual(a, b)) return next();
-  res.status(401).json({ error: "Sai mật khẩu quản trị." });
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const staffLabel = (u) => (u.name ? `${u.name} (${u.phone})` : u.phone);
+
+async function requireAdmin(req, res, next) {
+  const user = await userFromRequest(req);
+  if (user && ROLES[user.role]) {
+    req.admin = user;
+    req.actor = staffLabel(user);
+    return next();
+  }
+  if (!user && sharedKeyOk(req.get("x-admin-key") || req.query.key) && !(await hasOwner())) {
+    req.admin = { role: "owner", legacy: true };
+    req.actor = `${String(req.body?.actor || "").trim().slice(0, 40) || "Không ghi tên"} · mật khẩu chung`;
+    return next();
+  }
+  res.status(user ? 403 : 401).json({ error: user ? "Tài khoản chưa được cấp quyền quản trị." : "Vui lòng đăng nhập." });
 }
+
+const requireOwner = (req, res, next) =>
+  req.admin?.role === "owner" ? next() : res.status(403).json({ error: "Chỉ quản trị chính mới làm được việc này." });
+
+// Chặn đoán mật khẩu chung: 5 lần sai thì khoá 15 phút (theo tiến trình).
+const setupFails = { count: 0, until: 0 };
+
+app.get("/api/admin/status", async (_req, res) => res.json({ ownerExists: await hasOwner() }));
+
+app.post("/api/admin/login", async (req, res) => {
+  const r = await login(req.body || {});
+  if (r.error) return res.status(r.locked ? 429 : 401).json({ error: r.error });
+  if (!ROLES[r.user.role]) {
+    await logout({ get: (h) => (h.toLowerCase() === "authorization" ? `Bearer ${r.token}` : undefined) });
+    return res.status(403).json({ error: "Tài khoản này chưa được cấp quyền quản trị. Nhờ quản trị chính cấp quyền cho số điện thoại này." });
+  }
+  res.json(r);
+});
+
+app.post("/api/admin/logout", async (req, res) => {
+  await logout(req);
+  res.json({ ok: true });
+});
+
+/** Thiết lập quản trị chính lần đầu (hoặc quản trị chính quên mật khẩu): cần mật khẩu chung. */
+app.post("/api/admin/setup", async (req, res) => {
+  if (setupFails.until > Date.now()) return res.status(429).json({ error: "Sai nhiều lần. Vui lòng thử lại sau 15 phút." });
+  if (process.env.VERCEL && !process.env.ADMIN_PASSWORD) return res.status(403).json({ error: "Máy chủ chưa đặt ADMIN_PASSWORD." });
+  const { key, phone, password, name } = req.body || {};
+  if (!sharedKeyOk(key)) {
+    setupFails.count += 1;
+    if (setupFails.count >= 5) Object.assign(setupFails, { count: 0, until: Date.now() + 15 * 60 * 1000 });
+    return res.status(401).json({ error: "Sai mật khẩu chung." });
+  }
+  setupFails.count = 0;
+  const owner = (await listStaff()).find((u) => u.role === "owner");
+  const target = await findUser(phone);
+  if (owner && owner.id !== target?.id) return res.status(409).json({ error: "Đã có quản trị chính. Nhờ quản trị chính cấp quyền cho bạn." });
+  const r = await setPassword({ phone, password, name });
+  if (r.error) return res.status(400).json({ error: r.error });
+  const roled = await setRole(r.user.phone, "owner", "Thiết lập bằng mật khẩu chung");
+  if (roled.error) return res.status(400).json({ error: roled.error });
+  res.json({ token: r.token, user: roled.user });
+});
+
+app.get("/api/admin/me", requireAdmin, (req, res) => res.json({ user: req.admin }));
+
+app.get("/api/admin/staff", requireAdmin, requireOwner, async (_req, res) => res.json(await listStaff()));
+
+/** Quản trị chính cấp (role "admin") hoặc thu hồi (role null) quyền theo số điện thoại. */
+app.post("/api/admin/staff", requireAdmin, requireOwner, async (req, res) => {
+  const role = req.body?.role === "admin" ? "admin" : null;
+  const r = await setRole(req.body?.phone, role, req.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
 
 app.get("/api/admin/leads", requireAdmin, async (_req, res) => res.json(await store.list("leads")));
 app.get("/api/admin/orders", requireAdmin, async (_req, res) => res.json(await store.list("orders")));
@@ -333,12 +405,12 @@ app.get("/api/admin/library", requireAdmin, async (_req, res) => {
 });
 
 app.post("/api/admin/library", requireAdmin, async (req, res) => {
-  const r = await saveDisease(null, req.body || {}, req.body?.actor);
+  const r = await saveDisease(null, req.body || {}, req.actor);
   r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true, id: r.id });
 });
 
 app.put("/api/admin/library/:id", requireAdmin, async (req, res) => {
-  const r = await saveDisease(req.params.id, req.body || {}, req.body?.actor);
+  const r = await saveDisease(req.params.id, req.body || {}, req.actor);
   r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true, id: r.id });
 });
 
@@ -349,13 +421,14 @@ app.post("/api/admin/media", requireAdmin, upload.single("image"), async (req, r
 });
 
 app.put("/api/admin/galleries/:id", requireAdmin, async (req, res) => {
-  const r = await saveGallery(req.params.id, req.body?.items, req.body?.actor);
+  const r = await saveGallery(req.params.id, req.body?.items, req.actor);
   r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true });
 });
 
 // Kết quả xét nghiệm của chuyên gia cho một ca. Có thể đưa ảnh vào kho dữ liệu đã gắn nhãn (để huấn luyện AI sau này).
 app.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
-  const { label = "", labelText = "", method = "", note = "", actor = "", addToDataset = false } = req.body || {};
+  const { label = "", labelText = "", method = "", note = "", addToDataset = false } = req.body || {};
+  const actor = req.actor;
   const disease = (await getLibrary({ includeHidden: true })).diseaseById[label];
   if (!disease && !EXTRA_LABELS[label]) return res.status(400).json({ error: "Chọn bệnh hoặc nhóm kết quả." });
   const text = String(labelText).trim().slice(0, 200);
@@ -422,7 +495,7 @@ app.get("/api/admin/dataset.csv", requireAdmin, async (_req, res) => {
 app.get("/api/admin/knowledge", requireAdmin, async (_req, res) => res.json(await listNotes()));
 
 app.post("/api/admin/knowledge", requireAdmin, async (req, res) => {
-  const { error, note } = await createNote(req.body);
+  const { error, note } = await createNote({ ...req.body, author: req.admin.legacy ? req.body?.author : req.actor });
   error ? res.status(400).json({ error }) : res.json({ ok: true, note });
 });
 
@@ -435,7 +508,7 @@ app.patch("/api/admin/knowledge/:id", requireAdmin, async (req, res) => {
 app.patch("/api/admin/:kind/:id", requireAdmin, async (req, res) => {
   const { kind, id } = req.params;
   if (!["leads", "orders"].includes(kind)) return res.status(404).end();
-  const actor = req.body.actor;
+  const actor = req.actor;
   const found = await store.update(kind, id, (item) => {
     item.log = item.log || [];
     if (typeof req.body.status === "string" && req.body.status !== item.status) {

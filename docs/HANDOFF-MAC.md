@@ -133,3 +133,12 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - Bản debug Android cho phép HTTP (chỉ `src/debug`) để thử với máy chủ trên máy (`10.0.2.2:3000`); bản phát hành vẫn bắt buộc HTTPS.
 - Emulator Android: Small_Phone (Android 37) không khởi động trên máy 8 GB (cần GLES 3.1, khuyến nghị 16 GB RAM). Test Android bằng điện thoại thật.
 - Test: `npm test` 22, `flutter test` 164, tích hợp iOS 13/13. Trong test tích hợp, `tap()` tự cuộn phần tử ra khỏi vùng thanh điều hướng dưới trước khi bấm.
+
+## Đăng nhập quản trị bằng số điện thoại (2026-11-21)
+
+- Mỗi người một tài khoản (số điện thoại + mật khẩu, dùng chung bảng `users` với app). Vai trò lưu ở `users.role`: `owner` (quản trị chính) hoặc `admin` (quản trị viên).
+- Lần đầu mở `/admin.html`: hiện form **Thiết lập quản trị chính**, cần mật khẩu chung `ADMIN_PASSWORD` một lần. Sau đó mật khẩu chung **không còn mở được** API quản trị; chỉ dùng để quản trị chính đặt lại mật khẩu khi quên (`POST /api/admin/setup`, phiên cũ bị huỷ). Sai 5 lần thì khoá 15 phút.
+- Quản trị chính cấp / thu hồi quyền ở tab **Quản trị viên** theo số điện thoại (người đó phải đăng ký trước, trong app hoặc nút "Đăng ký" ở trang quản trị). Thu hồi có hiệu lực ngay.
+- Nhật ký, người sửa thư viện, người nhập kiến thức, người xác nhận xét nghiệm lấy từ tài khoản đang đăng nhập (`Tên (số)`), không nhận tên tự khai trong body nữa.
+- Ảnh khách gửi xem trong hộp xem ảnh ngay trên trang (tải bằng mã phiên), không còn `?key=` trên đường link.
+- Test: `test/admin.test.js` (8 bài). Lưu ý integration test của app dùng `ADMIN_KEY` (mật khẩu chung): chỉ chạy được với dữ liệu chưa có quản trị chính.
