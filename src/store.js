@@ -1,13 +1,39 @@
-// Lưu khách hàng, đơn hàng và ảnh. Có Upstash Redis (khi chạy trên Vercel) thì dùng Redis,
+// Lưu khách hàng, đơn hàng và ảnh. Có Redis (Upstash REST hoặc REDIS_URL, khi chạy trên Vercel) thì dùng Redis,
 // không thì ghi file JSON trong thư mục data/ (khi chạy trên máy).
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Redis } from "@upstash/redis";
 
+import { createClient } from "redis";
+
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
+
+/**
+ * Redis kết nối thường (biến REDIS_URL, kiểu Vercel "Redis" / Redis Cloud), bọc lại cho giống giao diện
+ * Upstash REST mà redisStore dùng. Kết nối một lần, dùng lại giữa các lần gọi khi máy chủ còn "ấm".
+ */
+function tcpRedis(url) {
+  let ready = null;
+  const client = createClient({ url, socket: { connectTimeout: 10_000, reconnectStrategy: (n) => Math.min(n * 200, 2000) } });
+  client.on("error", (err) => console.error("Redis:", err.message));
+  const c = () => (ready ||= client.connect().then(() => client).catch((err) => ((ready = null), Promise.reject(err))));
+  return {
+    hset: async (key, obj) => (await c()).hSet(key, obj),
+    hgetall: async (key) => (await c()).hGetAll(key),
+    hget: async (key, field) => (await c()).hGet(key, field),
+    set: async (key, value) => (await c()).set(key, value),
+    get: async (key) => (await c()).get(key),
+  };
+}
+
+const redis =
+  redisUrl && redisToken
+    ? new Redis({ url: redisUrl, token: redisToken })
+    : process.env.REDIS_URL
+    ? tcpRedis(process.env.REDIS_URL)
+    : null;
 
 export const storageKind = redis ? "redis" : process.env.VERCEL ? "tmp" : "file";
 
