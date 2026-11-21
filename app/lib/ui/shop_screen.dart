@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'cart_screen.dart';
 import 'widgets.dart';
 
 class ShopScreen extends StatefulWidget {
@@ -32,7 +33,7 @@ class _ShopScreenState extends State<ShopScreen> {
         .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cửa hàng')),
+      appBar: AppBar(title: const Text('Cửa hàng'), actions: const [CartButton()]),
       body: PageList(children: [
         Text('Sản phẩm thương hiệu ${catalog.brand}', style: const TextStyle(color: AppColors.muted)),
         const SizedBox(height: 12),
@@ -40,17 +41,20 @@ class _ShopScreenState extends State<ShopScreen> {
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
             hintText: 'Tìm sản phẩm',
-            border: OutlineInputBorder(),
             isDense: true,
           ),
           onChanged: (v) => setState(() => _query = v.trim()),
         ),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          ChoiceChip(label: const Text('Mọi loài'), selected: _group == null, onSelected: (_) => setState(() => _group = null)),
+          ChoiceChip(
+              label: const Text('Mọi loài'),
+              selected: _group == null,
+              onSelected: (_) => setState(() => _group = null)),
           for (final g in catalog.groups)
             if (g.species.isNotEmpty)
-              ChoiceChip(label: Text(g.name), selected: _group == g.id, onSelected: (_) => setState(() => _group = g.id)),
+              ChoiceChip(
+                  label: Text(g.name), selected: _group == g.id, onSelected: (_) => setState(() => _group = g.id)),
         ]),
         const SizedBox(height: 8),
         SingleChildScrollView(
@@ -68,7 +72,10 @@ class _ShopScreenState extends State<ShopScreen> {
           ]),
         ),
         const SizedBox(height: 16),
-        if (list.isEmpty) const Notice('Không có sản phẩm phù hợp.') else for (final p in list) ProductTile(p, showDescription: true),
+        if (list.isEmpty)
+          const Notice('Không có sản phẩm phù hợp.')
+        else
+          for (final p in list) ProductTile(p, showDescription: true),
       ]),
     );
   }

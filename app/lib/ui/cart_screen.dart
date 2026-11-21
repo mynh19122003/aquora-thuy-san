@@ -5,6 +5,7 @@ import '../config.dart';
 import '../data/api_client.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'order_done_screen.dart';
 import 'widgets.dart';
 
 class CartScreen extends StatefulWidget {
@@ -47,15 +48,7 @@ class _CartScreenState extends State<CartScreen> {
       if (!mounted) return;
       cart.clear();
       _note.clear();
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Đặt hàng thành công'),
-          content: Text(
-              'Mã đơn: ${order['id']}\nTổng thanh toán: ${vnd(order['total'] as num? ?? 0)}\n\nNhân viên sẽ gọi số $phone để xác nhận đơn và thời gian giao hàng.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng'))],
-        ),
-      );
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderDoneScreen(order)));
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } finally {
@@ -83,8 +76,7 @@ class _CartScreenState extends State<CartScreen> {
       appBar: AppBar(
         title: const Text('Giỏ hàng'),
         actions: [
-          if (lines.isNotEmpty)
-            TextButton(onPressed: cart.clear, child: const Text('Xoá hết')),
+          if (lines.isNotEmpty) TextButton(onPressed: cart.clear, child: const Text('Xoá hết')),
         ],
       ),
       body: lines.isEmpty
@@ -95,7 +87,10 @@ class _CartScreenState extends State<CartScreen> {
                 const Text('Giỏ hàng đang trống'),
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: () => context.read<NavModel>().go(NavModel.shop),
+                  onPressed: () {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    context.read<NavModel>().go(NavModel.shop);
+                  },
                   child: const Text('Xem sản phẩm'),
                 ),
               ]),
@@ -125,8 +120,11 @@ class _CartScreenState extends State<CartScreen> {
                     if (shipping > 0)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: Text('Miễn phí giao hàng cho đơn từ ${vnd(CartModel.freeShipFrom)}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('Miễn phí giao hàng cho đơn từ ${vnd(CartModel.freeShipFrom)}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        ),
                       ),
                     const Divider(color: AppColors.line),
                     _row('Tổng cộng', vnd(subtotal + shipping), bold: true),
@@ -138,14 +136,14 @@ class _CartScreenState extends State<CartScreen> {
                     TextFormField(
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(labelText: 'Họ tên *', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(labelText: 'Họ tên *'),
                       validator: (v) => (v ?? '').trim().isEmpty ? 'Vui lòng nhập họ tên' : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _phone,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Số điện thoại *', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(labelText: 'Số điện thoại *'),
                       validator: validatePhone,
                     ),
                     const SizedBox(height: 12),
@@ -153,13 +151,13 @@ class _CartScreenState extends State<CartScreen> {
                       controller: _address,
                       minLines: 2,
                       maxLines: 3,
-                      decoration: const InputDecoration(labelText: 'Địa chỉ giao hàng *', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(labelText: 'Địa chỉ giao hàng *'),
                       validator: (v) => (v ?? '').trim().length < 6 ? 'Vui lòng nhập địa chỉ' : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _note,
-                      decoration: const InputDecoration(labelText: 'Ghi chú', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(labelText: 'Ghi chú'),
                     ),
                   ]),
                 ),
@@ -181,10 +179,31 @@ class _CartScreenState extends State<CartScreen> {
   Widget _row(String label, String value, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.normal)),
-          const Spacer(),
+          Expanded(child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.normal))),
+          const SizedBox(width: 12),
+          // Không bọc Flexible: số tiền giữ độ rộng tự nhiên và nằm sát lề phải, nhãn bên trái tự co lại khi hẹp.
           Text(value,
-              style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: bold ? AppColors.brand : null)),
+              style: TextStyle(
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: bold ? AppColors.brand : null)),
         ]),
       );
+}
+
+/// Biểu tượng túi hàng kèm số lượng; mở màn Giỏ hàng.
+class CartButton extends StatelessWidget {
+  const CartButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select<CartModel, int>((c) => c.count);
+    return IconButton(
+      tooltip: 'Giỏ hàng',
+      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        child: const Icon(Icons.shopping_bag_outlined),
+      ),
+    );
+  }
 }

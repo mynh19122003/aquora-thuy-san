@@ -6,34 +6,54 @@ import 'config.dart';
 import 'data/api_client.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
-import 'ui/shell.dart';
+import 'ui/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final api = ApiClient();
+  runApp(buildApp(await SharedPreferences.getInstance()));
+}
 
-  runApp(MultiProvider(
+/// Dựng toàn bộ app (các model dùng chung + MaterialApp). Tách riêng để test tích hợp dựng lại app với cùng dữ liệu lưu.
+Widget buildApp(SharedPreferences prefs, {ApiClient? api}) {
+  final client = api ?? ApiClient();
+  return MultiProvider(
     providers: [
-      Provider<ApiClient>.value(value: api),
-      ChangeNotifierProvider(create: (_) => CatalogModel(api)..load()),
+      Provider<ApiClient>.value(value: client),
+      ChangeNotifierProvider(create: (_) => CatalogModel(client)..load()),
       ChangeNotifierProvider(create: (_) => NavModel()),
       ChangeNotifierProvider(create: (_) => CartModel(prefs)),
       ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),
       ChangeNotifierProvider(create: (_) => HistoryModel(prefs)),
+      ChangeNotifierProvider(create: (_) => SettingsModel(prefs)),
+      // Không tạo lười: phiên đăng nhập phải được nạp vào ApiClient ngay khi mở app, nếu không ảnh gửi trước khi
+      // có màn nào đọc AuthModel sẽ không gắn vào tài khoản (và "Ảnh của tôi" báo phiên hết hạn rồi đăng xuất nhầm).
+      ChangeNotifierProvider(lazy: false, create: (_) => AuthModel(prefs, client)),
     ],
-    child: const AquoraApp(),
-  ));
+    child: AquoraApp(prefs: prefs),
+  );
 }
 
 class AquoraApp extends StatelessWidget {
-  const AquoraApp({super.key});
+  const AquoraApp({super.key, required this.prefs});
+
+  final SharedPreferences prefs;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: appName,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: const AppShell(),
+        // Giữ cỡ chữ hệ thống trong khoảng an toàn để bố cục không vỡ khi người dùng phóng chữ quá lớn.
+        builder: (context, child) {
+          final largeText = context.select<SettingsModel, bool>((m) => m.largeText);
+          final system = MediaQuery.textScalerOf(context).clamp(minScaleFactor: 0.9, maxScaleFactor: 1.3);
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: largeText ? TextScaler.linear((system.scale(1) * 1.15).clamp(1.0, 1.5)) : system,
+            ),
+            child: child!,
+          );
+        },
+        home: AppRoot(prefs: prefs),
       );
 }

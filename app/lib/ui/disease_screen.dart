@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'expert.dart';
+import 'media.dart';
 import 'widgets.dart';
 
 class DiseaseScreen extends StatelessWidget {
@@ -24,28 +26,34 @@ class DiseaseScreen extends StatelessWidget {
         : SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SectionTitle(title),
-              BulletList(items, numbered: numbered),
+              numbered ? NumberedSteps(items) : BulletList(items),
             ]),
           );
 
     return Scaffold(
-      appBar: AppBar(title: Text(disease.name)),
+      appBar: AppBar(title: const Text('Chi tiết bệnh')),
       body: PageList(children: [
+        AutoGallery(
+          images: disease.images,
+          placeholders: const [GalleryPlaceholder(Icons.image_search_outlined, 'Ảnh minh hoạ bệnh')],
+        ),
         SectionCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Eyebrow(disease.group),
-            Text(disease.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+            Text(disease.name,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3, letterSpacing: -.2)),
             const SizedBox(height: 4),
             Text(disease.agent, style: const TextStyle(color: AppColors.muted)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              Chip(
-                label: Text(disease.severity),
-                backgroundColor: AppColors.bad.withValues(alpha: 0.08),
-                side: BorderSide.none,
-              ),
-              for (final s in disease.species)
-                Chip(label: Text(catalog?.speciesName(s) ?? s), side: const BorderSide(color: AppColors.line)),
+              if (disease.severity.isNotEmpty)
+                StatusTag(disease.severity,
+                    tone: switch (disease.severity) {
+                      'Rất nguy hiểm' => NoticeTone.bad,
+                      'Nguy hiểm' => NoticeTone.warn,
+                      _ => NoticeTone.info,
+                    }),
+              for (final s in disease.species) StatusTag(catalog?.speciesName(s) ?? s),
             ]),
             const SizedBox(height: 12),
             Text(disease.summary, style: const TextStyle(height: 1.45)),
@@ -54,8 +62,9 @@ class DiseaseScreen extends StatelessWidget {
         section('Dấu hiệu nhận biết', disease.symptoms),
         section('Nguyên nhân', disease.causes),
         section('Phác đồ điều trị', disease.protocol, numbered: true),
+        AdvisorNotesCard(disease.advisorNotes),
         section('Phòng bệnh', disease.prevention),
-        if (products.isNotEmpty) ...[
+        if (products.isNotEmpty && (catalog?.shopEnabled ?? false)) ...[
           const Padding(padding: EdgeInsets.only(top: 4), child: SectionTitle('Sản phẩm điều trị')),
           for (final p in products) ProductTile(p, showDescription: true),
         ],
@@ -68,6 +77,8 @@ class DiseaseScreen extends StatelessWidget {
           icon: const Icon(Icons.photo_camera_outlined),
           label: const Text('Gửi ảnh chẩn đoán'),
         ),
+        const SizedBox(height: 10),
+        ContactExpertButton(topic: 'Hỏi về ${disease.name}', filled: true),
       ]),
     );
   }

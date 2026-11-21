@@ -38,7 +38,15 @@ class ApiClient {
   final http.Client _http;
   final String baseUrl;
 
+  /// Mã phiên đăng nhập. Có thì gửi kèm mọi yêu cầu, để ảnh người dùng gửi được gắn với tài khoản.
+  String? token;
+
+  Map<String, String> get authHeaders => token == null ? const {} : {'authorization': 'Bearer $token'};
+
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
+
+  /// Địa chỉ đầy đủ của một ảnh trên máy chủ (ví dụ ảnh trong "Ảnh của tôi").
+  String absoluteUrl(String path) => '$baseUrl$path';
 
   Future<Catalog> fetchCatalog() => _guard(() async {
         final res = await _http.get(_uri('/api/catalog')).timeout(const Duration(seconds: 20));
@@ -51,11 +59,22 @@ class ApiClient {
     String species = '',
     String description = '',
     String pondInfo = '',
+    String region = '',
+    String speciesOther = '',
     PickedImage? image,
   }) =>
       _guard(() async {
         final req = http.MultipartRequest('POST', _uri('/api/diagnose'))
-          ..fields.addAll({'phone': phone, 'name': name, 'species': species, 'description': description, 'pondInfo': pondInfo});
+          ..headers.addAll(authHeaders)
+          ..fields.addAll({
+            'phone': phone,
+            'name': name,
+            'species': species,
+            'description': description,
+            'pondInfo': pondInfo,
+            'region': region,
+            'speciesOther': speciesOther,
+          });
         if (image != null) req.files.add(image.toMultipart());
         return DiagnoseResponse.fromJson(await _send(req));
       });
@@ -66,10 +85,12 @@ class ApiClient {
     String name = '',
     String species = '',
     String params = '',
+    String region = '',
   }) =>
       _guard(() async {
         final req = http.MultipartRequest('POST', _uri('/api/water/diagnose'))
-          ..fields.addAll({'phone': phone, 'name': name, 'species': species, 'params': params})
+          ..headers.addAll(authHeaders)
+          ..fields.addAll({'phone': phone, 'name': name, 'species': species, 'params': params, 'region': region})
           ..files.add(image.toMultipart());
         return WaterDiagnoseResponse.fromJson(await _send(req));
       });
@@ -99,6 +120,43 @@ class ApiClient {
         final body = _decode(res);
         return (body['order'] as Map).cast<String, dynamic>();
       });
+
+  /// Yêu cầu chuyên gia gọi lại, kèm mã ca (nếu có) để chuyên gia mở đúng ca.
+  Future<void> contactExpert(
+          {required String phone, String name = '', String message = '', String caseId = '', String region = ''}) =>
+      _guard(() async {
+        _decode(await _postJson(
+            '/api/contact', {'phone': phone, 'name': name, 'message': message, 'caseId': caseId, 'region': region}));
+      });
+
+  Future<({String token, AppUser user})> register({required String phone, required String password, String name = ''}) =>
+      _guard(() async => _session(_decode(await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name}))));
+
+  Future<({String token, AppUser user})> login({required String phone, required String password}) =>
+      _guard(() async => _session(_decode(await _postJson('/api/auth/login', {'phone': phone, 'password': password}))));
+
+  /// Đăng xuất phía máy chủ; lỗi mạng bỏ qua (app vẫn xoá phiên trên máy).
+  Future<void> logout() async {
+    try {
+      await _postJson('/api/auth/logout', const {});
+    } catch (_) {}
+  }
+
+  /// Các ca đã gửi khi đăng nhập, kèm kết quả AI và kết quả xét nghiệm.
+  Future<List<MyCase>> myCases() => _guard(() async {
+        final res = await _http.get(_uri('/api/me/cases'), headers: authHeaders).timeout(const Duration(seconds: 20));
+        if (res.statusCode == 401) throw const ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        final list = jsonDecode(utf8.decode(res.bodyBytes));
+        if (res.statusCode != 200 || list is! List) throw ApiException('Lỗi máy chủ (${res.statusCode}).');
+        return list.whereType<Map>().map((e) => MyCase.fromJson(e.cast<String, dynamic>())).toList();
+      });
+
+  ({String token, AppUser user}) _session(Map<String, dynamic> body) =>
+      (token: '${body['token']}', user: AppUser.fromJson((body['user'] as Map).cast<String, dynamic>()));
+
+  Future<http.Response> _postJson(String path, Map<String, dynamic> body) => _http
+      .post(_uri(path), headers: {'content-type': 'application/json', ...authHeaders}, body: jsonEncode(body))
+      .timeout(const Duration(seconds: 30));
 
   Future<Map<String, dynamic>> _send(http.MultipartRequest req) async {
     // AI có thể mất 10–40 giây, nhất là khi máy chủ phải thử lại vì quá tải.

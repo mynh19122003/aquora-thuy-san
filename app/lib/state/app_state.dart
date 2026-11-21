@@ -30,9 +30,18 @@ class CatalogModel extends ChangeNotifier {
 
 /// Tab đang mở của thanh điều hướng, để màn này chuyển sang màn khác (ví dụ "Gửi ảnh chẩn đoán").
 class NavModel extends ChangeNotifier {
-  static const diagnose = 0, water = 1, library = 2, shop = 3, cart = 4;
+  static const home = 0, water = 1, diagnose = 2, library = 3, shop = 4;
 
-  int index = diagnose;
+  int index = home;
+
+  /// Trang chủ bấm "Nói triệu chứng": mở tab Chẩn đoán và bật micro ngay.
+  bool listenOnOpen = false;
+
+  void openDiagnoseByVoice() {
+    listenOnOpen = true;
+    index = diagnose;
+    notifyListeners();
+  }
 
   void go(int i) {
     if (i == index) return;
@@ -87,15 +96,20 @@ class ProfileModel extends ChangeNotifier {
   ProfileModel(this._prefs)
       : name = _prefs.getString('profile.name') ?? '',
         phone = _prefs.getString('profile.phone') ?? '',
-        address = _prefs.getString('profile.address') ?? '';
+        address = _prefs.getString('profile.address') ?? '',
+        region = _prefs.getString('profile.region') ?? '';
 
   final SharedPreferences _prefs;
   String name, phone, address;
 
-  void save({String? name, String? phone, String? address}) {
+  /// Vùng nuôi (tỉnh, huyện), gửi kèm chẩn đoán để chuyên gia và AI biết điều kiện địa phương.
+  String region;
+
+  void save({String? name, String? phone, String? address, String? region}) {
     if (name != null) _prefs.setString('profile.name', this.name = name.trim());
     if (phone != null) _prefs.setString('profile.phone', this.phone = phone.trim());
     if (address != null) _prefs.setString('profile.address', this.address = address.trim());
+    if (region != null) _prefs.setString('profile.region', this.region = region.trim());
     notifyListeners();
   }
 }
@@ -127,6 +141,78 @@ class HistoryModel extends ChangeNotifier {
 
   void _save() {
     _prefs.setString(_key, jsonEncode(entries.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+}
+
+/// Cài đặt hiển thị của người dùng, lưu trên máy.
+class SettingsModel extends ChangeNotifier {
+  SettingsModel(this._prefs) : largeText = _prefs.getBool(_largeTextKey) ?? false;
+
+  static const _largeTextKey = 'settings.largeText';
+
+  final SharedPreferences _prefs;
+
+  /// Chữ to, dễ đọc: nhân thêm 15% lên cỡ chữ hệ thống.
+  bool largeText;
+
+  void setLargeText(bool value) {
+    if (value == largeText) return;
+    largeText = value;
+    _prefs.setBool(_largeTextKey, value);
+    notifyListeners();
+  }
+}
+
+/// Phiên đăng nhập, lưu trên máy để không phải đăng nhập lại.
+class AuthModel extends ChangeNotifier {
+  AuthModel(this._prefs, this._api) {
+    final token = _prefs.getString(_tokenKey);
+    final raw = _prefs.getString(_userKey);
+    if (token != null && raw != null) {
+      try {
+        user = AppUser.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+        _api.token = token;
+      } catch (_) {}
+    }
+  }
+
+  static const _tokenKey = 'auth.token', _userKey = 'auth.user';
+
+  final SharedPreferences _prefs;
+  final ApiClient _api;
+  AppUser? user;
+
+  bool get loggedIn => user != null;
+
+  Future<void> login(String phone, String password) async => _save(await _api.login(phone: phone, password: password));
+
+  Future<void> register(String phone, String password, {String name = ''}) async =>
+      _save(await _api.register(phone: phone, password: password, name: name));
+
+  Future<void> logout() async {
+    await _api.logout();
+    _api.token = null;
+    user = null;
+    await _prefs.remove(_tokenKey);
+    await _prefs.remove(_userKey);
+    notifyListeners();
+  }
+
+  /// Máy chủ báo phiên hết hạn: xoá phiên trên máy để người dùng đăng nhập lại.
+  Future<void> expire() async {
+    _api.token = null;
+    user = null;
+    await _prefs.remove(_tokenKey);
+    await _prefs.remove(_userKey);
+    notifyListeners();
+  }
+
+  Future<void> _save(({String token, AppUser user}) s) async {
+    _api.token = s.token;
+    user = s.user;
+    await _prefs.setString(_tokenKey, s.token);
+    await _prefs.setString(_userKey, jsonEncode(s.user.toJson()));
     notifyListeners();
   }
 }

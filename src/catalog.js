@@ -7,6 +7,14 @@ export const SPECIES = {
   "tom-su": "Tôm sú",
   "ca-tra": "Cá tra",
   "ca-ro-phi": "Cá rô phi",
+  "ca-chep": "Cá chép",
+  "tram-co": "Cá trắm cỏ",
+  "ca-mu": "Cá mú",
+  "ca-chem": "Cá chẽm (vược)",
+  "ca-bop": "Cá bớp",
+  "oc-buou": "Ốc bươu, ốc nhồi",
+  "oc-huong": "Ốc hương",
+  "ech": "Ếch",
 };
 
 // Nhóm lớn hiển thị trên web và app. Nhóm chưa có loài nào sẽ được bổ sung khi có nội dung chuyên môn.
@@ -15,13 +23,13 @@ export const GROUPS = [
     id: "ca",
     name: "Cá",
     subgroups: [
-      { id: "ca-nuoc-ngot", name: "Cá nước ngọt", species: ["ca-tra", "ca-ro-phi"] },
-      { id: "ca-nuoc-man", name: "Cá nước mặn, lợ", species: [] },
+      { id: "ca-nuoc-ngot", name: "Cá nước ngọt", species: ["ca-tra", "ca-ro-phi", "ca-chep", "tram-co"] },
+      { id: "ca-nuoc-man", name: "Cá biển, cá nước lợ", species: ["ca-mu", "ca-chem", "ca-bop"] },
     ],
   },
   { id: "tom", name: "Tôm", subgroups: [{ id: "tom", name: "Tôm", species: ["tom-the", "tom-su"] }] },
-  { id: "oc", name: "Ốc", subgroups: [{ id: "oc", name: "Ốc", species: [] }] },
-  { id: "ech", name: "Ếch", subgroups: [{ id: "ech", name: "Ếch", species: [] }] },
+  { id: "oc", name: "Ốc", subgroups: [{ id: "oc", name: "Ốc", species: ["oc-buou", "oc-huong"] }] },
+  { id: "ech", name: "Ếch", subgroups: [{ id: "ech", name: "Ếch", species: ["ech"] }] },
 ];
 
 // Sản phẩm mang thương hiệu là tên miền của website — đặt BRAND_DOMAIN khi có tên miền chính thức.
@@ -252,7 +260,7 @@ export const diseases = [
     name: "Bệnh xuất huyết",
     agent: "Vi khuẩn Aeromonas hydrophila",
     group: "Vi khuẩn",
-    species: ["ca-tra", "ca-ro-phi"],
+    species: ["ca-tra", "ca-ro-phi", "ca-chep", "tram-co"],
     severity: "Nguy hiểm",
     summary: "Xuất hiện các đốm đỏ, mảng xuất huyết trên thân, vây, quanh miệng và hậu môn.",
     symptoms: [

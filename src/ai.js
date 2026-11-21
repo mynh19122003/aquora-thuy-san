@@ -1,8 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
-import { diseases, products, SPECIES } from "./catalog.js";
+import { diseases as baseDiseases, products, SPECIES } from "./catalog.js";
 
 const MODEL = "claude-opus-5-5";
+
+// Phiên bản lời nhắc: đổi khi sửa SYSTEM_PROMPT / WATER_PROMPT, để nhật ký biết mỗi kết quả do bản nào tạo ra.
+export const PROMPT_VERSION = { diagnose: "chan-doan-2026-11-20", water: "nuoc-ao-2026-11-20" };
+
+// Nhà cung cấp và model THỰC SỰ trả lời (Gemini có thể chuyển sang model dự phòng khi quá tải).
+const META = new WeakMap();
+/** { provider, model } của một kết quả AI, hoặc null nếu kết quả không do AI tạo (chế độ demo). */
+export const resultMeta = (result) => (result && typeof result === "object" ? META.get(result) || null : null);
 // "gemini-flash-latest" luôn trỏ tới bản Flash mới nhất; có thể đổi qua GEMINI_MODEL.
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-lite-latest";
@@ -15,18 +23,19 @@ const client = new Anthropic(
 );
 const gemini = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 
-// Danh mục gọn để đưa vào prompt — giữ cố định để tận dụng prompt caching.
-const catalogText = diseases
-  .map(
-    (d) =>
-      `- id: ${d.id} | ${d.name} | Tác nhân: ${d.agent} | Loài: ${d.species.map((s) => SPECIES[s]).join(", ")}\n  Dấu hiệu: ${d.symptoms.join("; ")}`
-  )
-  .join("\n");
+// Danh mục bệnh lấy từ thư viện hiện hành (gồm bệnh chuyên gia thêm / sửa trong trang quản trị).
+const catalogTextOf = (diseases) =>
+  diseases
+    .map(
+      (d) =>
+        `- id: ${d.id} | ${d.name} | Tác nhân: ${d.agent || "chưa rõ"} | Loài: ${d.species.map((x) => SPECIES[x] || x).join(", ")}\n  Dấu hiệu: ${d.symptoms.join("; ")}`
+    )
+    .join("\n");
 
-const SYSTEM_PROMPT = `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tôm, cá tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả.
+const systemPromptOf = (diseases) => `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tôm, cá, ốc, ếch tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả.
 
 Danh mục bệnh mà hệ thống có phác đồ:
-${catalogText}
+${catalogTextOf(diseases)}
 
 Nhiệm vụ:
 1. Quan sát kỹ ảnh (nếu có) và mô tả của người nuôi. Xác định loài nuôi và các dấu hiệu bệnh lý nhìn thấy được.
@@ -38,9 +47,10 @@ Nhiệm vụ:
    Bệnh do virus (đốm trắng, đầu vàng) không thể khẳng định chỉ qua ảnh — luôn đặt needs_lab_test = true.
 4. Liệt kê tối đa 3 bệnh có thể nhầm lẫn (differentials) kèm xác suất ước lượng.
 5. Viết toàn bộ nội dung bằng tiếng Việt, ngắn gọn, dễ hiểu với người nuôi. Không tự kê thêm tên thuốc thương mại — hệ thống sẽ gắn phác đồ và sản phẩm theo disease_id.
-6. Nếu ảnh không liên quan đến thuỷ sản, đặt disease_id = "unknown", confidence = 0 và giải thích trong summary.`;
+6. Nếu ảnh không liên quan đến thuỷ sản, đặt disease_id = "unknown", confidence = 0 và giải thích trong summary.
+7. Vùng nuôi (nếu có) chỉ để tham khảo mùa vụ, khí hậu, dịch bệnh thường gặp ở địa phương; không thay cho dấu hiệu quan sát được.`;
 
-const SCHEMA = {
+const schemaOf = (diseases) => ({
   type: "object",
   additionalProperties: false,
   required: [
@@ -78,7 +88,7 @@ const SCHEMA = {
     immediate_actions: { type: "array", items: { type: "string" }, description: "2–4 việc cần làm ngay" },
     photo_tips: { type: "string", description: "Gợi ý chụp ảnh tốt hơn nếu ảnh chưa đủ rõ, để trống nếu không cần" },
   },
-};
+});
 
 // Chọn nhà cung cấp AI: AI_PROVIDER=gemini | claude. Bỏ trống thì tự chọn theo khoá có trong .env.
 export function aiProvider() {
@@ -97,9 +107,10 @@ export function diagnose(input) {
   return aiProvider() === "gemini" ? diagnoseWithGemini(input) : diagnoseWithClaude(input);
 }
 
-function userText({ image, description, species, pondInfo }) {
+function userText({ image, description, species, speciesOther, pondInfo, region }) {
   return [
-    `Loài nuôi người dùng chọn: ${SPECIES[species] || "Không rõ"}`,
+    `Loài nuôi người dùng chọn: ${SPECIES[species] || (speciesOther ? `Đối tượng khác: ${speciesOther}` : "Đối tượng khác / không rõ")}`,
+    region ? `Vùng nuôi: ${region}` : null,
     pondInfo ? `Thông tin ao: ${pondInfo}` : null,
     `Mô tả của người nuôi: ${description || "(không có mô tả)"}`,
     image ? "Ảnh đính kèm." : "Không có ảnh — chỉ chẩn đoán dựa trên mô tả, độ tin cậy tối đa 60.",
@@ -108,12 +119,24 @@ function userText({ image, description, species, pondInfo }) {
     .join("\n");
 }
 
+// Lời nhắc theo thư viện hiện hành; kiến thức kỹ thuật viên đã xuất bản được nối thêm phía sau.
+function requestOf(input) {
+  const diseases = input.diseases || baseDiseases;
+  const base = systemPromptOf(diseases);
+  return {
+    system: input.notesText ? `${base}\n\n${input.notesText}` : base,
+    schema: schemaOf(diseases),
+    image: input.image,
+    text: userText(input),
+  };
+}
+
 function diagnoseWithGemini(input) {
-  return askGemini({ system: SYSTEM_PROMPT, schema: SCHEMA, image: input.image, text: userText(input) });
+  return askGemini(requestOf(input));
 }
 
 function diagnoseWithClaude(input) {
-  return askClaude({ system: SYSTEM_PROMPT, schema: SCHEMA, image: input.image, text: userText(input) });
+  return askClaude(requestOf(input));
 }
 
 // ---------- Chẩn đoán nước ao qua ảnh ----------
@@ -126,7 +149,8 @@ Nhiệm vụ:
 4. Kết hợp với số đo người dùng nhập (nếu có).
 5. status: "ok" (môi trường tốt), "warn" (cần theo dõi), "bad" (cần xử lý ngay).
 6. confidence 0–100 trung thực: ảnh mặt nước thường không quá 70; que test rõ nét có thể 80–90.
-7. Chỉ chọn product_ids trong danh sách được cung cấp. Viết tiếng Việt, ngắn gọn, dễ hiểu.`;
+7. Chỉ chọn product_ids trong danh sách được cung cấp. Viết tiếng Việt, ngắn gọn, dễ hiểu.
+8. Nếu image_type = "khac" (ảnh không phải mặt nước ao hay que test): đặt confidence = 0, product_ids và readings để rỗng, và trong summary nói ngắn gọn ảnh chụp gì, vì sao chưa đánh giá được nước ao.`;
 
 const WATER_SCHEMA = {
   type: "object",
@@ -151,14 +175,26 @@ const WATER_SCHEMA = {
 
 const productListText = products.map((p) => `- ${p.id}: ${p.name} (${p.category})`).join("\n");
 
-export function diagnoseWater({ image, species, params }) {
+export function diagnoseWater({ image, species, params, region }) {
   const text = [
     `Loài nuôi: ${SPECIES[species] || "Không rõ"}`,
+    region ? `Vùng nuôi: ${region}` : null,
     params ? `Số đo người dùng nhập: ${params}` : "Không có số đo kèm theo.",
     `Sản phẩm có thể gợi ý:\n${productListText}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   const req = { system: WATER_PROMPT, schema: WATER_SCHEMA, image, text };
   return aiProvider() === "gemini" ? askGemini(req) : askClaude(req);
+}
+
+/**
+ * Ảnh không phải nước ao / que test thì không có gì để đánh giá: ép độ tin cậy về 0 và bỏ sản phẩm, việc cần làm,
+ * dù AI có lỡ trả về. Đây là lớp chặn cuối cùng ở máy chủ, để mọi phiên bản app đều không hiển thị sai.
+ */
+export function normalizeWaterResult(result) {
+  if (result?.image_type !== "khac") return result;
+  return { ...result, confidence: 0, readings: [], issues: [], actions: [], product_ids: [] };
 }
 
 export function diagnoseWaterDemo() {
@@ -198,7 +234,9 @@ async function askGemini({ system, schema, image, text }) {
           },
         });
         if (!response.text) throw new Error("Gemini không trả về kết quả (có thể bị chặn bởi bộ lọc an toàn).");
-        return JSON.parse(response.text);
+        const data = JSON.parse(response.text);
+        META.set(data, { provider: "gemini", model });
+        return data;
       } catch (err) {
         lastErr = err;
         if (![429, 500, 503].includes(err.status)) throw err;
@@ -234,7 +272,9 @@ async function askClaude({ system, schema, image, text }) {
   if (response.stop_reason === "refusal") {
     throw new Error("AI từ chối xử lý yêu cầu này.");
   }
-  return JSON.parse(response.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+  const data = JSON.parse(response.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+  META.set(data, { provider: "claude", model: response.model || MODEL });
+  return data;
 }
 
 // Chế độ DEMO khi chưa cấu hình khoá API: so khớp từ khoá trong mô tả.
@@ -253,7 +293,7 @@ const KEYWORDS = {
   "lien-cau-khuan": ["bơi xoay", "mắt lồi", "liên cầu"],
 };
 
-export function diagnoseDemo({ description, species, hasImage }) {
+export function diagnoseDemo({ description, species, hasImage, diseases = baseDiseases }) {
   const text = (description || "").toLowerCase();
   const scored = diseases
     .filter((d) => !species || d.species.includes(species))

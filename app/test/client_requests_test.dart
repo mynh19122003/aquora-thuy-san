@@ -1,0 +1,257 @@
+// Kiểm tra các yêu cầu của khách (11/2026):
+// - ẩn cửa hàng, giỏ hàng khi chưa đăng ký kinh doanh (bật lại từ máy chủ);
+// - AI không chắc (≤ ngưỡng) thì gợi ý gửi mẫu xét nghiệm kèm mã ca;
+// - mọi màn kết quả đều có nút "Liên hệ chuyên gia";
+// - "Ảnh của tôi" yêu cầu đăng nhập.
+import 'dart:convert';
+
+import 'package:aquora_app/data/api_client.dart';
+import 'package:aquora_app/data/models.dart';
+import 'package:aquora_app/state/app_state.dart';
+import 'package:aquora_app/theme.dart';
+import 'package:aquora_app/ui/account_screens.dart';
+import 'package:aquora_app/ui/diagnose_screen.dart';
+import 'package:aquora_app/ui/diagnosis_result_screen.dart';
+import 'package:aquora_app/ui/disease_screen.dart';
+import 'package:aquora_app/ui/library_screen.dart';
+import 'package:aquora_app/ui/shell.dart';
+import 'package:aquora_app/ui/water_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeCatalog extends CatalogModel {
+  _FakeCatalog(super.api, Catalog c) {
+    catalog = c;
+  }
+
+  @override
+  Future<void> load() async {}
+}
+
+final _product = {
+  'id': 'iodine',
+  'name': 'Iodine 90',
+  'category': 'Xử lý nước',
+  'unit': 'Chai 1 lít',
+  'price': 185000,
+  'dose': '1 lít / 1.500 m³',
+  'description': 'Diệt khuẩn nước.',
+};
+
+final _disease = {
+  'id': 'ems',
+  'name': 'Hoại tử gan tuỵ cấp',
+  'group': 'Vi khuẩn',
+  'severity': 'Rất nguy hiểm',
+  'species': ['tom-the'],
+  'protocol': ['Giảm thức ăn'],
+  'productIds': ['iodine'],
+};
+
+Catalog _catalog({bool shop = false, String labAddress = ''}) => Catalog.fromJson({
+      'species': {'tom-the': 'Tôm thẻ chân trắng', 'ca-chep': 'Cá chép', 'tram-co': 'Cá trắm cỏ', 'oc-buou': 'Ốc bươu, ốc nhồi'},
+      'groups': [
+        {'id': 'ca', 'name': 'Cá', 'subgroups': [{'id': 'ca', 'name': 'Cá', 'species': ['ca-chep', 'tram-co']}]},
+        {'id': 'tom', 'name': 'Tôm', 'subgroups': [{'id': 'tom', 'name': 'Tôm', 'species': ['tom-the']}]},
+        {'id': 'oc', 'name': 'Ốc', 'subgroups': [{'id': 'oc', 'name': 'Ốc', 'species': ['oc-buou']}]},
+      ],
+      'diseases': [_disease],
+      'products': [_product],
+      'features': {'shop': shop},
+      'contact': {'hotline': '', 'zalo': '', 'labAddress': labAddress},
+      'labThreshold': 60,
+    });
+
+DiagnoseResponse _diagnosis(int confidence, {String diseaseId = 'ems'}) =>
+    DiagnoseResponse.fromJson(jsonDecode(jsonEncode({
+      'id': 'ca12345',
+      'result': {'species': 'Tôm thẻ chân trắng', 'disease_id': diseaseId, 'confidence': confidence, 'summary': 'Nhận định.'},
+      'disease': diseaseId == 'ems' ? _disease : null,
+      'products': [_product],
+    })) as Map<String, dynamic>);
+
+Future<void> _pump(WidgetTester tester, Widget home, {bool shop = false, String labAddress = ''}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final api = ApiClient();
+  tester.view.physicalSize = const Size(390, 2600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MultiProvider(
+    providers: [
+      Provider<ApiClient>.value(value: api),
+      ChangeNotifierProvider<CatalogModel>(create: (_) => _FakeCatalog(api, _catalog(shop: shop, labAddress: labAddress))),
+      ChangeNotifierProvider(create: (_) => NavModel()),
+      ChangeNotifierProvider(create: (_) => CartModel(prefs)),
+      ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),
+      ChangeNotifierProvider(create: (_) => HistoryModel(prefs)),
+      ChangeNotifierProvider(create: (_) => SettingsModel(prefs)),
+      ChangeNotifierProvider(create: (_) => AuthModel(prefs, api)),
+    ],
+    child: MaterialApp(theme: buildTheme(), home: home),
+  ));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+Finder _nav(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+void main() {
+  group('ẩn cửa hàng khi chưa đăng ký kinh doanh', () {
+    testWidgets('mặc định: 4 tab, không có Cửa hàng, Giỏ hàng; có Ảnh của tôi, Chuyên gia', (tester) async {
+      await _pump(tester, const AppShell());
+      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(_nav('Cửa hàng'), findsNothing);
+      expect(find.text('Giỏ hàng'), findsNothing);
+      expect(find.text('Sản phẩm thường dùng'), findsNothing);
+      expect(find.byTooltip('Giỏ hàng'), findsNothing);
+      expect(find.text('Ảnh của tôi'), findsOneWidget);
+      expect(find.text('Chuyên gia'), findsOneWidget);
+    });
+
+    testWidgets('máy chủ bật lại thì hiện đủ 5 tab và giỏ hàng', (tester) async {
+      await _pump(tester, const AppShell(), shop: true);
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(_nav('Cửa hàng'), findsOneWidget);
+      expect(find.text('Giỏ hàng'), findsOneWidget);
+    });
+
+    testWidgets('kết quả chẩn đoán không hiện thuốc kèm giá khi cửa hàng tắt', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(90)));
+      expect(find.text('Thuốc theo phác đồ'), findsNothing);
+      expect(find.textContaining('185.000'), findsNothing);
+      expect(find.textContaining('Thêm phác đồ'), findsNothing);
+    });
+
+    testWidgets('chi tiết bệnh không hiện sản phẩm khi cửa hàng tắt', (tester) async {
+      await _pump(tester, DiseaseScreen(Disease.fromJson(_disease)));
+      expect(find.text('Sản phẩm điều trị'), findsNothing);
+      expect(find.text('Liên hệ chuyên gia'), findsOneWidget);
+    });
+  });
+
+  group('AI không chắc → gợi ý gửi mẫu xét nghiệm', () {
+    testWidgets('độ tin cậy 55% (≤ 60): hiện thẻ gửi mẫu kèm mã ca', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(55)), labAddress: '12 Trần Hưng Đạo, Cần Thơ');
+      expect(find.text('Nên gửi mẫu xét nghiệm'), findsOneWidget);
+      expect(find.textContaining('độ tin cậy 55%'), findsOneWidget);
+      expect(find.text('ca12345'), findsOneWidget, reason: 'mã ca để ghi lên túi mẫu');
+      expect(find.textContaining('12 Trần Hưng Đạo'), findsOneWidget, reason: 'địa chỉ nhận mẫu lấy từ máy chủ');
+    });
+
+    testWidgets('đúng ngưỡng 60% vẫn gợi ý gửi mẫu', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(60)));
+      expect(find.text('Nên gửi mẫu xét nghiệm'), findsOneWidget);
+    });
+
+    testWidgets('độ tin cậy 90%: không làm phiền bằng thẻ gửi mẫu', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(90)));
+      expect(find.text('Nên gửi mẫu xét nghiệm'), findsNothing);
+    });
+
+    testWidgets('AI không xác định được bệnh: luôn gợi ý gửi mẫu', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(80, diseaseId: 'unknown')));
+      expect(find.text('Nên gửi mẫu xét nghiệm'), findsOneWidget);
+      expect(find.textContaining('chưa xác định được'), findsWidgets);
+    });
+
+    testWidgets('chưa đăng nhập: nói rõ chuyên gia sẽ gọi báo kết quả', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(40)));
+      expect(find.textContaining('Chuyên gia sẽ gọi báo kết quả'), findsOneWidget);
+      expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+    });
+
+    testWidgets('nước ao qua ảnh độ tin cậy thấp cũng gợi ý gửi mẫu nước', (tester) async {
+      final res = WaterDiagnoseResponse.fromJson({
+        'id': 'nuoc777',
+        'result': {'image_type': 'mau-nuoc', 'status': 'warn', 'confidence': 50, 'summary': 'Nước đục.'},
+        'products': [],
+      });
+      await _pump(tester, WaterResultScreen(res));
+      expect(find.text('Nên gửi mẫu xét nghiệm'), findsOneWidget);
+      expect(find.textContaining('mẫu nước ao'), findsOneWidget);
+      expect(find.text('nuoc777'), findsOneWidget);
+    });
+  });
+
+  group('nút Liên hệ chuyên gia', () {
+    testWidgets('có ở kết quả chẩn đoán và mở bảng liên hệ có yêu cầu gọi lại', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(90)));
+      final button = find.widgetWithText(FilledButton, 'Liên hệ chuyên gia');
+      expect(button, findsOneWidget);
+      await tester.tap(button);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Yêu cầu chuyên gia gọi lại'), findsOneWidget);
+      expect(find.text('Mã ca: ca12345'), findsOneWidget);
+    });
+
+    testWidgets('có ở kết quả nước ao (kể cả ảnh không phải nước ao)', (tester) async {
+      final res = WaterDiagnoseResponse.fromJson({
+        'id': 'n1',
+        'result': {'image_type': 'khac', 'confidence': 0, 'summary': 'Ảnh chụp tôm.'},
+        'products': [],
+      });
+      await _pump(tester, WaterResultScreen(res));
+      expect(find.text('Liên hệ chuyên gia'), findsOneWidget);
+    });
+  });
+
+  group('tài khoản', () {
+    testWidgets('Ảnh của tôi: chưa đăng nhập thì mời đăng nhập', (tester) async {
+      await _pump(tester, const MyCasesScreen());
+      expect(find.text('Đăng nhập để xem ảnh đã gửi'), findsOneWidget);
+      expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+    });
+
+    testWidgets('đăng nhập: kiểm tra số điện thoại và mật khẩu trước khi gửi', (tester) async {
+      await _pump(tester, const AuthScreen());
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
+      await tester.pump();
+      expect(find.text('Vui lòng nhập số điện thoại'), findsOneWidget);
+      expect(find.text('Mật khẩu cần ít nhất 6 ký tự'), findsOneWidget);
+    });
+
+    testWidgets('chuyển sang đăng ký thì có ô họ tên và lời nhắc quyền riêng tư', (tester) async {
+      await _pump(tester, const AuthScreen());
+      await tester.tap(find.text('Đăng ký').first);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.widgetWithText(TextFormField, 'Họ tên (không bắt buộc)'), findsOneWidget);
+      expect(find.textContaining('chỉ bạn và chuyên gia Aquora xem được'), findsOneWidget);
+    });
+  });
+
+  group('phản hồi khách 20/11', () {
+    testWidgets('chọn đối tượng nuôi: có cá chép, trắm; "Đối tượng khác" thay "Chưa rõ" và cho ghi tên', (tester) async {
+      await _pump(tester, const DiagnoseScreen());
+      expect(find.widgetWithText(ChoiceChip, 'Cá chép'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Cá trắm cỏ'), findsOneWidget);
+      expect(find.text('Chưa rõ'), findsNothing);
+      expect(find.widgetWithText(ChoiceChip, 'Đối tượng khác'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Tên đối tượng nuôi'), findsOneWidget,
+          reason: 'mặc định là đối tượng khác thì cho ghi tên');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Cá chép'));
+      await tester.pump();
+      expect(find.widgetWithText(TextFormField, 'Tên đối tượng nuôi'), findsNothing);
+    });
+
+    testWidgets('chẩn đoán có nút giọng nói, ô vùng nuôi và ảnh minh hoạ', (tester) async {
+      await _pump(tester, const DiagnoseScreen());
+      expect(find.byTooltip('Nói triệu chứng'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Vùng nuôi (tỉnh, huyện)'), findsOneWidget);
+      expect(find.text('Ảnh cá, tôm bệnh mẫu'), findsOneWidget, reason: 'gallery hiện ảnh chờ khi chưa có ảnh thật');
+    });
+
+    testWidgets('thư viện và chi tiết bệnh có chỗ ảnh minh hoạ', (tester) async {
+      await _pump(tester, const LibraryScreen());
+      expect(find.byIcon(Icons.image_outlined), findsWidgets, reason: 'ô ảnh của từng bệnh');
+      await _pump(tester, DiseaseScreen(Disease.fromJson(_disease)));
+      expect(find.text('Ảnh minh hoạ bệnh'), findsOneWidget);
+    });
+
+    testWidgets('thư viện có nhóm Ốc với loài ốc', (tester) async {
+      await _pump(tester, const LibraryScreen());
+      expect(find.widgetWithText(ChoiceChip, 'Ốc'), findsOneWidget);
+    });
+  });
+}

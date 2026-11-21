@@ -6,6 +6,13 @@
   <meta name="robots" content="noindex">
   <title>Quản trị — Aquora</title>
   <link rel="stylesheet" href="/assets/style.css">
+  <!-- Thuộc tính hidden phải thắng display:flex/grid viết trong thẻ, nếu không các khối bị ẩn vẫn hiện ra. -->
+  <style>[hidden]{display:none !important}
+    .imgs{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+    .imgs figure{margin:0;width:150px}
+    .imgs img{width:150px;height:100px;object-fit:cover;border-radius:10px;display:block;background:#eee}
+    .imgs input{width:100%;margin-top:4px;font-size:12px}
+    .imgs button{font-size:12px;margin-top:2px}</style>
 </head>
 <body>
 <main class="container" style="padding-top:48px;padding-bottom:96px">
@@ -16,15 +23,75 @@
     <button class="btn">Đăng nhập</button>
   </form>
   <div id="app" hidden>
-    <div class="filters"><button class="chip active" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button></div>
-    <div class="table-wrap"><table class="param-table" id="table"></table></div>
+    <div class="filters"><button class="chip active" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button></div>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:12px 0">Người thao tác:
+      <input id="actor" maxlength="60" placeholder="Tên chuyên gia / nhân viên (ghi vào nhật ký)" style="max-width:320px"></label>
+    <div id="dsbar" hidden style="margin:12px 0;display:flex;gap:12px;align-items:center">
+      <button class="btn" id="dscsv" type="button">Tải danh sách nhãn (CSV)</button>
+      <span class="small muted">Ảnh đã được xét nghiệm xác nhận, kèm nhãn đúng và dự đoán ban đầu của AI, dùng để huấn luyện / đánh giá AI.</span>
+    </div>
+    <form id="kform" hidden style="margin:16px 0;padding:16px;border:1px solid var(--line,#e5e2db);border-radius:16px;display:grid;gap:10px;max-width:760px">
+      <strong>Thêm kinh nghiệm điều trị mới</strong>
+      <span class="small muted">Lưu xong ở trạng thái <b>Nháp</b>: AI và người nuôi chưa thấy. Chỉ khi chuyển sang <b>Đã xuất bản</b> thì AI mới dùng và app mới hiển thị.</span>
+      <select id="kdisease" required></select>
+      <input id="ktitle" required minlength="3" maxlength="120" placeholder="Tiêu đề, ví dụ: Cách xử lý mới khi tôm bỏ ăn sau mưa">
+      <textarea id="kcontent" required minlength="10" maxlength="2000" rows="5" placeholder="Nội dung: các bước, liều lượng, thời gian, lưu ý. Viết đúng như muốn hiển thị cho người nuôi."></textarea>
+      <input id="kauthor" maxlength="60" placeholder="Người nhập (tên kỹ thuật viên)">
+      <button class="btn" style="justify-self:start">Lưu nháp</button>
+    </form>
+    <div class="table-wrap" id="tablewrap"><table class="param-table" id="table"></table></div>
+    <div id="lib" hidden></div>
   </div>
+  <dialog id="dzdlg" style="border:0;border-radius:16px;padding:20px;max-width:760px;width:94vw">
+    <form id="dzform" method="dialog" style="display:grid;gap:10px">
+      <strong id="dztitle">Sửa bệnh</strong>
+      <label class="small">Tên bệnh *<input id="dzname" maxlength="120" required></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <label class="small">Tác nhân<input id="dzagent" maxlength="200"></label>
+        <label class="small">Nhóm (Virus, Vi khuẩn…)<input id="dzgroup" maxlength="60"></label>
+        <label class="small">Mức độ *<select id="dzsev"></select></label>
+      </div>
+      <div class="small"><b>Đối tượng nuôi *</b><div id="dzspecies" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px"></div></div>
+      <label class="small">Tóm tắt<textarea id="dzsummary" rows="2" maxlength="1500"></textarea></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="small">Dấu hiệu nhận biết * (mỗi dòng một ý)<textarea id="dzsymptoms" rows="4"></textarea></label>
+        <label class="small">Nguyên nhân (mỗi dòng một ý)<textarea id="dzcauses" rows="4"></textarea></label>
+        <label class="small">Phác đồ điều trị (mỗi dòng một bước)<textarea id="dzprotocol" rows="4"></textarea></label>
+        <label class="small">Phòng bệnh (mỗi dòng một ý)<textarea id="dzprevention" rows="4"></textarea></label>
+      </div>
+      <div class="small"><b>Ảnh minh hoạ</b> <span class="muted">(ảnh tự thu nhỏ trước khi tải lên)</span><div id="dzimages" class="imgs"></div>
+        <input type="file" id="dzfile" accept="image/*" multiple></div>
+      <label class="small"><input type="checkbox" id="dzhidden"> Ẩn bệnh này khỏi app và khỏi AI</label>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" type="button" id="dzcancel" style="background:transparent;color:inherit">Huỷ</button>
+        <button class="btn" type="submit">Lưu</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="labdlg" style="border:0;border-radius:16px;padding:20px;max-width:520px;width:92vw">
+    <form id="labform" method="dialog" style="display:grid;gap:10px">
+      <strong>Kết quả xét nghiệm · ca <span id="labcase"></span></strong>
+      <select id="lablabel" required></select>
+      <input id="labtext" maxlength="200" placeholder="Ghi rõ nguyên nhân (bắt buộc với Môi trường / Khác)">
+      <input id="labmethod" maxlength="100" placeholder="Phương pháp: PCR, soi tươi, nuôi cấy…">
+      <textarea id="labnote" rows="3" maxlength="1000" placeholder="Ghi chú cho người nuôi (người nuôi sẽ thấy)"></textarea>
+      <label class="small"><input type="checkbox" id="labds" checked> Đưa ảnh vào kho dữ liệu AI với nhãn này</label>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" type="button" id="labcancel" style="background:transparent;color:inherit">Huỷ</button>
+        <button class="btn" type="submit" id="labsave">Lưu kết quả</button>
+      </div>
+    </form>
+  </dialog>
 </main>
 <script src="/assets/app.js"></script>
 <script>
   let key = sessionStorage.getItem("adminKey") || "";
   let tab = "leads";
   const STATUS = { moi: "Mới", "da-lien-he": "Đã liên hệ", "dang-theo-doi": "Đang theo dõi", "hoan-tat": "Hoàn tất" };
+  const actorInput = document.getElementById("actor");
+  actorInput.value = sessionStorage.getItem("adminActor") || "";
+  actorInput.addEventListener("change", () => sessionStorage.setItem("adminActor", actorInput.value.trim()));
+  const actor = () => actorInput.value.trim();
   const api = (url, opt = {}) => fetch(url, { ...opt, headers: { "x-admin-key": key, "Content-Type": "application/json", ...(opt.headers || {}) } });
 
   document.getElementById("login").addEventListener("submit", (e) => { e.preventDefault(); key = document.getElementById("key").value; load(); });
@@ -35,7 +102,215 @@
     load();
   });
 
+  const NOTE_STATUS = { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" };
+  let diseaseNames = null;
+  async function loadDiseases() {
+    if (diseaseNames) return;
+    const c = await (await fetch("/api/catalog")).json();
+    diseaseNames = Object.fromEntries(c.diseases.map((d) => [d.id, d.name]));
+    document.getElementById("kdisease").innerHTML = c.diseases.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+  }
+
+  function renderKnowledge(t, rows, time) {
+    t.innerHTML = `<thead><tr><th>Thời gian</th><th>Bệnh</th><th>Tiêu đề và nội dung</th><th>Người nhập</th><th>Trạng thái</th></tr></thead><tbody>${rows.length ? rows.map((x) => `<tr>
+      <td class="small">${time(x.createdAt)}</td>
+      <td class="small">${esc(diseaseNames[x.diseaseId] || x.diseaseId)}</td>
+      <td style="min-width:320px"><input data-id="${x.id}" data-field="title" value="${esc(x.title)}" style="font-weight:600"><textarea data-id="${x.id}" data-field="content" rows="4" style="margin-top:6px;width:100%">${esc(x.content)}</textarea></td>
+      <td class="small">${esc(x.author || "—")}</td>
+      <td><select data-id="${x.id}" data-field="status">${Object.entries(NOTE_STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>${x.status === "published" ? '<br><span class="small muted">AI và app đang dùng</span>' : ""}</td>
+    </tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có mục nào.</td></tr>'}</tbody>`;
+  }
+
+  document.getElementById("kform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = { diseaseId: kdisease.value, title: ktitle.value, content: kcontent.value, author: kauthor.value };
+    const r = await api("/api/admin/knowledge", { method: "POST", body: JSON.stringify(body) });
+    if (!r.ok) { toast((await r.json()).error || "Lưu thất bại"); return; }
+    ktitle.value = ""; kcontent.value = "";
+    toast("Đã lưu nháp");
+    load();
+  });
+
+  const EXTRA = { healthy: "Khoẻ mạnh", "moi-truong": "Do môi trường nuôi", khac: "Khác" };
+  const ACTION = { "ket-qua-ai": "AI trả kết quả", "trang-thai": "Đổi trạng thái", "ghi-chu": "Ghi chú", "ket-qua-xet-nghiem": "Kết quả xét nghiệm", "vao-kho-du-lieu": "Đưa vào kho dữ liệu", "ra-kho-du-lieu": "Bỏ khỏi kho dữ liệu", "yeu-cau-chuyen-gia": "Yêu cầu chuyên gia" };
+  const logHtml = (x) => (x.log && x.log.length)
+    ? `<details class="small" style="margin-top:6px"><summary>Nhật ký (${x.log.length})</summary>${x.log.map((e) => `<div>${new Date(e.at).toLocaleString("vi-VN")} · <b>${esc(e.by)}</b> · ${esc(ACTION[e.action] || e.action)}${e.detail ? ` · ${esc(e.detail)}` : ""}</div>`).join("")}${x.ai ? `<div class="muted">AI: ${esc(x.ai.provider)} / ${esc(x.ai.model)} · lời nhắc ${esc(x.ai.promptVersion || "")}</div>` : ""}</details>`
+    : "";
+  const labHtml = (x) => x.type === "tu-van" && !x.caseId ? "" : `<div style="margin-top:6px">${x.lab ? `<span class="small"><b>Xét nghiệm:</b> ${esc(x.lab.labelName)}${x.lab.method ? ` (${esc(x.lab.method)})` : ""}${x.dataset ? " · <b>trong kho dữ liệu</b>" : ""}</span><br>` : ""}<button class="chip" type="button" data-lab="${x.id}">${x.lab ? "Sửa kết quả xét nghiệm" : "Nhập kết quả xét nghiệm"}</button></div>`;
+
+  let labCase = null;
+  const labdlg = document.getElementById("labdlg");
+  document.getElementById("labcancel").addEventListener("click", () => labdlg.close());
+  document.getElementById("table").addEventListener("click", async (e) => {
+    const id = e.target.dataset && e.target.dataset.lab;
+    if (!id) return;
+    if (!actor()) { toast("Nhập tên người thao tác trước (để ghi nhật ký)"); actorInput.focus(); return; }
+    await loadDiseases();
+    labCase = id;
+    document.getElementById("labcase").textContent = id;
+    document.getElementById("lablabel").innerHTML = Object.entries(diseaseNames).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("") + Object.entries(EXTRA).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+    labdlg.showModal();
+  });
+  document.getElementById("labform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = { label: lablabel.value, labelText: labtext.value, method: labmethod.value, note: labnote.value, addToDataset: labds.checked, actor: actor() };
+    const r = await api(`/api/admin/leads/${labCase}/lab`, { method: "POST", body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Lưu thất bại"); return; }
+    labdlg.close();
+    toast(d.warning || "Đã lưu kết quả xét nghiệm");
+    labtext.value = labmethod.value = labnote.value = "";
+    load();
+  });
+
+  document.getElementById("dscsv").addEventListener("click", async () => {
+    const r = await api("/api/admin/dataset.csv");
+    if (!r.ok) { toast("Không tải được"); return; }
+    const url = URL.createObjectURL(await r.blob());
+    Object.assign(document.createElement("a"), { href: url, download: "aquora-dataset.csv" }).click();
+    URL.revokeObjectURL(url);
+  });
+
+  function renderDataset(t, rows, time) {
+    t.innerHTML = `<thead><tr><th>Ca</th><th>Ảnh</th><th>Nhãn đúng (xét nghiệm)</th><th>AI dự đoán ban đầu</th><th>Xác nhận</th></tr></thead><tbody>${rows.length ? rows.map((x) => `<tr>
+      <td class="small"><strong>${esc(x.caseId)}</strong><br>${esc(x.species)}</td>
+      <td><a href="/api/admin/uploads/${esc(x.image)}?key=${encodeURIComponent(key)}" target="_blank">Xem ảnh</a></td>
+      <td><strong>${esc(x.labelName)}</strong>${x.method ? `<br><span class="small muted">${esc(x.method)}</span>` : ""}</td>
+      <td class="small">${esc(diseaseNames[x.aiPredicted] || x.aiPredicted)} · ${esc(x.aiConfidence)}%<br><span class="muted">${esc(x.aiModel)}</span></td>
+      <td class="small">${esc(x.confirmedBy || "—")}<br>${time(x.confirmedAt)}</td>
+    </tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có ảnh nào được xét nghiệm và đưa vào kho.</td></tr>'}</tbody>`;
+  }
+
+  // ---------- Thư viện bệnh & ảnh minh hoạ ----------
+  let lib = null;
+  const imgUrl = (f) => `/api/media/${encodeURIComponent(f)}`;
+  const linesOf = (a) => (a || []).join("\n");
+
+  /** Thu nhỏ ảnh về tối đa 1280px, JPEG 85% (ảnh điện thoại 5–10 MB → khoảng 200–400 KB). */
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const c = Object.assign(document.createElement("canvas"), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+  }
+  async function upload(files) {
+    const out = [];
+    for (const f of files) {
+      const fd = new FormData();
+      fd.append("image", await shrink(f), "anh.jpg");
+      const r = await fetch("/api/admin/media", { method: "POST", headers: { "x-admin-key": key }, body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.error || "Tải ảnh thất bại"); continue; }
+      out.push({ file: d.file, caption: "" });
+    }
+    return out;
+  }
+  const imagesHtml = (items, attr) => items.map((x, i) => `<figure><img src="${imgUrl(x.file)}" alt=""><input data-${attr}-cap="${i}" value="${esc(x.caption)}" placeholder="Chú thích"><button type="button" data-${attr}-del="${i}">Xoá</button></figure>`).join("") || '<span class="muted">Chưa có ảnh.</span>';
+  const readCaptions = (box, items, attr) => box.querySelectorAll(`[data-${attr}-cap]`).forEach((el) => (items[+el.dataset[attr + "Cap"]].caption = el.value));
+
+  async function renderLibrary() {
+    const r = await api("/api/admin/library");
+    if (!r.ok) { toast("Sai mật khẩu"); return; }
+    lib = await r.json();
+    const box = document.getElementById("lib");
+    const sp = (ids) => ids.map((i) => esc(lib.species[i] || i)).join(", ");
+    box.innerHTML = `
+      <h2 style="margin:20px 0 6px">Bộ ảnh chạy (gallery) trong app</h2>
+      <p class="small muted">Ảnh hiện ở Trang chủ, mục Chẩn đoán và Nước ao. Bấm Lưu bộ ảnh sau khi thêm, xoá hoặc sửa chú thích.</p>
+      ${Object.entries(lib.galleryNames).map(([g, name]) => `<div style="border:1px solid #e5e2db;border-radius:14px;padding:12px;margin:10px 0">
+        <b>${esc(name)}</b><div class="imgs" data-gbox="${g}">${imagesHtml(lib.galleries[g] || [], "g")}</div>
+        <input type="file" accept="image/*" multiple data-gfile="${g}"> <button class="btn" type="button" data-gsave="${g}">Lưu bộ ảnh</button></div>`).join("")}
+      <h2 style="margin:24px 0 6px">Thư viện bệnh</h2>
+      <p class="small muted">Sửa xong là app và AI dùng ngay, không cần cập nhật app. Bệnh có dấu ✎ là đã được sửa so với bản gốc.</p>
+      <button class="btn" type="button" id="dznew">+ Thêm bệnh mới</button>
+      <div class="table-wrap"><table class="param-table"><thead><tr><th>Bệnh</th><th>Đối tượng</th><th>Ảnh</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+      ${lib.diseases.map((d) => `<tr><td><b>${esc(d.name)}</b>${d.updatedAt ? ' <span title="Đã sửa">✎</span>' : ""}<br><span class="small muted">${esc(d.agent || "")}</span></td>
+        <td class="small">${sp(d.species)}</td><td>${(d.images || []).length}</td>
+        <td class="small">${d.hidden ? "Đang ẩn" : "Hiển thị"}${d.updatedBy ? `<br><span class="muted">Sửa: ${esc(d.updatedBy)}</span>` : ""}</td>
+        <td><button class="chip" type="button" data-dzedit="${esc(d.id)}">Sửa</button></td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  const galleryDraft = {};
+  document.getElementById("lib").addEventListener("click", async (e) => {
+    const t = e.target;
+    if (t.id === "dznew") return openDisease(null);
+    if (t.dataset.dzedit) return openDisease(t.dataset.dzedit);
+    const gbox = t.closest("[data-gbox]");
+    if (t.dataset.gDel !== undefined && gbox) {
+      const g = gbox.dataset.gbox, items = (galleryDraft[g] ||= [...(lib.galleries[g] || [])]);
+      readCaptions(gbox, items, "g"); items.splice(+t.dataset.gDel, 1); gbox.innerHTML = imagesHtml(items, "g");
+    }
+    if (t.dataset.gsave) {
+      if (!actor()) { toast("Nhập tên người thao tác trước"); actorInput.focus(); return; }
+      const g = t.dataset.gsave, items = (galleryDraft[g] ||= [...(lib.galleries[g] || [])]);
+      readCaptions(document.querySelector(`[data-gbox="${g}"]`), items, "g");
+      const r = await api(`/api/admin/galleries/${g}`, { method: "PUT", body: JSON.stringify({ items, actor: actor() }) });
+      toast(r.ok ? "Đã lưu bộ ảnh" : "Lưu thất bại"); delete galleryDraft[g]; renderLibrary();
+    }
+  });
+  document.getElementById("lib").addEventListener("change", async (e) => {
+    const g = e.target.dataset.gfile;
+    if (!g) return;
+    const items = (galleryDraft[g] ||= [...(lib.galleries[g] || [])]);
+    const box = document.querySelector(`[data-gbox="${g}"]`);
+    readCaptions(box, items, "g");
+    toast("Đang tải ảnh…");
+    items.push(...(await upload(e.target.files)));
+    e.target.value = ""; box.innerHTML = imagesHtml(items, "g"); toast("Đã tải ảnh, bấm Lưu bộ ảnh");
+  });
+
+  let dzEditing = null, dzImages = [];
+  const dzdlg = document.getElementById("dzdlg");
+  function openDisease(id) {
+    if (!actor()) { toast("Nhập tên người thao tác trước (để ghi nhật ký)"); actorInput.focus(); return; }
+    const d = id ? lib.diseases.find((x) => x.id === id) : { species: [], images: [], severity: "Trung bình" };
+    dzEditing = id;
+    document.getElementById("dztitle").textContent = id ? `Sửa: ${d.name}` : "Thêm bệnh mới";
+    dzname.value = d.name || ""; dzagent.value = d.agent || ""; dzgroup.value = d.group || "";
+    dzsev.innerHTML = lib.severities.map((v) => `<option ${v === d.severity ? "selected" : ""}>${esc(v)}</option>`).join("");
+    dzspecies.innerHTML = lib.groups.map((g) => g.subgroups.map((sg) => sg.species.map((s) => `<label><input type="checkbox" value="${s}" ${d.species.includes(s) ? "checked" : ""}> ${esc(lib.species[s])}</label>`).join("")).join("")).join("");
+    dzsummary.value = d.summary || ""; dzsymptoms.value = linesOf(d.symptoms); dzcauses.value = linesOf(d.causes);
+    dzprotocol.value = linesOf(d.protocol); dzprevention.value = linesOf(d.prevention); dzhidden.checked = Boolean(d.hidden);
+    dzImages = [...(d.images || [])]; dzimages.innerHTML = imagesHtml(dzImages, "d");
+    dzdlg.showModal();
+  }
+  document.getElementById("dzcancel").addEventListener("click", () => dzdlg.close());
+  dzimages.addEventListener("click", (e) => {
+    if (e.target.dataset.dDel === undefined) return;
+    readCaptions(dzimages, dzImages, "d"); dzImages.splice(+e.target.dataset.dDel, 1); dzimages.innerHTML = imagesHtml(dzImages, "d");
+  });
+  dzfile.addEventListener("change", async () => {
+    readCaptions(dzimages, dzImages, "d"); toast("Đang tải ảnh…");
+    dzImages.push(...(await upload(dzfile.files))); dzfile.value = ""; dzimages.innerHTML = imagesHtml(dzImages, "d");
+  });
+  document.getElementById("dzform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    readCaptions(dzimages, dzImages, "d");
+    const body = {
+      name: dzname.value, agent: dzagent.value, group: dzgroup.value, severity: dzsev.value,
+      species: [...dzspecies.querySelectorAll("input:checked")].map((x) => x.value),
+      summary: dzsummary.value, symptoms: dzsymptoms.value, causes: dzcauses.value, protocol: dzprotocol.value,
+      prevention: dzprevention.value, images: dzImages, hidden: dzhidden.checked, actor: actor(),
+    };
+    const r = await api(dzEditing ? `/api/admin/library/${dzEditing}` : "/api/admin/library", { method: dzEditing ? "PUT" : "POST", body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Lưu thất bại"); return; }
+    dzdlg.close(); diseaseNames = null; toast("Đã lưu. App và AI dùng bản mới ngay."); renderLibrary();
+  });
+
   async function load() {
+    document.getElementById("tablewrap").hidden = tab === "library";
+    document.getElementById("lib").hidden = tab !== "library";
+    if (tab === "library") {
+      document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
+      await renderLibrary();
+      if (lib) { sessionStorage.setItem("adminKey", key); document.getElementById("login").hidden = true; document.getElementById("app").hidden = false; }
+      return;
+    }
+    document.getElementById("kform").hidden = tab !== "knowledge";
+    document.getElementById("dsbar").hidden = tab !== "dataset";
+    if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
     const r = await api(`/api/admin/${tab}`);
     if (!r.ok) { toast("Sai mật khẩu"); return; }
     sessionStorage.setItem("adminKey", key);
@@ -45,14 +320,16 @@
     const t = document.getElementById("table");
     const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
     const time = (s) => new Date(s).toLocaleString("vi-VN");
+    if (tab === "knowledge") { renderKnowledge(t, rows, time); return; }
+    if (tab === "dataset") { renderDataset(t, rows, time); return; }
     if (tab === "leads") {
       t.innerHTML = `<thead><tr><th>Thời gian</th><th>Khách hàng</th><th>Nội dung</th><th>Kết quả AI</th><th>Ảnh</th><th>Trạng thái / ghi chú</th></tr></thead><tbody>${rows.map((x) => `<tr>
-        <td class="small">${time(x.createdAt)}</td>
+        <td class="small">${time(x.createdAt)}<br><span class="muted">Mã ca: <b>${esc(x.id)}</b></span>${x.caseId ? `<br><span class="muted">Về ca: ${esc(x.caseId)}</span>` : ""}${x.userId ? '<br><span class="muted">Có tài khoản</span>' : ""}</td>
         <td><strong>${esc(x.name || "—")}</strong><br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td>
         <td class="small" style="max-width:320px">${esc(x.description)}${x.pondInfo ? `<br><span class="muted">Ao: ${esc(x.pondInfo)}</span>` : ""}</td>
         <td class="small">${x.diagnosis ? `${esc(x.diagnosis.name || x.diagnosis.disease_id)}<br><span class="muted">${x.diagnosis.confidence}%</span>` : "Yêu cầu tư vấn"}</td>
         <td>${x.image ? `<a href="/api/admin/uploads/${esc(x.image)}?key=${encodeURIComponent(key)}" target="_blank">Xem</a>` : "—"}</td>
-        <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú" style="margin-top:6px"></td>
+        <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú" style="margin-top:6px">${labHtml(x)}${logHtml(x)}</td>
       </tr>`).join("")}</tbody>`;
     } else {
       t.innerHTML = `<thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng</th><th>Trạng thái</th></tr></thead><tbody>${rows.map((x) => `<tr>
@@ -68,8 +345,9 @@
   document.getElementById("table").addEventListener("change", async (e) => {
     const { id, field } = e.target.dataset;
     if (!id) return;
-    const r = await api(`/api/admin/${tab}/${id}`, { method: "PATCH", body: JSON.stringify({ [field]: e.target.value }) });
+    const r = await api(`/api/admin/${tab}/${id}`, { method: "PATCH", body: JSON.stringify({ [field]: e.target.value, actor: actor() }) });
     toast(r.ok ? "Đã lưu" : "Lưu thất bại");
+    if (r.ok && tab === "knowledge" && field === "status") load();
   });
 
   if (key) load();

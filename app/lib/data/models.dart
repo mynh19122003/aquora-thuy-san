@@ -34,6 +34,29 @@ class SpeciesGroup {
       );
 }
 
+/// Ảnh minh hoạ do chuyên gia tải lên (ảnh bệnh, bộ ảnh chạy). [path] là đường dẫn trên máy chủ.
+class MediaImage {
+  const MediaImage({required this.file, this.caption = ''});
+
+  final String file, caption;
+
+  String get path => '/api/media/$file';
+
+  factory MediaImage.fromJson(Map<String, dynamic> j) => MediaImage(file: _str(j['file']), caption: _str(j['caption']));
+}
+
+List<MediaImage> _images(Object? v) => _maps(v).map(MediaImage.fromJson).where((m) => m.file.isNotEmpty).toList();
+
+/// Kinh nghiệm điều trị do kỹ thuật viên nhập và đã được xuất bản (hiện nguyên văn cho người nuôi).
+class AdvisorNote {
+  const AdvisorNote({required this.title, required this.content, this.author = ''});
+
+  final String title, content, author;
+
+  factory AdvisorNote.fromJson(Map<String, dynamic> j) =>
+      AdvisorNote(title: _str(j['title']), content: _str(j['content']), author: _str(j['author']));
+}
+
 class Disease {
   const Disease({
     required this.id,
@@ -48,10 +71,14 @@ class Disease {
     required this.protocol,
     required this.prevention,
     required this.productIds,
+    this.advisorNotes = const [],
+    this.images = const [],
   });
 
   final String id, name, agent, group, severity, summary;
   final List<String> species, symptoms, causes, protocol, prevention, productIds;
+  final List<AdvisorNote> advisorNotes;
+  final List<MediaImage> images;
 
   factory Disease.fromJson(Map<String, dynamic> j) => Disease(
         id: _str(j['id']),
@@ -66,6 +93,8 @@ class Disease {
         protocol: _strings(j['protocol']),
         prevention: _strings(j['prevention']),
         productIds: _strings(j['productIds']),
+        advisorNotes: _maps(j['advisorNotes']).map(AdvisorNote.fromJson).toList(),
+        images: _images(j['images']),
       );
 }
 
@@ -94,6 +123,20 @@ class Product {
       );
 }
 
+/// Thông tin liên hệ chuyên gia và nơi nhận mẫu xét nghiệm, do máy chủ cấu hình (đổi không cần cập nhật app).
+class ContactInfo {
+  const ContactInfo({this.hotline = '', this.zalo = '', this.labAddress = '', this.labNote = ''});
+
+  final String hotline, zalo, labAddress, labNote;
+
+  factory ContactInfo.fromJson(Map<String, dynamic> j) => ContactInfo(
+        hotline: _str(j['hotline']),
+        zalo: _str(j['zalo']),
+        labAddress: _str(j['labAddress']),
+        labNote: _str(j['labNote']),
+      );
+}
+
 class Catalog {
   Catalog({
     required this.species,
@@ -102,6 +145,10 @@ class Catalog {
     required this.diseases,
     required this.products,
     required this.aiEnabled,
+    this.shopEnabled = false,
+    this.contact = const ContactInfo(),
+    this.labThreshold = 60,
+    this.galleries = const {},
   })  : productById = {for (final p in products) p.id: p},
         diseaseById = {for (final d in diseases) d.id: d};
 
@@ -111,6 +158,16 @@ class Catalog {
   final List<Disease> diseases;
   final List<Product> products;
   final bool aiEnabled;
+
+  /// Cửa hàng, giỏ hàng: tắt mặc định (khách chưa đăng ký kinh doanh). Máy chủ bật lại bằng FEATURE_SHOP=true.
+  final bool shopEnabled;
+  final ContactInfo contact;
+
+  /// Độ tin cậy từ mức này trở xuống thì gợi ý gửi mẫu xét nghiệm.
+  final int labThreshold;
+
+  /// Bộ ảnh chạy theo màn: 'home', 'diagnose', 'water'. Chuyên gia tải ảnh lên trong trang quản trị.
+  final Map<String, List<MediaImage>> galleries;
   final Map<String, Product> productById;
   final Map<String, Disease> diseaseById;
 
@@ -137,6 +194,10 @@ class Catalog {
       diseases: _maps(j['diseases']).map(Disease.fromJson).toList(),
       products: _maps(j['products']).map(Product.fromJson).toList(),
       aiEnabled: j['aiEnabled'] == true,
+      shopEnabled: _map(j['features'])['shop'] == true,
+      contact: ContactInfo.fromJson(_map(j['contact'])),
+      labThreshold: j['labThreshold'] is num ? (j['labThreshold'] as num).round() : 60,
+      galleries: _map(j['galleries']).map((k, v) => MapEntry(k, _images(v))),
     );
   }
 
@@ -299,4 +360,69 @@ class HistoryEntry {
         createdAt: DateTime.tryParse(_str(j['createdAt'])) ?? DateTime.now(),
         raw: _map(j['raw']),
       );
+}
+
+// ---------- Tài khoản và ảnh đã gửi ----------
+
+class AppUser {
+  const AppUser({required this.id, required this.phone, this.name = ''});
+
+  final String id, phone, name;
+
+  factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(id: _str(j['id']), phone: _str(j['phone']), name: _str(j['name']));
+
+  Map<String, dynamic> toJson() => {'id': id, 'phone': phone, 'name': name};
+}
+
+/// Kết quả xét nghiệm do chuyên gia nhập cho một ca.
+class LabResult {
+  const LabResult({required this.labelName, this.method = '', this.note = '', this.at});
+
+  final String labelName, method, note;
+  final DateTime? at;
+
+  factory LabResult.fromJson(Map<String, dynamic> j) => LabResult(
+        labelName: _str(j['labelName']),
+        method: _str(j['method']),
+        note: _str(j['note']),
+        at: DateTime.tryParse(_str(j['at'])),
+      );
+}
+
+/// Một ca người dùng đã gửi khi đăng nhập (ảnh của tôi).
+class MyCase {
+  const MyCase({
+    required this.id,
+    required this.createdAt,
+    required this.type,
+    this.imagePath,
+    this.aiName = '',
+    this.aiConfidence,
+    this.lab,
+    this.description = '',
+  });
+
+  final String id, type, aiName, description;
+  final DateTime createdAt;
+
+  /// Đường dẫn ảnh trên máy chủ (cần token đăng nhập để tải).
+  final String? imagePath;
+  final int? aiConfidence;
+  final LabResult? lab;
+
+  bool get isWater => type == 'nuoc';
+
+  factory MyCase.fromJson(Map<String, dynamic> j) {
+    final ai = _map(j['ai']);
+    return MyCase(
+      id: _str(j['id']),
+      createdAt: DateTime.tryParse(_str(j['createdAt']))?.toLocal() ?? DateTime.now(),
+      type: _str(j['type']),
+      imagePath: j['image'] is String ? j['image'] as String : null,
+      aiName: _str(ai['name']),
+      aiConfidence: ai['confidence'] is num ? (ai['confidence'] as num).round() : null,
+      lab: j['lab'] is Map ? LabResult.fromJson(_map(j['lab'])) : null,
+      description: _str(j['description']),
+    );
+  }
 }

@@ -44,7 +44,10 @@ const redisStore = {
 };
 
 // ---------- File JSON ----------
-const DATA_DIR = process.env.VERCEL
+// AQUORA_DATA_DIR: chỉ định thư mục dữ liệu khác (dùng cho test, để không ghi vào data/ thật).
+const DATA_DIR = process.env.AQUORA_DATA_DIR
+  ? path.resolve(process.env.AQUORA_DATA_DIR)
+  : process.env.VERCEL
   ? "/tmp/aquora" // Vercel chỉ cho ghi vào /tmp và dữ liệu sẽ mất — chỉ là phương án tạm
   : path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");

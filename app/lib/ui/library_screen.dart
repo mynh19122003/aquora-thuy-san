@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'disease_screen.dart';
+import 'media.dart';
 import 'widgets.dart';
 
 /// Thư viện bệnh chia theo nhóm lớn: Cá (nước ngọt, nước mặn), Tôm, Ốc, Ếch.
@@ -44,7 +45,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
             hintText: 'Tìm theo tên bệnh hoặc dấu hiệu',
-            border: OutlineInputBorder(),
             isDense: true,
           ),
           onChanged: (v) => setState(() => _query = v.trim()),
@@ -73,7 +73,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         const SizedBox(height: 16),
         if (list.isEmpty)
           Notice(
-            speciesIds != null && speciesIds.isEmpty
+            // Nhóm đã có loài nhưng chưa có bài bệnh nào (ví dụ ốc, ếch): nói rõ đang biên soạn, không báo "không tìm thấy".
+            speciesIds != null && q.isEmpty
                 ? 'Nội dung bệnh cho nhóm "${sub?.name ?? group?.name}" đang được kỹ sư biên soạn. Bạn vẫn có thể gửi ảnh để được tư vấn trực tiếp.'
                 : 'Không tìm thấy bệnh phù hợp.',
           )
@@ -94,7 +95,21 @@ class _DiseaseTile extends StatelessWidget {
   Widget build(BuildContext context) => SectionCard(
         padding: EdgeInsets.zero,
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          contentPadding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+          // Ảnh minh hoạ đầu tiên của bệnh; chưa có ảnh thì hiện biểu tượng.
+          leading: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: disease.images.isNotEmpty
+                  ? NetImage(disease.images.first)
+                  : const ColoredBox(
+                      color: AppColors.mist,
+                      child: Icon(Icons.image_outlined, color: AppColors.brand),
+                    ),
+            ),
+          ),
           title: Text(disease.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),

@@ -57,3 +57,79 @@ Aquora: chẩn đoán bệnh thuỷ sản bằng ảnh, đánh giá nước ao, 
 - Áp thiết kế mới (bản thiết kế 29 màn hình trên claude.ai) vào app Flutter.
 - Upstash Redis cho Vercel (hiện dữ liệu trên Vercel không lưu lâu dài).
 - Đưa lên TestFlight / App Store: cần tài khoản Apple Developer trả phí.
+
+## Nhật ký (Mac, 2026-11-06)
+
+- Xcode phải nằm ở `/Applications/Xcode.app` rồi mới `xcode-select --switch` được. Bản Intel dùng file `Xcode_26.3_Universal.xip`, **không** dùng bản `Apple_silicon`.
+- `sudo` không chạy được trong phiên Claude (không có terminal): người dùng tự gõ trong app Terminal.
+- Flutter 3.47.9 đã cài, `flutter analyze` sạch, 8 test qua.
+- **Không cần CocoaPods**: `flutter build ios --debug --no-codesign` thành công với Swift Package Manager (~27 phút trên máy Intel, lần đầu).
+- `flutter doctor` còn báo thiếu CocoaPods, Android SDK, Chrome: bỏ qua được.
+
+## Nhật ký (Mac, tiếp theo) — giao diện mới và Android
+
+- Đã áp thiết kế mới: theme (`app/lib/theme.dart`), Trang chủ, Chào mừng, Kết quả chẩn đoán, Chi tiết bệnh. Thanh dưới: Trang chủ, Nước ao, Chẩn đoán, Thư viện, Cửa hàng; Giỏ hàng mở bằng biểu tượng túi hàng.
+- Test responsive: `app/test/responsive_test.dart`, `app/test/screens_test.dart` (nhiều cỡ màn hình, chữ 1x và 1,3x). Test này đã bắt được lỗi tràn ở Giỏ hàng.
+- **Không chạy `dart format` cho cả thư mục `lib`**: nó viết lại cả các file không liên quan. Chỉ định dạng đúng file mình sửa.
+- Android đã cài ở `~/development`: JDK 17 (`jdk-17`), SDK (`android-sdk`), máy ảo `aquora_pixel` (Android 15) và `aquora_lite` (Android 11). Đã chạy `flutter config --android-sdk ... --jdk-dir ...`. Giấy phép Android SDK đã chấp nhận.
+- `flutter build apk --debug` **thành công** (lần đầu ~24 phút).
+- **Emulator Android không chạy ổn trên máy này** (MacBook Air Intel, 8 GB RAM): `system_server` bị kill liên tục, cài APK báo "Broken pipe" hoặc "Can't find service: package". Thử Android 15 và 11, RAM 1,5 và 2 GB, có và không cửa sổ đều không được. Nên test Android bằng **điện thoại Android thật** (bật Gỡ lỗi USB, `flutter run`).
+- Cảnh báo: plugin `desktop_drop` dùng Kotlin Gradle Plugin cũ, bản Flutter sau này có thể không build được. Plugin này chỉ dùng cho kéo thả ảnh trên Windows.
+- Bản release Android đang ký bằng khoá debug: cần tạo keystore riêng trước khi phát hành.
+- Font Arimo tải từ Google Fonts khi chạy (`google_fonts`). Máy không có mạng ở lần mở đầu sẽ dùng font dự phòng. Nên đóng gói font vào app.
+
+## Kiến thức kỹ thuật viên nạp vào AI (Mac, 2026-11-06)
+
+- Kỹ thuật viên nhập cách chữa mới ở `/admin.html` → tab **Kiến thức kỹ thuật viên**. Mỗi mục có trạng thái `draft` (nháp) → `published` (xuất bản) → `archived` (gỡ). Chỉ `published` mới được AI dùng và hiện trong app.
+- Mã: `src/knowledge.js` (kiểm tra dữ liệu, lưu trữ, đoạn nạp vào lời nhắc), `server.js` (API `/api/admin/knowledge`, `/api/catalog` và `/api/diagnose` kèm `advisorNotes`), `src/ai.js` (`systemWith`), app: `AdvisorNote`, `AdvisorNotesCard`.
+- Không huấn luyện lại AI: nội dung được đưa vào lời nhắc Gemini mỗi lần chẩn đoán (tối đa 6000 ký tự), và app hiện **nguyên văn** nội dung đã viết, không để AI diễn đạt lại liều lượng.
+- **Cần Upstash Redis trên Vercel**, nếu không dữ liệu mất khi máy chủ khởi động lại (`storageKind` sẽ là `tmp`).
+- Rủi ro: AI làm theo đúng nội dung đã xuất bản, nên phải có người có chuyên môn duyệt trước khi bấm Xuất bản. Hiện chỉ có một mật khẩu admin dùng chung, chưa có phân quyền "người viết / người duyệt".
+- Chạy thử cục bộ: tạo `.env` (không commit), `npm install && npm start`, `npm test` (8 test), app trỏ `--dart-define=API_BASE=http://localhost:3000`. Dữ liệu cục bộ nằm ở `data/` (Git bỏ qua).
+- Chưa làm: thêm bệnh mới hoàn toàn (tên bệnh đang khoá cứng trong lược đồ AI `SCHEMA`).
+
+## Bộ test và lỗi tìm được khi test toàn bộ (Mac, 2026-11-06)
+
+- **Test tích hợp** (`app/integration_test/app_flow_test.dart`, 12 kịch bản, chạy trong app thật trên simulator với máy chủ cục bộ có AI thật):
+  `npm start` (cần `.env`), rồi `cd app && flutter test integration_test -d <thiết bị> --dart-define=API_BASE=http://localhost:3000`.
+  Các test chạy theo thứ tự và dùng chung dữ liệu lưu trên máy; có đặt hàng và gửi chẩn đoán thật nên **không chạy với máy chủ thật**.
+- Tổng: 11 test Node (`npm test`), 145 test Flutter (`flutter test`, gồm kiểm tra tràn bố cục ở 6 cỡ màn hình × 2 mức chữ), 12 kịch bản tích hợp.
+- Lỗi đã sửa: (1) hộp thoại sửa thông tin giải phóng ô nhập sớm gây "controller used after disposed" → hộp thoại tự quản ô nhập;
+  (2) ảnh không phải nước ao bị hiện "Cần theo dõi, tin cậy 85%" kèm gợi ý mua → máy chủ ép tin cậy 0 và bỏ sản phẩm (`normalizeWaterResult`), app hiện màn "Chưa đánh giá được ảnh này";
+  (3) điện thoại nằm ngang bị tràn thanh bên → chỉ dùng thanh bên khi rộng ≥ 840 và cao ≥ 520 (`Breakpoints.railMinHeight`).
+- Quy tắc khi viết hộp thoại có ô nhập: không `dispose()` controller ngay sau `await showDialog`; đặt trong `State` của hộp thoại.
+- Quy tắc khi viết test cuộn: `ListView` chỉ dựng phần đang thấy, phải `scrollUntilVisible` trước khi tìm ô ở cuối trang.
+- Chưa kiểm tra: nhánh Claude (Anthropic) của máy chủ (đang dùng Gemini), ảnh nước ao *thật* (mới thử ảnh tôm và thác nước), Android/Windows trên thiết bị thật, camera.
+
+## Yêu cầu của khách 18/11/2026 (đã làm)
+
+1. **Ẩn Cửa hàng, Giỏ hàng** (chưa đăng ký kinh doanh): mặc định tắt. Bật lại bằng biến `FEATURE_SHOP=true` trên máy chủ, **không cần cập nhật app** (app đọc `features.shop` từ `/api/catalog`). Khi tắt: 4 tab, không ô Cửa hàng/Giỏ hàng, không hiện thuốc kèm giá ở kết quả, chi tiết bệnh, nước ao.
+2. **AI không chắc → gửi mẫu xét nghiệm → ảnh vào kho dữ liệu AI có nhãn**:
+   - Độ tin cậy ≤ `LAB_THRESHOLD` (mặc định 60) hoặc AI không xác định được → app hiện thẻ "Nên gửi mẫu xét nghiệm" kèm **mã ca** (ghi lên túi mẫu) và địa chỉ nhận mẫu.
+   - Chuyên gia mở `/admin.html`, nhập tên người thao tác, bấm "Nhập kết quả xét nghiệm" ở ca đó: chọn bệnh / Khoẻ mạnh / Do môi trường / Khác, phương pháp, ghi chú cho người nuôi, tick "Đưa ảnh vào kho dữ liệu AI".
+   - Tab **Kho dữ liệu AI**: ảnh + nhãn đúng + dự đoán ban đầu của AI; tải **CSV** để huấn luyện / đánh giá AI. Gemini KHÔNG tự học từ kho này: đây là bộ dữ liệu có nhãn để sau này tinh chỉnh model (vd. Vertex AI) hoặc đo độ chính xác.
+3. **Ảnh chỉ admin xem; người dùng có tài khoản xem ảnh của mình**: đăng ký / đăng nhập bằng số điện thoại + mật khẩu (`src/accounts.js`, scrypt, token lưu dạng băm, khoá 10 phút sau 5 lần sai). Ảnh chỉ gắn tài khoản khi **đang đăng nhập lúc gửi** (không gắn theo số điện thoại, vì chưa có OTP). Màn "Ảnh của tôi" hiện kết quả AI và kết quả xét nghiệm.
+4. **Nút "Liên hệ chuyên gia"** ở mọi màn kết quả, chi tiết bệnh, Trang chủ, Tài khoản: gọi hotline, nhắn Zalo, hoặc gửi yêu cầu gọi lại (kèm mã ca) vào `/api/contact`.
+5. **Nhật ký**: mỗi ca lưu `ai` (nhà cung cấp, **model thực sự trả lời**, phiên bản lời nhắc `PROMPT_VERSION`, id kiến thức kỹ thuật viên đã nạp, kết quả thô) và `log` (AI trả kết quả, đổi trạng thái, ghi chú, kết quả xét nghiệm, vào/ra kho dữ liệu, yêu cầu chuyên gia — kèm người làm và giờ). Xem trong admin, mục "Nhật ký".
+
+**Biến môi trường mới (điền trên Vercel và `.env`)** — khách cần cung cấp thông tin thật:
+- `CONTACT_HOTLINE` số hotline chuyên gia; `CONTACT_ZALO` số Zalo; `LAB_ADDRESS` địa chỉ nhận mẫu; `LAB_NOTE` hướng dẫn lấy mẫu (tuỳ chọn)
+- `LAB_THRESHOLD` (mặc định 60), `FEATURE_SHOP` (mặc định tắt)
+- Chưa điền thì app vẫn chạy: nút gọi/Zalo ẩn, thẻ gửi mẫu bảo người dùng bấm Liên hệ chuyên gia để nhận địa chỉ.
+
+**Bắt buộc trước khi dùng thật: bật Upstash Redis cho Vercel.** Không có Redis, tài khoản, ca, kết quả xét nghiệm, kho dữ liệu, nhật ký sẽ mất khi máy chủ khởi động lại.
+
+Test: `npm test` (17), `flutter test` (160), test tích hợp 13 kịch bản (xem đầu file `app/integration_test/app_flow_test.dart`).
+Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai không bao giờ kích hoạt; phiên đăng nhập không nạp khi mở app (ảnh không gắn tài khoản); màn đăng nhập lỗi khi đóng (controller tạo lười); trang admin hiện các khối đáng lẽ bị ẩn.
+
+## Phản hồi của khách 20/11/2026 (đã làm)
+
+- **Thư viện tự sửa được** (`src/library.js`, admin tab "Thư viện bệnh & ảnh"): chuyên gia sửa / thêm / ẩn bệnh, chọn đối tượng nuôi, tải ảnh minh hoạ. Bản sửa lưu trong kho dữ liệu (kind `diseases`), ghép đè lên `catalog.js`; app và **AI dùng ngay** (lời nhắc + lược đồ AI lấy từ thư viện hiện hành).
+- **Loài mới**: cá chép, trắm cỏ, cá biển (mú, chẽm, bớp), ốc (bươu/nhồi, hương), ếch. Bệnh xuất huyết thêm cá chép, trắm cỏ. Ốc, ếch, cá biển **chưa có bài bệnh**: chị tự thêm trong admin (app báo "đang được kỹ sư biên soạn").
+- **"Chưa rõ" → "Đối tượng khác"** + ô ghi tên đối tượng (gửi kèm chẩn đoán: `speciesOther`).
+- **Vùng nuôi**: ô "Vùng nuôi (tỉnh, huyện)" ở Chẩn đoán, Nước ao, Tài khoản; gửi `region` cho máy chủ, AI và admin.
+- **Giọng nói**: nút micro ở ô mô tả (Chẩn đoán) + nút "Nói triệu chứng" ở Trang chủ (`speech_to_text`, tiếng Việt). Quyền: `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` (iOS), `RECORD_AUDIO` (Android). **iOS Simulator tự thoát khi mở micro** (lỗi CoreAudio của simulator: "RPC timeout… deadlocked"), cần thử trên máy thật.
+- **Ảnh chạy (gallery)**: Trang chủ, Chẩn đoán, Nước ao, và ảnh từng bệnh. Chưa có ảnh thật thì hiện khung "Ảnh minh hoạ đang được cập nhật". Ảnh phục vụ qua `/api/media/m-….jpg` (chỉ file "m-", không bao giờ ảnh khách gửi). Admin tự thu nhỏ ảnh về 1280px trước khi tải lên.
+- Bản debug Android cho phép HTTP (chỉ `src/debug`) để thử với máy chủ trên máy (`10.0.2.2:3000`); bản phát hành vẫn bắt buộc HTTPS.
+- Emulator Android: Small_Phone (Android 37) không khởi động trên máy 8 GB (cần GLES 3.1, khuyến nghị 16 GB RAM). Test Android bằng điện thoại thật.
+- Test: `npm test` 22, `flutter test` 164, tích hợp iOS 13/13. Trong test tích hợp, `tap()` tự cuộn phần tử ra khỏi vùng thanh điều hướng dưới trước khi bấm.

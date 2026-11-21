@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
-import 'cart_screen.dart';
 import 'diagnose_screen.dart';
+import 'home_screen.dart';
 import 'library_screen.dart';
 import 'shop_screen.dart';
 import 'water_screen.dart';
@@ -19,56 +19,58 @@ class _Dest {
 }
 
 const _dests = [
-  _Dest('Chẩn đoán', Icons.center_focus_weak_outlined, Icons.center_focus_strong),
+  _Dest('Trang chủ', Icons.home_outlined, Icons.home),
   _Dest('Nước ao', Icons.water_drop_outlined, Icons.water_drop),
+  _Dest('Chẩn đoán', Icons.center_focus_weak_outlined, Icons.center_focus_strong),
   _Dest('Thư viện', Icons.menu_book_outlined, Icons.menu_book),
   _Dest('Cửa hàng', Icons.storefront_outlined, Icons.storefront),
-  _Dest('Giỏ hàng', Icons.shopping_bag_outlined, Icons.shopping_bag),
 ];
 
 /// Khung app: thanh điều hướng dưới trên điện thoại, thanh bên trái trên màn hình rộng (Windows, máy tính bảng).
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
 
-  static const _pages = [DiagnoseScreen(), WaterScreen(), LibraryScreen(), ShopScreen(), CartScreen()];
+  static const _pages = [HomeScreen(), WaterScreen(), DiagnoseScreen(), LibraryScreen(), ShopScreen()];
 
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<NavModel>();
     final catalog = context.watch<CatalogModel>();
-    final cartCount = context.select<CartModel, int>((c) => c.count);
+    // Cửa hàng tắt (mặc định): bỏ tab cuối. Đang ở tab Cửa hàng thì về Trang chủ.
+    final count = (catalog.catalog?.shopEnabled ?? false) ? _dests.length : _dests.length - 1;
+    final index = nav.index < count ? nav.index : NavModel.home;
 
     final Widget body;
     if (catalog.catalog != null) {
-      body = IndexedStack(index: nav.index, children: _pages);
+      body = IndexedStack(index: index, children: _pages.sublist(0, count));
     } else if (catalog.error != null && !catalog.loading) {
       body = ErrorRetry(message: catalog.error!, onRetry: catalog.load);
     } else {
       body = const Center(child: CircularProgressIndicator());
     }
 
-    Widget icon(int i, {bool selected = false}) {
-      final ic = Icon(selected ? _dests[i].selectedIcon : _dests[i].icon);
-      if (i != NavModel.cart) return ic;
-      return Badge(isLabelVisible: cartCount > 0, label: Text('$cartCount'), child: ic);
-    }
+    Widget icon(int i, {bool selected = false}) => Icon(selected ? _dests[i].selectedIcon : _dests[i].icon);
 
     return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth >= 840) {
+      // Thanh bên cần đủ chiều cao cho 5 mục: điện thoại nằm ngang (cao ~390px) rộng đủ nhưng không đủ cao,
+      // nên vẫn dùng thanh điều hướng dưới.
+      if (constraints.maxWidth >= Breakpoints.wide && constraints.maxHeight >= Breakpoints.railMinHeight) {
         return Scaffold(
           body: Row(children: [
             NavigationRail(
-              selectedIndex: nav.index,
+              selectedIndex: index,
               onDestinationSelected: nav.go,
-              labelType: NavigationRailLabelType.all,
+              extended: constraints.maxWidth >= 1200,
+              labelType: constraints.maxWidth >= 1200 ? NavigationRailLabelType.none : NavigationRailLabelType.all,
               backgroundColor: AppColors.surface,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
                 child: Text(appName,
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.brand, letterSpacing: .5)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.brand, letterSpacing: .5)),
               ),
               destinations: [
-                for (var i = 0; i < _dests.length; i++)
+                for (var i = 0; i < count; i++)
                   NavigationRailDestination(
                       icon: icon(i), selectedIcon: icon(i, selected: true), label: Text(_dests[i].label)),
               ],
@@ -81,11 +83,11 @@ class AppShell extends StatelessWidget {
       return Scaffold(
         body: body,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: nav.index,
+          selectedIndex: index,
           onDestinationSelected: nav.go,
           backgroundColor: AppColors.surface,
           destinations: [
-            for (var i = 0; i < _dests.length; i++)
+            for (var i = 0; i < count; i++)
               NavigationDestination(icon: icon(i), selectedIcon: icon(i, selected: true), label: _dests[i].label),
           ],
         ),

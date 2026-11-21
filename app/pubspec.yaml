@@ -14,18 +14,27 @@ dependencies:
   http_parser: ^4.0.2
   image_picker: ^1.1.2
   shared_preferences: ^2.3.2
-  google_fonts: ^6.2.1
   desktop_drop: ^0.8.4
   image: ^4.12.0
+  url_launcher: ^6.3.3
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+  fonts:
+    # Arimo (SIL OFL, xem assets/fonts/OFL.txt) đóng gói sẵn để chữ giống hệt nhau trên iOS, Android, Windows và không cần mạng.
+    # Là font biến thiên: độ đậm (400/500/600/700) lấy từ trục wght của chính file này.
+    - family: Arimo
+      fonts:
+        - asset: assets/fonts/Arimo-Variable.ttf
 
 flutter_launcher_icons:
   image_path: assets/icon/icon.png

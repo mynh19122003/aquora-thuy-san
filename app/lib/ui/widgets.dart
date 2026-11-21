@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../data/water_standards.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'product_screen.dart';
 
 String vnd(num n) {
   final s = n.round().toString();
@@ -34,7 +35,8 @@ String? validatePhone(String? v) {
 void showSnack(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-Color levelColor(Level l) => switch (l) { Level.ok => AppColors.ok, Level.warn => AppColors.warn, Level.bad => AppColors.bad };
+Color levelColor(Level l) =>
+    switch (l) { Level.ok => AppColors.ok, Level.warn => AppColors.warn, Level.bad => AppColors.bad };
 
 /// Nội dung trang cuộn, giới hạn bề rộng để đọc dễ trên màn hình lớn (Windows, máy tính bảng).
 class PageList extends StatelessWidget {
@@ -60,15 +62,17 @@ class SectionCard extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: padding,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.line),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppShape.card), boxShadow: AppShape.shadow),
+          child: Material(
+            color: AppColors.surface,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(AppShape.card),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
-        child: child,
       );
 }
 
@@ -81,7 +85,8 @@ class Eyebrow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(text.toUpperCase(),
-            style: const TextStyle(fontSize: 11.5, letterSpacing: 1.1, fontWeight: FontWeight.w600, color: AppColors.accent)),
+            style:
+                const TextStyle(fontSize: 11, letterSpacing: .7, fontWeight: FontWeight.w700, color: AppColors.accent)),
       );
 }
 
@@ -93,7 +98,11 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        child: Text(text,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -.1)),
       );
 }
 
@@ -134,20 +143,16 @@ class Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (tone) {
-      NoticeTone.info => AppColors.brand,
-      NoticeTone.ok => AppColors.ok,
-      NoticeTone.warn => AppColors.warn,
-      NoticeTone.bad => AppColors.bad,
+    final (color, soft) = switch (tone) {
+      NoticeTone.info => (AppColors.brand, AppColors.brandSoft),
+      NoticeTone.ok => (AppColors.ok, AppColors.okSoft),
+      NoticeTone.warn => (AppColors.warn, AppColors.warnSoft),
+      NoticeTone.bad => (AppColors.bad, AppColors.badSoft),
     };
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(AppShape.control)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon ?? Icons.info_outline, size: 18, color: color),
         const SizedBox(width: 10),
@@ -157,6 +162,13 @@ class Notice extends StatelessWidget {
   }
 }
 
+/// Màu và lời diễn giải cho độ tin cậy: luôn cho người dùng biết kết quả chắc chắn tới đâu.
+(Color, String) confidenceInfo(int confidence) => confidence >= 85
+    ? (AppColors.ok, 'Cao — dấu hiệu đặc trưng, rõ ràng')
+    : confidence >= 60
+        ? (AppColors.warn, 'Trung bình — có thể nhầm, nên kiểm tra thêm')
+        : (AppColors.bad, 'Thấp — cần kỹ thuật viên xác nhận');
+
 /// Thanh độ tin cậy kèm diễn giải — yêu cầu bắt buộc: luôn cho người dùng biết kết quả chắc chắn tới đâu.
 class ConfidenceMeter extends StatelessWidget {
   const ConfidenceMeter(this.confidence, {super.key});
@@ -165,11 +177,7 @@ class ConfidenceMeter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (color, label) = confidence >= 85
-        ? (AppColors.ok, 'Cao — dấu hiệu đặc trưng, rõ ràng')
-        : confidence >= 60
-            ? (AppColors.warn, 'Trung bình — có thể nhầm, nên kiểm tra thêm')
-            : (AppColors.bad, 'Thấp — cần kỹ thuật viên xác nhận');
+    final (color, label) = confidenceInfo(confidence);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const Text('Độ tin cậy', style: TextStyle(color: AppColors.muted)),
@@ -179,7 +187,8 @@ class ConfidenceMeter extends StatelessWidget {
       const SizedBox(height: 6),
       ClipRRect(
         borderRadius: BorderRadius.circular(4),
-        child: LinearProgressIndicator(value: confidence / 100, minHeight: 8, color: color, backgroundColor: AppColors.line),
+        child: LinearProgressIndicator(
+            value: confidence / 100, minHeight: 8, color: color, backgroundColor: AppColors.line),
       ),
       const SizedBox(height: 6),
       Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
@@ -206,7 +215,7 @@ class QtyStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(12)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -241,7 +250,10 @@ class ProductTile extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(product))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(brand, style: const TextStyle(fontSize: 11.5, color: AppColors.accent, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(product.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
@@ -251,7 +263,8 @@ class ProductTile extends StatelessWidget {
               const SizedBox(height: 6),
               Text(product.description, style: const TextStyle(fontSize: 13, height: 1.35)),
             ],
-          ]),
+            ]),
+          ),
         ),
         const SizedBox(width: 12),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -259,6 +272,12 @@ class ProductTile extends StatelessWidget {
           const SizedBox(height: 8),
           if (qty == 0)
             OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(72, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
               onPressed: () {
                 cart.add(product.id);
                 showSnack(context, 'Đã thêm ${product.name} vào giỏ');
@@ -294,10 +313,11 @@ class SpeciesPicker extends StatelessWidget {
           if (only == null || only!.contains(s)) s,
     ];
     return Wrap(spacing: 8, runSpacing: 8, children: [
-      if (allowUnknown)
-        ChoiceChip(label: const Text('Chưa rõ'), selected: value.isEmpty, onSelected: (_) => onChanged('')),
       for (final id in ids)
         ChoiceChip(label: Text(catalog.speciesName(id)), selected: value == id, onSelected: (_) => onChanged(id)),
+      // Loài chưa có trong danh sách (lươn, ba ba…): chọn "Đối tượng khác" rồi ghi tên.
+      if (allowUnknown)
+        ChoiceChip(label: const Text('Đối tượng khác'), selected: value.isEmpty, onSelected: (_) => onChanged('')),
     ]);
   }
 }
@@ -397,7 +417,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
     if (picked != null) {
       return Stack(children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppShape.control),
           child: Image.memory(picked.bytes, height: 240, width: double.infinity, fit: BoxFit.cover),
         ),
         Positioned(
@@ -416,7 +436,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
       padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
       decoration: BoxDecoration(
         color: _dragging ? AppColors.brandSoft : AppColors.brandSoft.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppShape.control),
         border: Border.all(color: _dragging ? AppColors.brand : AppColors.line, width: _dragging ? 1.5 : 1),
       ),
       child: Column(children: [
@@ -449,10 +469,13 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
 
 /// Họ tên + số điện thoại (bắt buộc) để nhân viên chăm sóc liên hệ.
 class ContactFields extends StatelessWidget {
-  const ContactFields({super.key, required this.name, required this.phone});
+  const ContactFields({super.key, required this.name, required this.phone, this.region});
 
   final TextEditingController name;
   final TextEditingController phone;
+
+  /// Vùng nuôi (tỉnh, huyện). Có thì hiện thêm ô nhập.
+  final TextEditingController? region;
 
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -460,15 +483,26 @@ class ContactFields extends StatelessWidget {
           controller: phone,
           keyboardType: TextInputType.phone,
           autofillHints: const [AutofillHints.telephoneNumber],
-          decoration: const InputDecoration(labelText: 'Số điện thoại *', border: OutlineInputBorder()),
+          decoration: const InputDecoration(labelText: 'Số điện thoại *'),
           validator: validatePhone,
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: name,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Họ tên (không bắt buộc)', border: OutlineInputBorder()),
+          decoration: const InputDecoration(labelText: 'Họ tên (không bắt buộc)'),
         ),
+        if (region != null) ...[
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: region,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Vùng nuôi (tỉnh, huyện)',
+              hintText: 'Ví dụ: Trần Đề, Sóc Trăng',
+            ),
+          ),
+        ],
       ]);
 }
 
@@ -491,4 +525,150 @@ class ErrorRetry extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// Vòng tròn độ tin cậy kèm phần trăm ở giữa.
+class ConfidenceRing extends StatelessWidget {
+  const ConfidenceRing(this.confidence, {super.key, this.size = 88});
+
+  final int confidence;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, _) = confidenceInfo(confidence);
+    return Semantics(
+      label: 'Độ tin cậy $confidence phần trăm',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          SizedBox.expand(
+            child: CircularProgressIndicator(
+              value: confidence / 100,
+              strokeWidth: 7,
+              strokeCap: StrokeCap.round,
+              color: color,
+              backgroundColor: const Color(0xFFECEAE4),
+            ),
+          ),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('$confidence%', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            const Text('tin cậy', style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Nhãn nhỏ dạng viên thuốc (Rất nguy hiểm, Cần theo dõi…).
+class StatusTag extends StatelessWidget {
+  const StatusTag(this.text, {super.key, this.tone = NoticeTone.info});
+
+  final String text;
+  final NoticeTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = switch (tone) {
+      NoticeTone.info => (AppColors.brand, AppColors.brandSoft),
+      NoticeTone.ok => (AppColors.ok, AppColors.okSoft),
+      NoticeTone.warn => (AppColors.warn, AppColors.warnSoft),
+      NoticeTone.bad => (AppColors.bad, AppColors.badSoft),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
+    );
+  }
+}
+
+/// Danh sách việc cần làm, mỗi dòng có ô số thứ tự.
+class NumberedSteps extends StatelessWidget {
+  const NumberedSteps(this.items, {super.key});
+
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 12),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(8)),
+                  child: Text('${i + 1}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brand)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(items[i], style: const TextStyle(fontSize: 14.5, height: 1.5))),
+              ]),
+            ),
+        ],
+      );
+}
+
+/// Thanh hành động cố định ở đáy màn hình (nút đặt hàng, thêm vào giỏ…), giới hạn bề rộng như nội dung trang.
+class BottomActionBar extends StatelessWidget {
+  const BottomActionBar({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.surface,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+          child: SafeArea(
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: child),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Kinh nghiệm điều trị do kỹ thuật viên Aquora nhập, hiện nguyên văn (không qua AI diễn đạt lại).
+class AdvisorNotesCard extends StatelessWidget {
+  const AdvisorNotesCard(this.notes, {super.key});
+
+  final List<AdvisorNote> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (notes.isEmpty) return const SizedBox.shrink();
+    return SectionCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Expanded(child: SectionTitle('Kinh nghiệm từ kỹ thuật viên')),
+          StatusTag('Cập nhật', tone: NoticeTone.ok),
+        ]),
+        for (var i = 0; i < notes.length; i++) ...[
+          if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider()),
+          Text(notes[i].title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.35)),
+          const SizedBox(height: 6),
+          Text(notes[i].content, style: const TextStyle(fontSize: 14.5, height: 1.55)),
+          if (notes[i].author.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('— ${notes[i].author}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          ],
+        ],
+        const SizedBox(height: 10),
+        const Text('Liều dùng cụ thể cần theo hướng dẫn của kỹ thuật viên khi gọi lại.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.4)),
+      ]),
+    );
+  }
 }

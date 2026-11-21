@@ -5,9 +5,12 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
-import { diseases, products, productById, diseaseById, SPECIES, GROUPS, BRAND } from "./src/catalog.js";
-import { aiConfigured, aiProvider, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo } from "./src/ai.js";
+import { products, productById, SPECIES, GROUPS, BRAND } from "./src/catalog.js";
+import { GALLERIES, getLibrary, isMediaFile, publicDisease, saveDisease, saveGallery, saveMedia, SEVERITIES } from "./src/library.js";
+import { aiConfigured, aiProvider, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult, PROMPT_VERSION, resultMeta } from "./src/ai.js";
+import { login, logout, register, userFromRequest } from "./src/accounts.js";
 import { store, storageKind } from "./src/store.js";
+import { createNote, listNotes, promptSection, publishedByDisease, updateNote } from "./src/knowledge.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -16,6 +19,30 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
 const PHONE_RE = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
 const normalizePhone = (p) => String(p || "").replace(/[\s.-]/g, "");
 const newId = () => crypto.randomBytes(6).toString("hex");
+
+// Dưới ngưỡng này (hoặc AI không xác định được bệnh) app gợi ý gửi mẫu xét nghiệm.
+const LAB_THRESHOLD = Number(process.env.LAB_THRESHOLD || 60);
+// Nhãn ngoài danh mục bệnh khi xét nghiệm xác nhận.
+const EXTRA_LABELS = { healthy: "Khoẻ mạnh", "moi-truong": "Do môi trường nuôi", khac: "Khác" };
+
+/** Thông tin AI cho nhật ký: nhà cung cấp, model thực sự trả lời, phiên bản lời nhắc. */
+function aiInfo(result, kind) {
+  const meta = resultMeta(result);
+  return {
+    provider: meta?.provider || "demo",
+    model: meta?.model || (result?.aiError ? "loi-ai-dung-ket-qua-demo" : "demo"),
+    promptVersion: PROMPT_VERSION[kind],
+    at: new Date().toISOString(),
+  };
+}
+
+/** Một dòng nhật ký can thiệp: ai làm, làm gì, lúc nào. Chỉ thêm vào, không sửa. */
+const logEntry = (by, action, detail) => ({
+  at: new Date().toISOString(),
+  by: String(by || "").trim().slice(0, 60) || "Không ghi tên",
+  action,
+  detail: String(detail || "").slice(0, 500),
+});
 
 const app = express();
 app.use(express.json({ limit: "200kb" }));
@@ -28,13 +55,45 @@ const upload = multer({
 });
 
 // ---------- API công khai ----------
-app.get("/api/catalog", (_req, res) => {
-  res.json({ species: SPECIES, groups: GROUPS, brand: BRAND, diseases, products, aiEnabled: aiConfigured() });
+app.get("/api/catalog", async (_req, res) => {
+  // Mỗi bệnh kèm các mục kinh nghiệm kỹ thuật viên đã xuất bản (nếu có).
+  const notes = await publishedByDisease();
+  const lib = await getLibrary();
+  const withNotes = lib.diseases.map((d) => ({ ...publicDisease(d), advisorNotes: notes.get(d.id) || [] }));
+  res.json({
+    species: SPECIES,
+    groups: GROUPS,
+    brand: BRAND,
+    diseases: withNotes,
+    products,
+    aiEnabled: aiConfigured(),
+    // Cửa hàng, giỏ hàng tắt mặc định (chưa đăng ký kinh doanh). Bật lại bằng FEATURE_SHOP=true, không cần cập nhật app.
+    features: { shop: process.env.FEATURE_SHOP === "true" },
+    contact: {
+      hotline: process.env.CONTACT_HOTLINE || "",
+      zalo: process.env.CONTACT_ZALO || "",
+      labAddress: process.env.LAB_ADDRESS || "",
+      labNote: process.env.LAB_NOTE || "",
+    },
+    labThreshold: LAB_THRESHOLD,
+    galleries: lib.galleries,
+  });
 });
+
+// Ảnh minh hoạ của thư viện / bộ ảnh (công khai). Chỉ phục vụ file "m-…", không bao giờ ảnh khách gửi.
+app.get("/api/media/:file", async (req, res) => {
+  const file = path.basename(req.params.file);
+  const img = isMediaFile(file) ? await store.getImage(file) : null;
+  if (!img) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=86400").type(img.mime).send(img.buffer);
+});
+
+const clip = (v, n) => String(v || "").trim().slice(0, n);
 
 app.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   const { name = "", species = "", params = "" } = req.body;
+  const region = clip(req.body.region, 120);
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
   if (!req.file) return res.status(400).json({ error: "Vui lòng chụp hoặc chọn ảnh nước ao / que test." });
 
@@ -49,12 +108,17 @@ app.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
           image: { mediaType: req.file.mimetype, base64: req.file.buffer.toString("base64") },
           species,
           params: String(params).slice(0, 500),
+          region,
         })
       : diagnoseWaterDemo();
   } catch (err) {
     console.error("AI water error:", err.status || "", err.message);
     result = { ...diagnoseWaterDemo(), aiError: true };
   }
+  const ai = { ...aiInfo(result, "water"), result };
+  result = normalizeWaterResult(result);
+  const notWater = result.image_type === "khac";
+  const user = await userFromRequest(req);
 
   await store.add("leads", {
     id,
@@ -64,10 +128,14 @@ app.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
     phone,
     species,
     description: `Ảnh nước ao. Số đo: ${String(params).slice(0, 500) || "không có"}`,
+    region,
     image: imageFile,
-    diagnosis: { name: `Ảnh nước ao: ${{ ok: "tốt", warn: "cần theo dõi", bad: "cần xử lý" }[result.status] || "chưa rõ"}`, confidence: result.confidence },
+    diagnosis: { name: notWater ? "Ảnh không phải nước ao" : `Ảnh nước ao: ${{ ok: "tốt", warn: "cần theo dõi", bad: "cần xử lý" }[result.status] || "chưa rõ"}`, confidence: result.confidence },
     status: "moi",
     note: "",
+    userId: user?.id || null,
+    ai,
+    log: [logEntry("AI", "ket-qua-ai", `${ai.model} · ${notWater ? "ảnh không phải nước ao" : result.status} · ${result.confidence}%`)],
   });
 
   const recommended = (result.product_ids || []).map((pid) => productById[pid]).filter(Boolean);
@@ -77,6 +145,8 @@ app.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
 app.post("/api/diagnose", upload.single("image"), async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   const { name = "", description = "", species = "", pondInfo = "" } = req.body;
+  const region = clip(req.body.region, 120);
+  const speciesOther = clip(req.body.speciesOther, 80);
 
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
   if (!req.file && description.trim().length < 10)
@@ -90,6 +160,9 @@ app.post("/api/diagnose", upload.single("image"), async (req, res) => {
     await store.saveImage(imageFile, req.file.buffer, req.file.mimetype);
   }
 
+  const user = await userFromRequest(req);
+  const lib = await getLibrary();
+  const notes = await publishedByDisease();
   let result;
   try {
     result = aiConfigured()
@@ -98,17 +171,23 @@ app.post("/api/diagnose", upload.single("image"), async (req, res) => {
           description: description.slice(0, 2000),
           species,
           pondInfo: pondInfo.slice(0, 500),
+          region,
+          speciesOther,
+          notesText: promptSection(notes),
+          diseases: lib.diseases,
         })
-      : diagnoseDemo({ description, species, hasImage: Boolean(req.file) });
+      : diagnoseDemo({ description, species, hasImage: Boolean(req.file), diseases: lib.diseases });
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) console.error("AI rate limited");
     else if (err instanceof Anthropic.APIError) console.error("AI API error:", err.status, err.message);
     else console.error("AI error:", err);
-    result = { ...diagnoseDemo({ description, species, hasImage: Boolean(req.file) }), aiError: true };
+    result = { ...diagnoseDemo({ description, species, hasImage: Boolean(req.file), diseases: lib.diseases }), aiError: true };
   }
 
-  const disease = diseaseById[result.disease_id] || null;
+  const baseDisease = lib.diseaseById[result.disease_id] || null;
+  const disease = baseDisease && { ...publicDisease(baseDisease), advisorNotes: notes.get(baseDisease.id) || [] };
   const recommended = disease ? disease.productIds.map((pid) => productById[pid]).filter(Boolean) : [];
+  const ai = { ...aiInfo(result, "diagnose"), knowledgeIds: [...notes.values()].flat().map((n) => n.id), result };
 
   await store.add("leads", {
       id,
@@ -117,12 +196,17 @@ app.post("/api/diagnose", upload.single("image"), async (req, res) => {
       name: String(name).slice(0, 100),
       phone,
       species,
+      speciesOther,
+      region,
       description: description.slice(0, 2000),
       pondInfo: pondInfo.slice(0, 500),
       image: imageFile,
       diagnosis: { disease_id: result.disease_id, name: disease?.name || null, confidence: result.confidence },
       status: "moi",
       note: "",
+      userId: user?.id || null,
+      ai,
+      log: [logEntry("AI", "ket-qua-ai", `${ai.model} · ${disease?.name || result.disease_id} · ${result.confidence}%`)],
   });
 
   res.json({ id, result, disease, products: recommended });
@@ -138,8 +222,12 @@ app.post("/api/contact", async (req, res) => {
       name: String(req.body.name || "").slice(0, 100),
       phone,
       description: String(req.body.message || "").slice(0, 2000),
+      caseId: String(req.body.caseId || "").replace(/[^a-z0-9]/gi, "").slice(0, 40) || null,
+      region: clip(req.body.region, 120),
       status: "moi",
       note: "",
+      userId: (await userFromRequest(req))?.id || null,
+      log: [logEntry("Người dùng", "yeu-cau-chuyen-gia", String(req.body.caseId || ""))],
   });
   res.json({ ok: true });
 });
@@ -177,6 +265,55 @@ app.post("/api/orders", async (req, res) => {
   res.json({ ok: true, order });
 });
 
+// ---------- Tài khoản người dùng ----------
+app.post("/api/auth/register", async (req, res) => {
+  const r = await register(req.body || {});
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const r = await login(req.body || {});
+  r.error ? res.status(r.locked ? 429 : 401).json({ error: r.error }) : res.json(r);
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  await logout(req);
+  res.json({ ok: true });
+});
+
+async function requireUser(req, res, next) {
+  req.user = await userFromRequest(req);
+  req.user ? next() : res.status(401).json({ error: "Vui lòng đăng nhập." });
+}
+
+app.get("/api/me", requireUser, (req, res) => res.json({ user: req.user }));
+
+/** Các ca người dùng đã gửi KHI ĐĂNG NHẬP, kèm kết quả AI và kết quả xét nghiệm (nếu có). */
+app.get("/api/me/cases", requireUser, async (req, res) => {
+  const mine = (await store.list("leads")).filter((l) => l.userId === req.user.id && l.type !== "tu-van");
+  res.json(
+    mine.map((l) => ({
+      id: l.id,
+      createdAt: l.createdAt,
+      type: l.type,
+      species: l.species || "",
+      description: l.description || "",
+      image: l.image ? `/api/me/uploads/${l.image}` : null,
+      ai: l.diagnosis ? { name: l.diagnosis.name || l.diagnosis.disease_id || "", confidence: l.diagnosis.confidence ?? null } : null,
+      lab: l.lab ? { labelName: l.lab.labelName, method: l.lab.method || "", note: l.lab.note || "", at: l.lab.at } : null,
+    }))
+  );
+});
+
+/** Ảnh của chính người dùng; ảnh của người khác trả 404 (không tiết lộ là có tồn tại). */
+app.get("/api/me/uploads/:file", requireUser, async (req, res) => {
+  const file = path.basename(req.params.file);
+  const owns = (await store.list("leads")).some((l) => l.image === file && l.userId === req.user.id);
+  const img = owns ? await store.getImage(file) : null;
+  if (!img) return res.status(404).end();
+  res.set("Cache-Control", "private, max-age=3600").type(img.mime).send(img.buffer);
+});
+
 // ---------- API quản trị (nhân viên chăm sóc khách hàng) ----------
 function requireAdmin(req, res, next) {
   const key = req.get("x-admin-key") || req.query.key || "";
@@ -189,12 +326,126 @@ function requireAdmin(req, res, next) {
 app.get("/api/admin/leads", requireAdmin, async (_req, res) => res.json(await store.list("leads")));
 app.get("/api/admin/orders", requireAdmin, async (_req, res) => res.json(await store.list("orders")));
 
+// ---------- Thư viện bệnh và ảnh minh hoạ (chuyên gia tự sửa) ----------
+app.get("/api/admin/library", requireAdmin, async (_req, res) => {
+  const lib = await getLibrary({ includeHidden: true });
+  res.json({ diseases: lib.diseases, galleries: lib.galleries, galleryNames: GALLERIES, species: SPECIES, groups: GROUPS, severities: SEVERITIES });
+});
+
+app.post("/api/admin/library", requireAdmin, async (req, res) => {
+  const r = await saveDisease(null, req.body || {}, req.body?.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true, id: r.id });
+});
+
+app.put("/api/admin/library/:id", requireAdmin, async (req, res) => {
+  const r = await saveDisease(req.params.id, req.body || {}, req.body?.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true, id: r.id });
+});
+
+app.post("/api/admin/media", requireAdmin, upload.single("image"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "Chọn ảnh JPG, PNG hoặc WebP (tối đa 4 MB)." });
+  const r = await saveMedia(req.file.buffer, req.file.mimetype);
+  r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true, file: r.file });
+});
+
+app.put("/api/admin/galleries/:id", requireAdmin, async (req, res) => {
+  const r = await saveGallery(req.params.id, req.body?.items, req.body?.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true });
+});
+
+// Kết quả xét nghiệm của chuyên gia cho một ca. Có thể đưa ảnh vào kho dữ liệu đã gắn nhãn (để huấn luyện AI sau này).
+app.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
+  const { label = "", labelText = "", method = "", note = "", actor = "", addToDataset = false } = req.body || {};
+  const disease = (await getLibrary({ includeHidden: true })).diseaseById[label];
+  if (!disease && !EXTRA_LABELS[label]) return res.status(400).json({ error: "Chọn bệnh hoặc nhóm kết quả." });
+  const text = String(labelText).trim().slice(0, 200);
+  if ((label === "moi-truong" || label === "khac") && text.length < 3)
+    return res.status(400).json({ error: "Ghi rõ nguyên nhân (môi trường / khác)." });
+  let noImage = false;
+  const found = await store.update("leads", req.params.id, (item) => {
+    const labelName = disease ? disease.name : text ? `${EXTRA_LABELS[label]}: ${text}` : EXTRA_LABELS[label];
+    item.lab = {
+      label,
+      labelName,
+      labelText: text,
+      method: String(method).slice(0, 100),
+      note: String(note).slice(0, 1000),
+      by: String(actor).slice(0, 60),
+      at: new Date().toISOString(),
+    };
+    noImage = !item.image;
+    const inDataset = Boolean(addToDataset) && !noImage;
+    item.log = item.log || [];
+    item.log.push(logEntry(actor, "ket-qua-xet-nghiem", `${labelName}${method ? ` (${method})` : ""}`));
+    if (inDataset !== Boolean(item.dataset)) item.log.push(logEntry(actor, inDataset ? "vao-kho-du-lieu" : "ra-kho-du-lieu", labelName));
+    item.dataset = inDataset;
+    item.updatedAt = item.lab.at;
+  });
+  if (!found) return res.status(404).json({ error: "Không tìm thấy." });
+  res.json({ ok: true, warning: noImage && addToDataset ? "Ca này không có ảnh nên không đưa vào kho dữ liệu." : undefined });
+});
+
+/** Kho dữ liệu: các ảnh đã được xét nghiệm xác nhận, kèm nhãn đúng và dự đoán ban đầu của AI. */
+async function datasetRows() {
+  return (await store.list("leads"))
+    .filter((l) => l.dataset && l.image && l.lab)
+    .map((l) => ({
+      caseId: l.id,
+      image: l.image,
+      type: l.type,
+      species: l.species || "",
+      label: l.lab.label,
+      labelName: l.lab.labelName,
+      method: l.lab.method || "",
+      aiPredicted: l.diagnosis?.disease_id || l.diagnosis?.name || "",
+      aiConfidence: l.diagnosis?.confidence ?? "",
+      aiModel: l.ai?.model || "",
+      promptVersion: l.ai?.promptVersion || "",
+      confirmedBy: l.lab.by || "",
+      confirmedAt: l.lab.at,
+    }));
+}
+
+app.get("/api/admin/dataset", requireAdmin, async (_req, res) => res.json(await datasetRows()));
+
+app.get("/api/admin/dataset.csv", requireAdmin, async (_req, res) => {
+  const cols = ["caseId", "image", "type", "species", "label", "labelName", "method", "aiPredicted", "aiConfidence", "aiModel", "promptVersion", "confirmedBy", "confirmedAt"];
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = (await datasetRows()).map((r) => cols.map((c) => cell(r[c])).join(","));
+  res
+    .type("text/csv; charset=utf-8")
+    .set("Content-Disposition", 'attachment; filename="aquora-dataset.csv"')
+    .send("\uFEFF" + [cols.join(","), ...rows].join("\n"));
+});
+
+// Kiến thức kỹ thuật viên: nhập nháp, sửa, xuất bản / gỡ. Phải khai báo trước route PATCH chung bên dưới.
+app.get("/api/admin/knowledge", requireAdmin, async (_req, res) => res.json(await listNotes()));
+
+app.post("/api/admin/knowledge", requireAdmin, async (req, res) => {
+  const { error, note } = await createNote(req.body);
+  error ? res.status(400).json({ error }) : res.json({ ok: true, note });
+});
+
+app.patch("/api/admin/knowledge/:id", requireAdmin, async (req, res) => {
+  const { error, notFound } = await updateNote(req.params.id, req.body);
+  if (notFound) return res.status(404).json({ error });
+  error ? res.status(400).json({ error }) : res.json({ ok: true });
+});
+
 app.patch("/api/admin/:kind/:id", requireAdmin, async (req, res) => {
   const { kind, id } = req.params;
   if (!["leads", "orders"].includes(kind)) return res.status(404).end();
+  const actor = req.body.actor;
   const found = await store.update(kind, id, (item) => {
-    if (typeof req.body.status === "string") item.status = req.body.status.slice(0, 30);
-    if (typeof req.body.note === "string") item.note = req.body.note.slice(0, 1000);
+    item.log = item.log || [];
+    if (typeof req.body.status === "string" && req.body.status !== item.status) {
+      item.log.push(logEntry(actor, "trang-thai", `${item.status || ""} → ${req.body.status.slice(0, 30)}`));
+      item.status = req.body.status.slice(0, 30);
+    }
+    if (typeof req.body.note === "string" && req.body.note !== item.note) {
+      item.log.push(logEntry(actor, "ghi-chu", req.body.note.slice(0, 500)));
+      item.note = req.body.note.slice(0, 1000);
+    }
     item.updatedAt = new Date().toISOString();
   });
   found ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." });

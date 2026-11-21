@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../config.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+import 'account_screens.dart';
+import 'cart_screen.dart';
+import 'expert.dart';
+import 'history_screen.dart';
+import 'widgets.dart';
+
+/// Tài khoản: thông tin liên hệ lưu trên máy, lối tắt tới lịch sử, giỏ hàng và cài đặt hiển thị.
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  Future<void> _edit(BuildContext context) async {
+    final profile = context.read<ProfileModel>();
+    final result = await showDialog<({String name, String phone, String address, String region})>(
+      context: context,
+      builder: (_) => _EditProfileDialog(
+          name: profile.name, phone: profile.phone, address: profile.address, region: profile.region),
+    );
+    if (result != null) {
+      profile.save(
+          name: result.name, phone: normalizePhone(result.phone), address: result.address, region: result.region);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = context.watch<ProfileModel>();
+    final historyCount = context.select<HistoryModel, int>((h) => h.entries.length);
+    final cartCount = context.select<CartModel, int>((c) => c.count);
+    final settings = context.watch<SettingsModel>();
+    final auth = context.watch<AuthModel>();
+    final catalog = context.watch<CatalogModel>().catalog;
+    final shop = catalog?.shopEnabled ?? false;
+    final hotline = catalog?.contact.hotline ?? '';
+    final name = profile.name.trim();
+    final contact = [if (profile.phone.isNotEmpty) profile.phone, if (profile.region.isNotEmpty) profile.region].join(' · ');
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tài khoản')),
+      body: PageList(children: [
+        Row(children: [
+          Container(
+            width: 60,
+            height: 60,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: AppColors.sand, shape: BoxShape.circle),
+            child: Text(name.isEmpty ? 'A' : name.characters.first.toUpperCase(),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.accent)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name.isEmpty ? 'Chưa nhập tên' : name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(contact.isEmpty ? 'Chưa có số điện thoại' : contact,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: () => _edit(context),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('Sửa'),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        // Tài khoản: để lưu và xem lại ảnh đã gửi cùng kết quả xét nghiệm.
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: auth.loggedIn
+              ? Column(children: [
+                  _NavRow(
+                    icon: Icons.photo_library_outlined,
+                    title: 'Ảnh của tôi',
+                    subtitle: 'Ảnh đã gửi và kết quả xét nghiệm',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCasesScreen())),
+                  ),
+                  const Divider(),
+                  _NavRow(
+                    icon: Icons.logout,
+                    title: 'Đăng xuất',
+                    subtitle: 'Tài khoản ${auth.user!.phone}',
+                    trailing: const SizedBox.shrink(),
+                    onTap: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Đăng xuất?'),
+                          content: const Text('Ảnh đã gửi vẫn được lưu trong tài khoản, đăng nhập lại để xem.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+                            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Đăng xuất')),
+                          ],
+                        ),
+                      );
+                      if (ok == true) await auth.logout();
+                    },
+                  ),
+                ])
+              : _NavRow(
+                  icon: Icons.account_circle_outlined,
+                  title: 'Đăng nhập / Đăng ký',
+                  subtitle: 'Lưu và xem lại ảnh đã gửi cùng kết quả xét nghiệm',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuthScreen())),
+                ),
+        ),
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            _NavRow(
+              icon: Icons.history,
+              title: 'Lịch sử chẩn đoán & đo nước',
+              trailing: historyCount > 0 ? StatusTag('$historyCount') : null,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
+            ),
+            if (shop) ...[
+              const Divider(),
+              _NavRow(
+                icon: Icons.shopping_bag_outlined,
+                title: 'Giỏ hàng',
+                trailing: cartCount > 0 ? StatusTag('$cartCount') : null,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+              ),
+              const Divider(),
+              _NavRow(
+                icon: Icons.place_outlined,
+                title: 'Sổ địa chỉ giao hàng',
+                subtitle: profile.address.trim().isEmpty ? 'Chưa có địa chỉ' : profile.address.trim(),
+                onTap: () => _edit(context),
+              ),
+            ],
+          ]),
+        ),
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            secondary: const _IconBox(child: Text('Aa', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand))),
+            title: const Text('Chữ to, dễ đọc', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+            value: settings.largeText,
+            onChanged: settings.setLargeText,
+          ),
+        ),
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: _NavRow(
+            icon: Icons.support_agent,
+            title: 'Liên hệ chuyên gia',
+            subtitle: hotline.isNotEmpty ? 'Hotline $hotline' : 'Gọi điện, Zalo hoặc yêu cầu gọi lại',
+            onTap: () => ContactExpertSheet.show(context),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Center(
+          child: Text('$appName · thông tin lưu trên máy này',
+              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        ),
+      ]),
+    );
+  }
+}
+
+class _IconBox extends StatelessWidget {
+  const _IconBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: AppColors.mist, borderRadius: BorderRadius.circular(12)),
+        child: child,
+      );
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.icon, required this.title, required this.onTap, this.subtitle, this.trailing});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: _IconBox(child: Icon(icon, size: 18, color: AppColors.brand)),
+        title: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+        trailing: trailing ?? const Icon(Icons.chevron_right, color: AppColors.muted),
+        onTap: onTap,
+      );
+}
+
+/// Hộp thoại sửa thông tin. Tự giữ và tự giải phóng các ô nhập: nếu giải phóng ngay khi hộp thoại vừa đóng thì
+/// hiệu ứng đóng vẫn còn dùng chúng và báo lỗi "used after being disposed".
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog({required this.name, required this.phone, required this.address, required this.region});
+
+  final String name, phone, address, region;
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.name);
+  late final _phone = TextEditingController(text: widget.phone);
+  late final _address = TextEditingController(text: widget.address);
+  late final _region = TextEditingController(text: widget.region);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _address.dispose();
+    _region.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Thông tin của bạn'),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Họ tên'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Số điện thoại'),
+                validator: (v) => (v ?? '').trim().isEmpty ? null : validatePhone(v),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _region,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Vùng nuôi (tỉnh, huyện)'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _address,
+                minLines: 2,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Địa chỉ giao hàng'),
+              ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: () {
+              if (_form.currentState!.validate()) {
+                Navigator.pop(
+                    context, (name: _name.text, phone: _phone.text, address: _address.text, region: _region.text));
+              }
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      );
+}

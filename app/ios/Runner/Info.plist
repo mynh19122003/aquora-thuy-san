@@ -6,6 +6,10 @@
 	<string>Chụp ảnh tôm, cá và nước ao để chẩn đoán.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Chọn ảnh có sẵn để chẩn đoán.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nói triệu chứng của tôm, cá để không phải gõ chữ.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Chuyển lời nói về triệu chứng thành chữ để chẩn đoán.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
