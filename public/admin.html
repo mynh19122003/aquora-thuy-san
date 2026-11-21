@@ -51,6 +51,7 @@
     <div class="filters"><button class="chip active" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button><button class="chip" data-tab="staff" id="stafftab" hidden>Quản trị viên</button></div>
     <div class="small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">
       <span>Đang đăng nhập: <b id="who"></b> <span class="muted" id="whorole"></span> · nhật ký ghi tên này</span>
+      <button class="chip" type="button" id="accbtn">Tài khoản của tôi</button>
       <button class="chip" type="button" id="logout">Đăng xuất</button></div>
     <div id="staff" hidden></div>
     <div id="dsbar" hidden style="margin:12px 0;display:flex;gap:12px;align-items:center">
@@ -94,6 +95,38 @@
       </div>
     </form>
   </dialog>
+  <dialog id="accdlg" style="border:0;border-radius:16px;padding:20px;max-width:440px;width:92vw">
+    <div style="display:grid;gap:14px">
+      <strong>Tài khoản của tôi</strong>
+      <div id="accmust" class="small" hidden style="background:#fdf1dc;border-radius:10px;padding:10px">Bạn đang dùng <b>mật khẩu tạm</b> do quản trị chính đặt. Hãy đổi mật khẩu mới để tiếp tục.</div>
+      <form id="nameform" style="display:grid;gap:8px">
+        <label class="small">Họ tên (hiện trong nhật ký từ nay về sau)<input id="accname" maxlength="100" required minlength="2" autocomplete="name"></label>
+        <span class="small muted">Số điện thoại: <b id="accphone"></b> (muốn đổi số, nhờ quản trị chính)</span>
+        <button class="btn" style="justify-self:start">Lưu họ tên</button>
+      </form>
+      <form id="passform" style="display:grid;gap:8px;border-top:1px solid #e5e2db;padding-top:14px">
+        <b class="small">Đổi mật khẩu</b>
+        <input type="text" autocomplete="username" id="accuser" hidden>
+        <input id="pcur" type="password" required autocomplete="current-password" placeholder="Mật khẩu hiện tại (hoặc mật khẩu tạm)">
+        <input id="pnew" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu mới (ít nhất 8 ký tự)">
+        <input id="pnew2" type="password" required minlength="8" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới">
+        <span class="small muted">Đổi xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.</span>
+        <button class="btn" style="justify-self:start">Đổi mật khẩu</button>
+      </form>
+      <div style="display:flex;justify-content:flex-end"><button class="btn" type="button" id="accclose" style="background:transparent;color:inherit">Đóng</button></div>
+    </div>
+  </dialog>
+  <dialog id="resetdlg" style="border:0;border-radius:16px;padding:20px;max-width:440px;width:92vw">
+    <form id="resetform" style="display:grid;gap:10px">
+      <strong>Đặt lại mật khẩu cho <span id="resetwho"></span></strong>
+      <span class="small muted">Đặt một mật khẩu tạm rồi báo trực tiếp cho người đó (gọi điện / gặp mặt). Lần đăng nhập tới họ phải tự đổi mật khẩu mới. Các phiên đang mở của họ bị đăng xuất.</span>
+      <input id="resetpass" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu tạm (ít nhất 8 ký tự)">
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" type="button" id="resetcancel" style="background:transparent;color:inherit">Huỷ</button>
+        <button class="btn">Đặt lại</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="imgdlg" style="border:0;border-radius:16px;padding:8px;max-width:96vw;max-height:94vh;cursor:zoom-out" title="Bấm để đóng">
     <img id="imgview" alt="Ảnh khách gửi" style="display:block;max-width:92vw;max-height:88vh;object-fit:contain">
   </dialog>
@@ -128,7 +161,8 @@
     const r = await fetch(url, { ...opt, headers: { ...authHeaders(), "Content-Type": "application/json", ...(opt.headers || {}) } });
     if (r.status === 401 || r.status === 403) {
       const d = await r.clone().json().catch(() => ({}));
-      if (r.status === 401 || /chưa được cấp quyền/.test(d.error || "")) { toast(d.error || "Vui lòng đăng nhập"); showAuth(); }
+      if (d.mustChangePassword) openAccount();
+      else if (r.status === 401 || /chưa được cấp quyền/.test(d.error || "")) { toast(d.error || "Vui lòng đăng nhập"); showAuth(); }
     }
     return r;
   };
@@ -157,8 +191,47 @@
     document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("table").innerHTML = "";
     document.getElementById("auth").hidden = true;
     document.getElementById("app").hidden = false;
-    load();
+    if (user.mustChangePassword) openAccount(); else load();
   }
+
+  // ---------- Tài khoản của tôi ----------
+  const accdlg = document.getElementById("accdlg");
+  function openAccount() {
+    if (!me) return;
+    accname.value = me.name || ""; accuser.value = me.phone;
+    document.getElementById("accphone").textContent = me.phone;
+    document.getElementById("accmust").hidden = !me.mustChangePassword;
+    document.getElementById("nameform").hidden = !!me.mustChangePassword;
+    document.getElementById("accclose").textContent = me.mustChangePassword ? "Đăng xuất" : "Đóng";
+    if (!accdlg.open) accdlg.showModal();
+  }
+  document.getElementById("accbtn").addEventListener("click", openAccount);
+  // Đang dùng mật khẩu tạm thì không đóng hộp để làm việc khác được: chỉ đổi mật khẩu hoặc đăng xuất.
+  accdlg.addEventListener("cancel", (e) => { if (me && me.mustChangePassword) e.preventDefault(); });
+  document.getElementById("accclose").addEventListener("click", () => {
+    accdlg.close();
+    if (me && me.mustChangePassword) document.getElementById("logout").click();
+  });
+  document.getElementById("nameform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/account", { method: "PATCH", body: JSON.stringify({ name: accname.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Không lưu được"); return; }
+    me = d.user; document.getElementById("who").textContent = `${me.name} (${me.phone})`;
+    toast("Đã đổi họ tên");
+  });
+  document.getElementById("passform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (pnew.value !== pnew2.value) { toast("Hai lần nhập mật khẩu mới không khớp"); return; }
+    const r = await api("/api/admin/account/password", { method: "POST", body: JSON.stringify({ current: pcur.value, password: pnew.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Không đổi được"); return; }
+    pcur.value = pnew.value = pnew2.value = "";
+    const wasMust = me.mustChangePassword;
+    setToken(d.token); me = d.user;
+    accdlg.close(); toast("Đã đổi mật khẩu");
+    if (wasMust) signedIn(me);
+  });
   document.getElementById("auth").addEventListener("click", (e) => {
     const f = e.target.dataset && e.target.dataset.show;
     if (f) { e.preventDefault(); showForm(f); }
@@ -222,7 +295,7 @@
       ${rows.map((u) => `<tr><td><b>${esc(u.name || "—")}</b><br><a href="tel:${esc(u.phone)}">${esc(u.phone)}</a></td>
         <td>${esc(ROLE[u.role] || u.role)}</td>
         <td class="small">${esc(u.roleBy || "—")}${u.roleAt ? `<br><span class="muted">${new Date(u.roleAt).toLocaleString("vi-VN")}</span>` : ""}</td>
-        <td>${u.role === "owner" ? "" : `<button class="chip" type="button" data-revoke="${esc(u.phone)}">Thu hồi</button>`}</td></tr>`).join("")}
+        <td>${u.role === "owner" ? "" : `<button class="chip" type="button" data-reset="${esc(u.phone)}" data-resetname="${esc(u.name || u.phone)}">Đặt lại mật khẩu</button> <button class="chip" type="button" data-revoke="${esc(u.phone)}">Thu hồi</button>`}${u.mustChangePassword ? '<br><span class="small muted">Đang dùng mật khẩu tạm</span>' : ""}</td></tr>`).join("")}
       </tbody></table></div>`;
   }
   async function setStaff(phone, role) {
@@ -235,6 +308,23 @@
   document.getElementById("staff").addEventListener("click", (e) => {
     const p = e.target.dataset && e.target.dataset.revoke;
     if (p && confirm(`Thu hồi quyền quản trị của ${p}?`)) setStaff(p, null);
+    const rp = e.target.dataset && e.target.dataset.reset;
+    if (rp) {
+      resetPhone = rp;
+      document.getElementById("resetwho").textContent = e.target.dataset.resetname;
+      resetpass.value = ""; resetdlg.showModal();
+    }
+  });
+  let resetPhone = null;
+  const resetdlg = document.getElementById("resetdlg");
+  document.getElementById("resetcancel").addEventListener("click", () => resetdlg.close());
+  document.getElementById("resetform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/staff/reset", { method: "POST", body: JSON.stringify({ phone: resetPhone, password: resetpass.value }) });
+    const d = await r.json().catch(() => ({}));
+    resetpass.value = "";
+    if (!r.ok) { toast(d.error || "Không đặt lại được"); return; }
+    resetdlg.close(); toast("Đã đặt mật khẩu tạm. Báo trực tiếp cho người đó."); renderStaff();
   });
   document.querySelector(".filters").addEventListener("click", (e) => {
     if (!e.target.dataset.tab) return;

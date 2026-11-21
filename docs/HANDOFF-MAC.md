@@ -142,3 +142,4 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - Nhật ký, người sửa thư viện, người nhập kiến thức, người xác nhận xét nghiệm lấy từ tài khoản đang đăng nhập (`Tên (số)`), không nhận tên tự khai trong body nữa.
 - Ảnh khách gửi xem trong hộp xem ảnh ngay trên trang (tải bằng mã phiên), không còn `?key=` trên đường link.
 - Test: `test/admin.test.js` (8 bài). Lưu ý integration test của app dùng `ADMIN_KEY` (mật khẩu chung): chỉ chạy được với dữ liệu chưa có quản trị chính.
+- Tài khoản của tôi (2026-11-21): tự đổi họ tên (`PATCH /api/admin/account`) và mật khẩu (`POST /api/admin/account/password`, cần mật khẩu hiện tại, huỷ phiên ở máy khác). Quản trị chính đặt mật khẩu tạm cho quản trị viên (`POST /api/admin/staff/reset`); người đó bị chặn mọi API quản trị khác cho tới khi tự đổi. Chưa cho đổi số điện thoại (chưa có OTP).

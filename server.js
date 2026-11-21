@@ -8,7 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { products, productById, SPECIES, GROUPS, BRAND } from "./src/catalog.js";
 import { GALLERIES, getLibrary, isMediaFile, publicDisease, saveDisease, saveGallery, saveMedia, SEVERITIES } from "./src/library.js";
 import { aiConfigured, aiProvider, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult, PROMPT_VERSION, resultMeta } from "./src/ai.js";
-import { findUser, hasOwner, listStaff, login, logout, register, ROLES, setPassword, setRole, userFromRequest } from "./src/accounts.js";
+import { changePassword, findUser, hasOwner, listStaff, login, logout, register, resetStaffPassword, ROLES, setPassword, setRole, updateName, userFromRequest } from "./src/accounts.js";
 import { store, storageKind } from "./src/store.js";
 import { createNote, listNotes, promptSection, publishedByDisease, updateNote } from "./src/knowledge.js";
 
@@ -328,6 +328,9 @@ const staffLabel = (u) => (u.name ? `${u.name} (${u.phone})` : u.phone);
 async function requireAdmin(req, res, next) {
   const user = await userFromRequest(req);
   if (user && ROLES[user.role]) {
+    // Mật khẩu tạm do quản trị chính đặt: phải tự đổi trước khi làm việc khác.
+    if (user.mustChangePassword && !/^\/api\/admin\/(me|account)/.test(req.path))
+      return res.status(403).json({ error: "Vui lòng đổi mật khẩu tạm trước khi tiếp tục.", mustChangePassword: true });
     req.admin = user;
     req.actor = staffLabel(user);
     return next();
@@ -387,6 +390,26 @@ app.post("/api/admin/setup", async (req, res) => {
 app.get("/api/admin/me", requireAdmin, (req, res) => res.json({ user: req.admin }));
 
 app.get("/api/admin/staff", requireAdmin, requireOwner, async (_req, res) => res.json(await listStaff()));
+
+// Tài khoản của tôi: đổi họ tên, đổi mật khẩu (cần đăng nhập bằng tài khoản, không qua mật khẩu chung).
+const requireAccount = (req, res, next) =>
+  req.admin?.id ? next() : res.status(400).json({ error: "Cần đăng nhập bằng tài khoản số điện thoại." });
+
+app.patch("/api/admin/account", requireAdmin, requireAccount, async (req, res) => {
+  const r = await updateName(req.admin.id, req.body?.name);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
+
+app.post("/api/admin/account/password", requireAdmin, requireAccount, async (req, res) => {
+  const r = await changePassword(req.admin.id, req.body?.current, req.body?.password);
+  r.error ? res.status(r.locked ? 429 : 400).json({ error: r.error }) : res.json(r);
+});
+
+/** Quản trị chính đặt mật khẩu tạm cho quản trị viên quên mật khẩu. */
+app.post("/api/admin/staff/reset", requireAdmin, requireOwner, async (req, res) => {
+  const r = await resetStaffPassword(req.body?.phone, req.body?.password, req.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
 
 /** Quản trị chính cấp (role "admin") hoặc thu hồi (role null) quyền theo số điện thoại. */
 app.post("/api/admin/staff", requireAdmin, requireOwner, async (req, res) => {

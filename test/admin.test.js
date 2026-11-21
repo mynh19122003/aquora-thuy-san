@@ -102,3 +102,48 @@ test("quản trị chính quên mật khẩu: đặt lại bằng mật khẩu c
   assert.equal((await call("GET", "/api/admin/me", { token: r.d.token })).d.user.role, "owner");
   assert.equal((await call("POST", "/api/admin/login", { body: { phone: "0901234567", password: "chu-123456" } })).status, 401);
 });
+
+test("tự đổi họ tên: nhật ký từ nay ghi tên mới", async () => {
+  const login = await call("POST", "/api/admin/login", { body: { phone: "0901234567", password: "moi-12345678" } });
+  ownerToken = login.d.token;
+  assert.equal((await call("PATCH", "/api/admin/account", { token: ownerToken, body: { name: "x" } })).status, 400);
+  const r = await call("PATCH", "/api/admin/account", { token: ownerToken, body: { name: "Anh Minh" } });
+  assert.equal(r.d.user.name, "Anh Minh");
+  await call("PATCH", "/api/admin/leads/CA-THU", { token: ownerToken, body: { note: "Đã gọi" } });
+  const lead = (await store.list("leads")).find((x) => x.id === "CA-THU");
+  assert.equal(lead.log.at(-1).by, "Anh Minh (0901234567)");
+  assert.equal(lead.log.at(-2).by, "Kỹ sư Lan (0912345678)", "nhật ký cũ giữ nguyên");
+});
+
+test("tự đổi mật khẩu: cần đúng mật khẩu hiện tại, máy khác bị đăng xuất", async () => {
+  const other = (await call("POST", "/api/admin/login", { body: { phone: "0901234567", password: "moi-12345678" } })).d.token;
+  assert.equal((await call("POST", "/api/admin/account/password", { token: ownerToken, body: { current: "sai-123456", password: "doi-12345678" } })).status, 400);
+  assert.equal((await call("POST", "/api/admin/account/password", { token: ownerToken, body: { current: "moi-12345678", password: "ngan" } })).status, 400);
+  const r = await call("POST", "/api/admin/account/password", { token: ownerToken, body: { current: "moi-12345678", password: "doi-12345678" } });
+  assert.equal(r.status, 200);
+  assert.equal((await call("GET", "/api/admin/me", { token: other })).status, 401, "máy khác bị đăng xuất");
+  ownerToken = r.d.token;
+  assert.equal((await call("GET", "/api/admin/me", { token: ownerToken })).status, 200);
+  assert.equal((await call("POST", "/api/admin/login", { body: { phone: "0901234567", password: "doi-12345678" } })).status, 200);
+});
+
+test("quản trị chính đặt mật khẩu tạm cho quản trị viên; người đó phải đổi trước khi làm việc", async () => {
+  await call("POST", "/api/admin/staff", { token: ownerToken, body: { phone: "0912345678", role: "admin" } });
+  const old = (await call("POST", "/api/admin/login", { body: { phone: "0912345678", password: "nv-123456" } })).d.token;
+  assert.equal((await call("POST", "/api/admin/staff/reset", { token: old, body: { phone: "0912345678", password: "tam-12345678" } })).status, 403, "quản trị viên không tự đặt lại được");
+  assert.equal((await call("POST", "/api/admin/staff/reset", { token: ownerToken, body: { phone: "0901234567", password: "tam-12345678" } })).status, 400, "không đặt lại cho quản trị chính");
+  const r = await call("POST", "/api/admin/staff/reset", { token: ownerToken, body: { phone: "0912345678", password: "tam-12345678" } });
+  assert.equal(r.status, 200);
+  assert.equal((await call("GET", "/api/admin/me", { token: old })).status, 401, "phiên cũ bị huỷ");
+
+  const login = await call("POST", "/api/admin/login", { body: { phone: "0912345678", password: "tam-12345678" } });
+  assert.equal(login.d.user.mustChangePassword, true);
+  const t = login.d.token;
+  const blocked = await call("GET", "/api/admin/leads", { token: t });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.d.mustChangePassword, true);
+  const ch = await call("POST", "/api/admin/account/password", { token: t, body: { current: "tam-12345678", password: "cua-toi-12345" } });
+  assert.equal(ch.status, 200);
+  assert.equal(ch.d.user.mustChangePassword, undefined);
+  assert.equal((await call("GET", "/api/admin/leads", { token: ch.d.token })).status, 200);
+});

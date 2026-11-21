@@ -31,7 +31,30 @@ async function verifyPassword(password, stored) {
 }
 
 export const ROLES = { owner: "Quản trị chính", admin: "Quản trị viên" };
-const publicUser = (u) => ({ id: u.id, phone: u.phone, name: u.name || "", ...(ROLES[u.role] ? { role: u.role } : {}) });
+const publicUser = (u) => ({
+  id: u.id,
+  phone: u.phone,
+  name: u.name || "",
+  ...(ROLES[u.role] ? { role: u.role } : {}),
+  ...(u.mustChangePassword ? { mustChangePassword: true } : {}),
+});
+const cleanName = (n) => String(n || "").trim().slice(0, 100);
+
+/** Mật khẩu quản trị: ít nhất 8 ký tự. Trả câu báo lỗi hoặc null. */
+function adminPasswordError(password) {
+  if (typeof password !== "string" || password.length < 8) return "Mật khẩu quản trị cần ít nhất 8 ký tự.";
+  if (password.length > 200) return "Mật khẩu quá dài.";
+  return null;
+}
+
+/** Đặt mật khẩu mới và huỷ mọi phiên cũ của tài khoản, trả mã phiên mới. */
+async function applyPassword(u, password, patch = {}) {
+  const passHash = await hashPassword(password);
+  await store.update("users", u.id, (x) => Object.assign(x, { passHash, passChangedAt: new Date().toISOString() }, patch));
+  for (const s of await store.list("sessions")) if (s.userId === u.id && !s.revoked) await store.update("sessions", s.id, (x) => (x.revoked = true));
+  fails.delete(u.phone);
+  return newSession(u.id);
+}
 
 async function findUserByPhone(phone) {
   return (await store.list("users")).find((u) => u.phone === phone) || null;
@@ -105,18 +128,54 @@ export const findUser = async (phone) => {
 export async function setPassword({ phone: rawPhone, password, name }) {
   const phone = normalizePhone(rawPhone);
   if (!PHONE_RE.test(phone)) return { error: "Số điện thoại không hợp lệ." };
-  if (typeof password !== "string" || password.length < 8) return { error: "Mật khẩu quản trị cần ít nhất 8 ký tự." };
-  if (password.length > 200) return { error: "Mật khẩu quá dài." };
+  const bad = adminPasswordError(password);
+  if (bad) return { error: bad };
   const u = await findUserByPhone(phone);
   if (!u) return register({ phone, password, name });
-  const passHash = await hashPassword(password);
-  await store.update("users", u.id, (x) => {
-    x.passHash = passHash;
-    if (String(name || "").trim()) x.name = String(name).trim().slice(0, 100);
-  });
-  for (const s of await store.list("sessions")) if (s.userId === u.id && !s.revoked) await store.update("sessions", s.id, (x) => (x.revoked = true));
-  fails.delete(phone);
-  return { token: await newSession(u.id), user: publicUser(u) };
+  const patch = { mustChangePassword: false, ...(cleanName(name) ? { name: cleanName(name) } : {}) };
+  const token = await applyPassword(u, password, patch);
+  return { token, user: publicUser({ ...u, ...patch }) };
+}
+
+const findUserById = async (id) => (await store.list("users")).find((u) => u.id === id) || null;
+
+/** Tự đổi họ tên. */
+export async function updateName(userId, name) {
+  const n = cleanName(name);
+  if (n.length < 2) return { error: "Họ tên cần ít nhất 2 ký tự." };
+  const u = await findUserById(userId);
+  if (!u) return { error: "Không tìm thấy tài khoản." };
+  await store.update("users", u.id, (x) => (x.name = n));
+  return { user: publicUser({ ...u, name: n }) };
+}
+
+/** Tự đổi mật khẩu: phải đúng mật khẩu hiện tại (sai nhiều lần bị khoá như đăng nhập). Các máy khác bị đăng xuất. */
+export async function changePassword(userId, current, next) {
+  const u = await findUserById(userId);
+  if (!u) return { error: "Không tìm thấy tài khoản." };
+  const f = fails.get(u.phone);
+  if (f && f.until > Date.now()) return { error: "Sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
+  if (!(typeof current === "string" && (await verifyPassword(current, u.passHash)))) {
+    const count = (f?.until ? 0 : f?.count || 0) + 1;
+    fails.set(u.phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
+    return { error: "Mật khẩu hiện tại không đúng." };
+  }
+  const bad = adminPasswordError(next);
+  if (bad) return { error: bad };
+  if (next === current) return { error: "Mật khẩu mới phải khác mật khẩu hiện tại." };
+  const token = await applyPassword(u, next, { mustChangePassword: false });
+  return { token, user: publicUser({ ...u, mustChangePassword: false }) };
+}
+
+/** Quản trị chính đặt mật khẩu tạm cho quản trị viên quên mật khẩu; người đó phải tự đổi sau khi đăng nhập. */
+export async function resetStaffPassword(rawPhone, tempPassword, by = "") {
+  const phone = normalizePhone(rawPhone);
+  const u = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
+  if (!u || u.role !== "admin") return { error: "Chỉ đặt lại được mật khẩu cho quản trị viên." };
+  const bad = adminPasswordError(tempPassword);
+  if (bad) return { error: bad };
+  await applyPassword(u, tempPassword, { mustChangePassword: true, passResetBy: String(by).slice(0, 80) });
+  return { user: publicUser({ ...u, mustChangePassword: true }) };
 }
 
 /** Nhân sự quản trị (có vai trò), chủ đứng đầu. */
