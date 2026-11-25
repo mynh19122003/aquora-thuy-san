@@ -58,6 +58,7 @@
       <button class="btn" id="dscsv" type="button">Tải danh sách nhãn (CSV)</button>
       <span class="small muted">Ảnh đã được xét nghiệm xác nhận, kèm nhãn đúng và dự đoán ban đầu của AI, dùng để huấn luyện / đánh giá AI.</span>
     </div>
+    <div id="aiusage" class="small" hidden style="margin:0 0 12px;padding:10px 12px;border:1px solid #e5e2db;border-radius:12px"></div>
     <form id="kform" hidden style="margin:16px 0;padding:16px;border:1px solid var(--line,#e5e2db);border-radius:16px;display:grid;gap:10px;max-width:760px">
       <strong>Thêm kinh nghiệm điều trị mới</strong>
       <span class="small muted">Lưu xong ở trạng thái <b>Nháp</b>: AI và người nuôi chưa thấy. Chỉ khi chuyển sang <b>Đã xuất bản</b> thì AI mới dùng và app mới hiển thị.</span>
@@ -420,6 +421,21 @@
     URL.revokeObjectURL(url);
   });
 
+  // Lượt dùng AI hôm nay (Gemini miễn phí có hạn mức theo phút và theo ngày).
+  async function renderAiUsage() {
+    const r = await api("/api/admin/ai-usage");
+    if (!r.ok) return;
+    const u = await r.json();
+    const sum = (counts, ev) => Object.entries(counts || {}).filter(([k]) => k.endsWith("." + ev)).reduce((s, [, v]) => s + v, 0);
+    const day = u.days[0] && u.days[0].date === new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) ? u.days[0].counts : {};
+    const n = u.now;
+    document.getElementById("aiusage").innerHTML = `<b>AI hôm nay</b> (${esc(u.provider)} · ${esc(u.model)}):
+      ${sum(day, "call")} lượt gọi · ${sum(day, "ok")} thành công · ${sum(day, "cache")} dùng lại câu trả lời cũ (không tốn lượt) ·
+      ${sum(day, "quota")} lần hết lượt · ${sum(day, "busy")} lần báo bận · ${sum(day, "error")} lỗi khác<br>
+      <span class="muted">Đang chạy ${n.running}, xếp hàng ${n.waiting}, ${n.callsLastMinute}/${n.limits.rpm} lượt trong 1 phút gần nhất.</span>
+      ${n.pausedUntil ? `<br><b style="color:#a33">Tạm ngưng gọi AI tới ${new Date(n.pausedUntil).toLocaleTimeString("vi-VN")}: ${esc(n.pausedReason)}</b>` : ""}`;
+  }
+
   function renderDataset(t, rows, time) {
     t.innerHTML = `<thead><tr><th>Ca</th><th>Ảnh</th><th>Nhãn đúng (xét nghiệm)</th><th>AI dự đoán ban đầu</th><th>Xác nhận</th></tr></thead><tbody>${rows.length ? rows.map((x) => `<tr>
       <td class="small"><strong>${esc(x.caseId)}</strong><br>${esc(x.species)}</td>
@@ -649,6 +665,8 @@
     }
     document.getElementById("kform").hidden = tab !== "knowledge";
     document.getElementById("dsbar").hidden = tab !== "dataset";
+    document.getElementById("aiusage").hidden = tab !== "dataset";
+    if (tab === "dataset") renderAiUsage();
     if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
     const paged = tab === "leads" || tab === "orders";
     const r = await api(paged ? `/api/admin/${tab}?limit=${pageLimit}` : `/api/admin/${tab}`);

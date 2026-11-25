@@ -52,7 +52,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | POST | `/api/diagnose` | — (có token thì ca gắn với tài khoản) | form: `phone`*, `name`, `species`, `speciesOther`, `description`, `pondInfo`, `region`, `image` (cần ảnh hoặc mô tả ≥ 10 ký tự) | `{ id, result, disease, products }` |
 | POST | `/api/water/diagnose` | — (như trên) | form: `phone`*, `name`, `species`, `params`, `region`, `image`* | `{ id, result, products }` |
 | POST | `/api/contact` | — | `phone`*, `name`, `message`, `caseId`, `region` | `{ ok }` |
-| POST | `/api/nutrition/ask` | — (20 câu/giờ mỗi IP) | `question`* (5–500 ký tự), `species`, `region` | `{ id, answer, tips[], askExpert }`. 503 khi AI tắt, 429 khi hỏi quá nhiều |
+| POST | `/api/nutrition/ask` | — (20 câu mới/giờ mỗi IP) | `question`* (5–500 ký tự), `species`, `region` | `{ id, answer, tips[], askExpert }`. Câu đã hỏi (cùng loài, không phân biệt hoa thường/dấu câu) lấy từ bộ đệm 30 ngày, trả ngay kể cả khi AI tắt. 503 khi AI tắt/bận, 429 khi hỏi quá nhiều |
 | POST | `/api/orders` | — | `name`*, `phone`*, `address`*, `note`, `items: [{id, qty}]`* | `{ ok, order }` (giá tính lại ở máy chủ) |
 
 ## Tài khoản người dùng
@@ -91,6 +91,7 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn 
 | GET | `/api/admin/orders` | 🛠 | Đơn hàng, chia trang như trên |
 | PATCH | `/api/admin/:kind/:id` | 🛠 | `kind` = `leads` hoặc `orders`; `status`, `note`. Ghi nhật ký theo người đăng nhập |
 | POST | `/api/admin/leads/:id/lab` | 🛠 | `label` (mã bệnh hoặc `healthy`/`moi-truong`/`khac`), `labelText`, `method`, `note`, `addToDataset` |
+| GET | `/api/admin/ai-usage` | 🛠 | Lượt dùng AI: đang chạy, xếp hàng, tạm ngưng vì hết lượt; thống kê 14 ngày (gọi, thành công, bộ đệm, hết lượt, bận, lỗi) |
 | GET | `/api/admin/dataset` | 🛠 | Ảnh đã xét nghiệm xác nhận (kho dữ liệu AI) |
 | GET | `/api/admin/dataset.csv` | 🛠 | Như trên, dạng CSV |
 | GET | `/api/admin/uploads/:file` | 🛠 | Ảnh khách gửi |
@@ -121,6 +122,7 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn 
 | `ADMIN_PASSWORD` | Mật khẩu chung để thiết lập quản trị chính |
 | `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | AI (mặc định Gemini Flash, dự phòng Flash Lite) |
 | `ANTHROPIC_API_KEY` | AI dự phòng (Claude) |
+| `AI_CONCURRENCY` (2), `AI_RPM` (10), `AI_QUEUE_WAIT_MS` (45000) | Cổng gọi AI (`src/ai-gate.js`): số lần gọi cùng lúc, số lần mỗi phút, thời gian xếp hàng tối đa. Tính theo từng tiến trình: chạy N tiến trình thì đặt `AI_RPM` = hạn mức Gemini / N |
 | `MONGODB_URI`, `MONGODB_DB` (mặc định `aquora`), `MONGODB_POOL` (mặc định 20) | Lưu trữ MongoDB (máy chủ riêng), ưu tiên cao nhất |
 | `AQUORA_UPLOAD_DIR` | Thư mục lưu ảnh khi dùng MongoDB (mặc định `data/uploads`) |
 | (không đặt `MONGODB_URI`) | Lưu file JSON trong `data/` (hoặc `AQUORA_DATA_DIR`), chỉ để thử nhanh và chạy test |

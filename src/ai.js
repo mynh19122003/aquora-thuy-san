@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { diseases as baseDiseases, products, SPECIES } from "./catalog.js";
+import { aiGate } from "./ai-gate.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -103,8 +104,20 @@ export function aiConfigured() {
   return aiProvider() !== null;
 }
 
+/** Mọi lần gọi AI đi qua cổng giới hạn (ai-gate.js) để giữ trong hạn mức Gemini miễn phí. */
+const callAi = (kind, req) => aiGate.run(kind, () => (aiProvider() === "gemini" ? askGemini(req) : askClaude(req)));
+
 export function diagnose(input) {
-  return aiProvider() === "gemini" ? diagnoseWithGemini(input) : diagnoseWithClaude(input);
+  return callAi("diagnose", requestOf(input));
+}
+
+/**
+ * Bệnh đưa vào lời nhắc: chỉ các bệnh của loài người nuôi chọn (lời nhắc ngắn hơn nhiều, tốn ít hạn mức hơn,
+ * AI ít chọn nhầm bệnh của loài khác). Chọn "Đối tượng khác" hoặc loài chưa có bệnh nào thì gửi cả thư viện.
+ */
+export function diseasesForPrompt(diseases, species) {
+  const own = species ? diseases.filter((d) => d.species.includes(species)) : [];
+  return own.length ? own : diseases;
 }
 
 function userText({ image, description, species, speciesOther, pondInfo, region }) {
@@ -120,8 +133,8 @@ function userText({ image, description, species, speciesOther, pondInfo, region 
 }
 
 // Lời nhắc theo thư viện hiện hành; kiến thức kỹ thuật viên đã xuất bản được nối thêm phía sau.
-function requestOf(input) {
-  const diseases = input.diseases || baseDiseases;
+export function requestOf(input) {
+  const diseases = diseasesForPrompt(input.diseases || baseDiseases, input.species);
   const base = systemPromptOf(diseases);
   return {
     system: input.notesText ? `${base}\n\n${input.notesText}` : base,
@@ -131,13 +144,6 @@ function requestOf(input) {
   };
 }
 
-function diagnoseWithGemini(input) {
-  return askGemini(requestOf(input));
-}
-
-function diagnoseWithClaude(input) {
-  return askClaude(requestOf(input));
-}
 
 // ---------- Chẩn đoán nước ao qua ảnh ----------
 const WATER_PROMPT = `Bạn là kỹ sư môi trường nuôi trồng thuỷ sản tại Việt Nam. Người nuôi gửi ảnh nước ao (màu nước, váng, bọt) hoặc ảnh que/bộ test nước, có thể kèm số đo.
@@ -184,8 +190,7 @@ export function diagnoseWater({ image, species, params, region }) {
   ]
     .filter(Boolean)
     .join("\n");
-  const req = { system: WATER_PROMPT, schema: WATER_SCHEMA, image, text };
-  return aiProvider() === "gemini" ? askGemini(req) : askClaude(req);
+  return callAi("water", { system: WATER_PROMPT, schema: WATER_SCHEMA, image, text });
 }
 
 /**
@@ -243,8 +248,7 @@ export function askNutrition({ question, species, context, region }) {
   ]
     .filter(Boolean)
     .join("\n");
-  const req = { system: `${NUTRITION_PROMPT}\n\n# Dữ liệu tham khảo\n${context}`, schema: NUTRITION_SCHEMA, text };
-  return aiProvider() === "gemini" ? askGemini(req) : askClaude(req);
+  return callAi("nutrition", { system: `${NUTRITION_PROMPT}\n\n# Dữ liệu tham khảo\n${context}`, schema: NUTRITION_SCHEMA, text });
 }
 
 // ---------- Gọi AI dùng chung ----------

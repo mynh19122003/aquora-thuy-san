@@ -5,6 +5,8 @@ import { getLibrary } from "../library.js";
 import { store } from "../store.js";
 import { requireAdmin } from "../http/auth.js";
 import { EXTRA_LABELS, logEntry } from "../http/common.js";
+import { aiGate } from "../ai-gate.js";
+import { aiConfigured, aiProvider } from "../ai.js";
 
 const router = express.Router();
 
@@ -74,6 +76,17 @@ async function datasetRows() {
       confirmedAt: l.lab.at,
     }));
 }
+
+/** Lượt dùng AI: trạng thái hiện tại (đang chạy, xếp hàng, tạm ngưng vì hết lượt) và thống kê 14 ngày. */
+router.get("/api/admin/ai-usage", requireAdmin, async (_req, res) => {
+  const days = await store.find("ai-usage", {}, { limit: 14 });
+  res.json({
+    provider: aiConfigured() ? aiProvider() : "demo",
+    model: process.env.GEMINI_MODEL || "gemini-flash-latest",
+    now: aiGate.status(),
+    days: days.map((d) => ({ date: d.id, counts: d.counts })),
+  });
+});
 
 router.get("/api/admin/dataset", requireAdmin, async (_req, res) => res.json(await datasetRows()));
 

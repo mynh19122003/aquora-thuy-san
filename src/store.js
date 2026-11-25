@@ -84,7 +84,7 @@ function diskImages(dir) {
 
 // ---------- MongoDB ----------
 /**
- * Chỉ mục cho các truy vấn thường gặp. Phiên đăng nhập hết hạn được MongoDB tự xoá (TTL) qua trường _expire.
+ * Chỉ mục cho các truy vấn thường gặp. Phiên đăng nhập và bộ đệm AI hết hạn được MongoDB tự xoá (TTL) qua trường _expire.
  * Mỗi bản ghi dùng _id = id, nên get(kind, id) là tra khoá chính.
  */
 const MONGO_INDEXES = {
@@ -93,7 +93,10 @@ const MONGO_INDEXES = {
   leads: [[{ createdAt: -1 }, {}], [{ userId: 1, createdAt: -1 }, {}], [{ image: 1 }, {}], [{ dataset: 1 }, {}]],
   orders: [[{ createdAt: -1 }, {}]],
   "nutrition-questions": [[{ createdAt: -1 }, {}]],
+  "ai-cache": [[{ _expire: 1 }, { expireAfterSeconds: 0 }]],
 };
+/** Các loại bản ghi có hạn dùng: MongoDB tự xoá khi tới expiresAt. */
+const TTL_KINDS = new Set(["sessions", "ai-cache"]);
 
 export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", uploadDir } = {}) {
   const client = new MongoClient(uri, { maxPoolSize: Number(process.env.MONGODB_POOL || 20), serverSelectionTimeoutMS: 10_000 });
@@ -111,7 +114,7 @@ export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", u
   const col = async (kind) => (await db()).collection(kind);
   const toDoc = (kind, item) => {
     const doc = { ...item, _id: item.id };
-    if (kind === "sessions" && item.expiresAt) doc._expire = new Date(item.expiresAt);
+    if (TTL_KINDS.has(kind) && item.expiresAt) doc._expire = new Date(item.expiresAt);
     return doc;
   };
   const fromDoc = (doc) => {

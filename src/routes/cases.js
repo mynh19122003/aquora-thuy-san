@@ -3,7 +3,7 @@ import express from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import { productById } from "../catalog.js";
 import { getLibrary, publicDisease } from "../library.js";
-import { aiConfigured, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult } from "../ai.js";
+import { aiConfigured, diagnose, diagnoseDemo, diseasesForPrompt, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult } from "../ai.js";
 import { userFromRequest } from "../accounts.js";
 import { store } from "../store.js";
 import { prepareImage } from "../images.js";
@@ -36,7 +36,8 @@ router.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
         })
       : diagnoseWaterDemo();
   } catch (err) {
-    console.error("AI water error:", err.status || "", err.message);
+    if (err.busy) console.warn("AI bận / hết lượt:", err.message);
+    else console.error("AI water error:", err.status || "", err.message);
     result = { ...diagnoseWaterDemo(), aiError: true };
   }
   const ai = { ...aiInfo(result, "water"), result };
@@ -98,12 +99,16 @@ router.post("/api/diagnose", upload.single("image"), async (req, res) => {
           pondInfo: pondInfo.slice(0, 500),
           region,
           speciesOther,
-          notesText: promptSection(notes),
+          // Chỉ kinh nghiệm của các bệnh đưa vào lời nhắc (cùng loài), cho lời nhắc ngắn gọn.
+          notesText: promptSection(
+            new Map([...notes].filter(([id]) => diseasesForPrompt(lib.diseases, species).some((d) => d.id === id)))
+          ),
           diseases: lib.diseases,
         })
       : diagnoseDemo({ description, species, hasImage: Boolean(req.file), diseases: lib.diseases });
   } catch (err) {
-    if (err instanceof Anthropic.RateLimitError) console.error("AI rate limited");
+    if (err.busy) console.warn("AI bận / hết lượt:", err.message);
+    else if (err instanceof Anthropic.RateLimitError) console.error("AI rate limited");
     else if (err instanceof Anthropic.APIError) console.error("AI API error:", err.status, err.message);
     else console.error("AI error:", err);
     result = { ...diagnoseDemo({ description, species, hasImage: Boolean(req.file), diseases: lib.diseases }), aiError: true };

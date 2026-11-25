@@ -147,3 +147,36 @@ test("quản trị nội dung: thư viện, ảnh minh hoạ, bộ ảnh, kiến
   const cat = await call("GET", "/api/catalog");
   assert.equal(cat.d.diseases.find((x) => x.id === d.id).advisorNotes[0].title, "Kinh nghiệm thử");
 });
+
+test("hỏi dinh dưỡng: câu đã có trong bộ đệm trả lời ngay kể cả khi AI tắt; câu mới thì báo AI chưa bật", async () => {
+  const { cacheKey } = await import("../src/routes/nutrition.js");
+  const { getNutrition, nutritionContext } = await import("../src/nutrition.js");
+  const context = nutritionContext(await getNutrition(), "tom-the");
+  const key = cacheKey("tom-the", "Tôm 30 ngày cho ăn mấy cữ?", context);
+  await store.add("ai-cache", {
+    id: key,
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 864e5).toISOString(),
+    answer: "Chia 4 cữ mỗi ngày.",
+    tips: ["Kiểm tra sàng ăn"],
+    askExpert: false,
+    ai: { provider: "gemini", model: "thu" },
+  });
+  // Khác hoa thường, dấu câu, khoảng trắng vẫn trúng bộ đệm.
+  const hit = await call("POST", "/api/nutrition/ask", { body: { question: "  tôm 30 ngày cho ăn MẤY cữ ", species: "tom-the" } });
+  assert.equal(hit.status, 200, JSON.stringify(hit.d));
+  assert.equal(hit.d.answer, "Chia 4 cữ mỗi ngày.");
+  const q = (await store.find("nutrition-questions", {}))[0];
+  assert.equal(q.ai.cached, true, "nhật ký ghi là dùng bộ đệm");
+  assert.equal((await call("POST", "/api/nutrition/ask", { body: { question: "Tôm 30 ngày cho ăn mấy cữ?", species: "tom-su" } })).status, 503, "khác loài là câu mới");
+  // Việc đếm lượt chạy nền (không làm chậm câu trả lời): chờ tới khi đã ghi.
+  let usage;
+  for (let i = 0; i < 20; i++) {
+    usage = await call("GET", "/api/admin/ai-usage", { token: admin });
+    if (usage.d.days?.length) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(usage.status, 200);
+  assert.equal(usage.d.provider, "demo");
+  assert.ok(Object.values(usage.d.days[0].counts).length, "có đếm lượt dùng bộ đệm");
+});

@@ -158,3 +158,11 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - Bỏ mọi phần dành riêng cho Vercel (biến `VERCEL`, Upstash, lưu tạm `/tmp`). Redis chỉ còn làm nguồn cho `scripts/migrate-to-mongo.js` nếu cần lấy dữ liệu cũ trên Vercel về.
 - Ảnh tải lên qua `src/images.js` (sharp): kiểm tra đúng là ảnh, xoay đúng chiều, bỏ EXIF/GPS, tối đa 1600 px JPEG; bản 1024 px chỉ để gửi Gemini (tiết kiệm hạn mức). Ảnh lưu trên ổ đĩa, chia thư mục con theo 2 ký tự đầu tên file.
 - Bản trên Vercel vẫn đang chạy mã cũ (chưa xoá dự án). App vẫn mặc định trỏ tới địa chỉ Vercel cho tới khi có tên miền riêng.
+
+## Tối ưu Gemini miễn phí (2026-11-25)
+
+- `src/ai-gate.js`: mọi lần gọi AI đi qua cổng: tối đa 2 lần cùng lúc, 10 lần/phút (đổi bằng `AI_CONCURRENCY`, `AI_RPM`), xếp hàng tối đa 45 giây. Gemini báo hết lượt (429, cả model dự phòng) thì tạm ngưng 1 phút (30 phút nếu hết hạn mức ngày); trong lúc ngưng, chẩn đoán trả kết quả theo mô tả kèm thông báo "AI đang quá tải" (app đã có sẵn), hỏi dinh dưỡng báo bận ngay.
+- Lời nhắc chẩn đoán chỉ gồm bệnh (và kinh nghiệm kỹ thuật viên) của loài người nuôi chọn; "Đối tượng khác" thì gửi cả thư viện.
+- Hỏi dinh dưỡng có bộ đệm 30 ngày (kind `ai-cache`, MongoDB tự xoá khi hết hạn); chuyên gia sửa cẩm nang hay bảng khẩu phần thì bộ đệm tự bỏ câu cũ. Thử thật: lần đầu 5,9 giây, lần sau 0,008 giây.
+- Thống kê lượt dùng theo ngày (kind `ai-usage`), xem ở tab "Kho dữ liệu AI" trong trang quản trị và `GET /api/admin/ai-usage`.
+- Lưu ý: gói Gemini miễn phí có thể dùng dữ liệu gửi lên (kể cả ảnh) để cải thiện sản phẩm của Google; nên báo khách và cân nhắc gói trả phí khi đông người dùng.
