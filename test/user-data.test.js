@@ -55,3 +55,23 @@ test("làm sạch dữ liệu gửi lên: bỏ mục thiếu id/ngày, giới h�
   assert.deepEqual(c.history.map((h) => [h.id, h.kind]), [["h2", "disease"]]);
   assert.deepEqual(c.history[0].raw, {});
 });
+
+test("nhật ký nước của ao: gộp theo id từ hai máy, chỉ giữ số hợp lệ, giữ 60 lần mới nhất", () => {
+  const w = (id, d, values) => ({ id, date: T(d), values });
+  const m = merge(
+    { ponds: [pond("ao1", T(10), { water: [w("w1", 9, { ph: 7.8, temp: "29", nh3: "lạ" })] })] },
+    { ponds: [pond("ao1", T(11), { water: [w("w2", 10, { ph: 8.1 })] })] }
+  );
+  const water = m.ponds[0].water;
+  assert.deepEqual(water.map((x) => x.id), ["w2", "w1"]);
+  assert.equal(water[1].values.temp, 29);
+  assert.equal(water[1].values.nh3, null, "giá trị không phải số bỏ đi");
+  assert.equal(water[0].values.sal, null);
+  const many = { ponds: [pond("ao1", T(1), { water: Array.from({ length: 80 }, (_, i) => ({ id: `w${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600e3).toISOString(), values: {} })) })] };
+  assert.equal(merge(many, {}).ponds[0].water.length, LIMITS.waterPerPond);
+});
+
+test("ao chỉ có ở một máy vẫn bị giới hạn số lần ghi thức ăn", () => {
+  const feeds = Array.from({ length: 1200 }, (_, i) => ({ id: `f${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600e3).toISOString(), kg: 1 }));
+  assert.equal(merge({ ponds: [pond("ao1", T(1), { feeds })] }, {}).ponds[0].feeds.length, LIMITS.feedsPerPond);
+});

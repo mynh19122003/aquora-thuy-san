@@ -221,6 +221,47 @@ test("yêu cầu chuyên gia hiện trong app kèm trạng thái và lời nhắ
   assert.ok(lead.log.some((e) => e.action === "tra-loi" && e.by === "Kỹ sư Hà (0909000999)"));
 });
 
+test("chẩn đoán nhiều ảnh: lưu đủ ảnh, người nuôi xem được cả, quá 4 ảnh thì báo rõ", async () => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries({ phone: "0977000111", species: "tom-the", description: "Tôm bỏ ăn, gan tuỵ nhạt" })) f.append(k, v);
+  for (let i = 0; i < 3; i++) f.append("images", new Blob([png], { type: "image/png" }), `a${i}.png`);
+  const r = await call("POST", "/api/diagnose", { token: user, form: f });
+  assert.equal(r.status, 200, JSON.stringify(r.d));
+  const lead = await store.get("leads", r.d.id);
+  assert.equal(lead.images.length, 3);
+  assert.equal(lead.image, lead.images[0], "ảnh đầu vẫn ở trường image cho app bản cũ, kho dữ liệu");
+  assert.match(lead.log[0].detail, /3 ảnh/);
+  const mine = (await call("GET", "/api/me/cases", { token: user })).d.find((c) => c.id === r.d.id);
+  assert.equal(mine.images.length, 3);
+  for (const url of mine.images) assert.equal((await call("GET", url, { token: user })).status, 200, url);
+
+  const five = new FormData();
+  five.append("phone", "0977000111");
+  for (let i = 0; i < 5; i++) five.append("images", new Blob([png], { type: "image/png" }), `b${i}.png`);
+  const over = await call("POST", "/api/diagnose", { form: five });
+  assert.equal(over.status, 400);
+  assert.match(over.d.error, /tối đa 4 ảnh/);
+});
+
+test("gửi lặp cùng mã yêu cầu (hàng chờ khi mất mạng): trả lại ca cũ, không tạo ca trùng", async () => {
+  const send = () => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ phone: "0977000444", species: "tom-the", description: "Tôm bỏ ăn, gan tuỵ nhạt màu", clientRef: "hangcho-0123456789" })) f.append(k, v);
+    return call("POST", "/api/diagnose", { form: f });
+  };
+  const before = await store.count("leads", {});
+  const a = await send();
+  const b = await send();
+  assert.equal(a.status, 200);
+  assert.equal(b.d.id, a.d.id);
+  assert.equal(b.d.result.disease_id, a.d.result.disease_id);
+  assert.equal(await store.count("leads", {}), before + 1);
+  // Mã yêu cầu chỉ khớp với đúng số điện thoại đã gửi.
+  const other = new FormData();
+  for (const [k, v] of Object.entries({ phone: "0977000555", description: "Cá nổi đầu buổi sáng sớm", clientRef: "hangcho-0123456789" })) other.append(k, v);
+  assert.notEqual((await call("POST", "/api/diagnose", { form: other })).d.id, a.d.id);
+});
+
 test("người nuôi tự đổi mật khẩu: cần đúng mật khẩu hiện tại, phiên cũ hết hiệu lực", async () => {
   assert.equal((await call("POST", "/api/me/password", { token: user, body: { current: "sai-roi", password: "moi-123456" } })).status, 400);
   assert.equal((await call("POST", "/api/me/password", { token: user, body: { current: "nguoinuoi1", password: "123" } })).status, 400, "mật khẩu mới quá ngắn");

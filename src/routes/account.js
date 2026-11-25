@@ -9,6 +9,9 @@ import { cleanUserData, mergeUserData } from "../user-data.js";
 
 const router = express.Router();
 
+/** Mọi ảnh của một ca (ca cũ chỉ có trường image, ca mới có images). */
+const imagesOf = (l) => [...new Set([...(l.images || []), l.image].filter(Boolean))];
+
 // ---------- Tài khoản người dùng ----------
 router.post("/api/auth/register", limitByIp("register", LIMITS.register), async (req, res) => {
   const r = await register(req.body || {});
@@ -43,7 +46,7 @@ router.post("/api/me/delete", requireUser, async (req, res) => {
   if (r.error) return res.status(r.locked ? 429 : 400).json({ error: r.error });
   let cases = 0;
   for (const lead of await store.find("leads", { userId })) {
-    if (lead.image) await store.removeImage(lead.image);
+    for (const f of imagesOf(lead)) await store.removeImage(f);
     await store.remove("leads", lead.id);
     cases++;
   }
@@ -100,6 +103,7 @@ router.get("/api/me/cases", requireUser, async (req, res) => {
       species: l.species || "",
       description: l.description || "",
       image: l.image ? `/api/me/uploads/${l.image}` : null,
+      images: imagesOf(l).map((f) => `/api/me/uploads/${f}`),
       ai: l.diagnosis ? { name: l.diagnosis.name || l.diagnosis.disease_id || "", confidence: l.diagnosis.confidence ?? null } : null,
       lab: l.lab ? { labelName: l.lab.labelName, method: l.lab.method || "", note: l.lab.note || "", at: l.lab.at } : null,
       status: l.status || "moi",
@@ -113,7 +117,7 @@ router.get("/api/me/cases", requireUser, async (req, res) => {
 /** Ảnh của chính người dùng; ảnh của người khác trả 404 (không tiết lộ là có tồn tại). */
 router.get("/api/me/uploads/:file", requireUser, async (req, res) => {
   const file = path.basename(req.params.file);
-  const owns = await store.findOne("leads", { image: file, userId: req.user.id });
+  const owns = (await store.find("leads", { userId: req.user.id }, { limit: 1000 })).some((l) => imagesOf(l).includes(file));
   const img = owns ? await store.getImage(file) : null;
   if (!img) return res.status(404).end();
   res.set("Cache-Control", "private, max-age=3600").type(img.mime).send(img.buffer);

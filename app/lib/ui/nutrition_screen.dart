@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/api_client.dart';
 import '../data/feeding.dart';
 import '../data/models.dart';
+import '../data/water_standards.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'expert.dart';
@@ -608,6 +609,14 @@ class PondScreen extends StatelessWidget {
                     : 'chưa cân mẫu'),
             if (p.avgWeight > 0) _InfoLine('Khối lượng đàn ước tính', formatKg(p.biomassNowKg)),
             _InfoLine('Tổng thức ăn đã dùng', formatKg(p.totalFeedKg)),
+            if (p.water.firstOrNull case final w?)
+              _InfoLine(
+                'Nước đo ${_date(w.date)}',
+                w.values.entries
+                    .map((e) =>
+                        '${waterParams.where((x) => x.key == e.key).firstOrNull?.label ?? e.key} ${_num(e.value, 2)}')
+                    .join(', '),
+              ),
             if (p.harvested) _InfoLine('Sản lượng thu hoạch', formatKg(p.harvestKg!)),
             _InfoLine(
                 p.harvested ? 'FCR thực tế' : 'FCR ước tính', p.fcr == null ? 'chưa đủ số liệu' : _num(p.fcr!, 2)),

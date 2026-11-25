@@ -144,6 +144,26 @@ class FeedLog {
   }
 }
 
+/// Một lần đo nước của ao (các chỉ tiêu theo mã trong water_standards.dart: temp, ph, alk, do, nh3, no2, sal).
+class WaterLog {
+  WaterLog({required this.date, required this.values, String? id}) : id = id ?? 'w${date.microsecondsSinceEpoch}';
+
+  final String id;
+  final DateTime date;
+  final Map<String, double> values;
+
+  Map<String, dynamic> toJson() => {'id': id, 'date': date.toUtc().toIso8601String(), 'values': values};
+
+  factory WaterLog.fromJson(Map<String, dynamic> j) => WaterLog(
+        id: '${j['id'] ?? ''}'.isEmpty ? null : '${j['id']}',
+        date: DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now(),
+        values: {
+          for (final e in (j['values'] is Map ? (j['values'] as Map) : const {}).entries)
+            if (e.value is num) '${e.key}': (e.value as num).toDouble(),
+        },
+      );
+}
+
 class Pond {
   Pond({
     required this.id,
@@ -156,6 +176,7 @@ class Pond {
     double? avgWeight,
     this.weighedAt,
     List<FeedLog>? feeds,
+    List<WaterLog>? water,
     this.harvestKg,
     this.harvestedAt,
     DateTime? updatedAt,
@@ -163,6 +184,7 @@ class Pond {
     Set<String>? removedFeedIds,
   })  : avgWeight = avgWeight ?? initialWeight,
         feeds = feeds ?? [],
+        water = water ?? [],
         updatedAt = updatedAt ?? DateTime.now(),
         removedFeedIds = removedFeedIds ?? {};
 
@@ -180,6 +202,9 @@ class Pond {
   double survival, avgWeight;
   DateTime? weighedAt;
   final List<FeedLog> feeds;
+
+  /// Các lần đo nước, mới nhất trước (tối đa 60).
+  final List<WaterLog> water;
   double? harvestKg;
   DateTime? harvestedAt;
 
@@ -226,6 +251,7 @@ class Pond {
         'avgWeight': avgWeight,
         'weighedAt': weighedAt?.toUtc().toIso8601String(),
         'feeds': feeds.map((f) => f.toJson()).toList(),
+        'water': water.map((w) => w.toJson()).toList(),
         'harvestKg': harvestKg,
         'harvestedAt': harvestedAt?.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -249,6 +275,10 @@ class Pond {
           .whereType<Map>()
           .map((e) => FeedLog.fromJson(e.cast<String, dynamic>()))
           .toList(),
+      water: (j['water'] is List ? j['water'] as List : const [])
+          .whereType<Map>()
+          .map((e) => WaterLog.fromJson(e.cast<String, dynamic>()))
+          .toList(),
       harvestKg: j['harvestKg'] is num ? (j['harvestKg'] as num).toDouble() : null,
       harvestedAt: DateTime.tryParse('${j['harvestedAt']}')?.toLocal(),
       updatedAt: DateTime.tryParse('${j['updatedAt']}')?.toLocal(),
@@ -256,4 +286,28 @@ class Pond {
       removedFeedIds: {for (final x in (j['removedFeedIds'] is List ? j['removedFeedIds'] as List : const [])) '$x'},
     );
   }
+}
+
+/// Tóm tắt ao để gửi kèm chẩn đoán (AI và chuyên gia có thêm dữ kiện): loài, ngày nuôi, mật độ, cỡ con, lượng ăn
+/// 3 ngày gần nhất, lần đo nước gần nhất (trong 7 ngày). [labels] là tên chỉ tiêu nước theo mã.
+String pondSummary(Pond p, String speciesName, Map<String, String> labels, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  String n(double v) => formatKg(v).replaceAll(' kg', '');
+  String d(DateTime x) => '${x.day.toString().padLeft(2, '0')}/${x.month.toString().padLeft(2, '0')}';
+  final parts = <String>[
+    'Ao "${p.name}", $speciesName',
+    'ngày nuôi ${p.daysOfCulture(today)}',
+    'thả ${p.stocked} con, tỉ lệ sống ước ${p.survival.round()}%',
+    if (p.avgWeight > 0)
+      'cỡ ${p.avgWeight.toStringAsFixed(p.avgWeight < 10 ? 1 : 0).replaceAll('.', ',')} g/con${p.weighedAt != null ? ' (cân ${d(p.weighedAt!)})' : ''}',
+  ];
+  final days = [for (var i = 0; i < 3; i++) DateTime(today.year, today.month, today.day).subtract(Duration(days: i))];
+  final fed = [for (final day in days) p.fedOn(day)];
+  if (fed.any((v) => v > 0)) parts.add('thức ăn 3 ngày gần nhất (hôm nay trước): ${fed.map(n).join('; ')} kg');
+  final w = p.water.where((x) => today.difference(x.date).inDays <= 7).firstOrNull;
+  if (w != null && w.values.isNotEmpty) {
+    parts.add(
+        'nước đo ${d(w.date)}: ${w.values.entries.map((e) => '${labels[e.key] ?? e.key} ${e.value.toString().replaceAll('.', ',')}').join(', ')}');
+  }
+  return parts.join('; ');
 }

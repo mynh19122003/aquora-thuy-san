@@ -123,13 +123,17 @@ export function diseasesForPrompt(diseases, species) {
   return own.length ? own : diseases;
 }
 
-function userText({ image, description, species, speciesOther, pondInfo, region }) {
+function userText({ images = [], description, species, speciesOther, pondInfo, region }) {
   return [
     `Loài nuôi người dùng chọn: ${SPECIES[species] || (speciesOther ? `Đối tượng khác: ${speciesOther}` : "Đối tượng khác / không rõ")}`,
     region ? `Vùng nuôi: ${region}` : null,
     pondInfo ? `Thông tin ao: ${pondInfo}` : null,
     `Mô tả của người nuôi: ${description || "(không có mô tả)"}`,
-    image ? "Ảnh đính kèm." : "Không có ảnh — chỉ chẩn đoán dựa trên mô tả, độ tin cậy tối đa 60.",
+    images.length > 1
+      ? `${images.length} ảnh đính kèm của CÙNG MỘT ca (các góc / bộ phận khác nhau): xem xét tất cả ảnh trước khi kết luận.`
+      : images.length
+      ? "Ảnh đính kèm."
+      : "Không có ảnh — chỉ chẩn đoán dựa trên mô tả, độ tin cậy tối đa 60.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -142,8 +146,8 @@ export function requestOf(input) {
   return {
     system: input.notesText ? `${base}\n\n${input.notesText}` : base,
     schema: schemaOf(diseases),
-    image: input.image,
-    text: userText(input),
+    images: input.images || (input.image ? [input.image] : []),
+    text: userText({ ...input, images: input.images || (input.image ? [input.image] : []) }),
   };
 }
 
@@ -255,9 +259,9 @@ export function askNutrition({ question, species, context, region }) {
 }
 
 // ---------- Gọi AI dùng chung ----------
-async function askGemini({ system, schema, image, text }) {
+async function askGemini({ system, schema, image, images = image ? [image] : [], text }) {
   const parts = [];
-  if (image) parts.push({ inlineData: { mimeType: image.mediaType, data: image.base64 } });
+  for (const img of images) parts.push({ inlineData: { mimeType: img.mediaType, data: img.base64 } });
   parts.push({ text });
 
   // Gói free hay báo 503 (quá tải) hoặc 429 (hết lượt): thử lại có giãn cách, rồi chuyển sang model dự phòng.
@@ -291,12 +295,12 @@ async function askGemini({ system, schema, image, text }) {
   throw lastErr;
 }
 
-async function askClaude({ system, schema, image, text }) {
+async function askClaude({ system, schema, image, images = image ? [image] : [], text }) {
   const content = [];
-  if (image) {
+  for (const img of images) {
     content.push({
       type: "image",
-      source: { type: "base64", media_type: image.mediaType, data: image.base64 },
+      source: { type: "base64", media_type: img.mediaType, data: img.base64 },
     });
   }
   content.push({ type: "text", text });

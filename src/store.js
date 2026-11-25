@@ -96,7 +96,7 @@ function diskImages(dir) {
 const MONGO_INDEXES = {
   users: [[{ phone: 1 }, { unique: true }], [{ role: 1 }, {}]],
   sessions: [[{ userId: 1 }, {}], [{ _expire: 1 }, { expireAfterSeconds: 0 }]],
-  leads: [[{ createdAt: -1 }, {}], [{ userId: 1, createdAt: -1 }, {}], [{ image: 1 }, {}], [{ dataset: 1 }, {}]],
+  leads: [[{ createdAt: -1 }, {}], [{ userId: 1, createdAt: -1 }, {}], [{ image: 1 }, {}], [{ dataset: 1 }, {}], [{ clientRef: 1 }, {}]],
   orders: [[{ createdAt: -1 }, {}]],
   "nutrition-questions": [[{ createdAt: -1 }, {}]],
   "ai-cache": [[{ _expire: 1 }, { expireAfterSeconds: 0 }]],

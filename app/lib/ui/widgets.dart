@@ -254,15 +254,15 @@ class ProductTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(product))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(brand, style: const TextStyle(fontSize: 11.5, color: AppColors.accent, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text(product.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-            const SizedBox(height: 4),
-            Text('${product.unit} · ${product.dose}', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
-            if (showDescription && product.description.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(product.description, style: const TextStyle(fontSize: 13, height: 1.35)),
-            ],
+              Text(brand, style: const TextStyle(fontSize: 11.5, color: AppColors.accent, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Text(product.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+              const SizedBox(height: 4),
+              Text('${product.unit} · ${product.dose}', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              if (showDescription && product.description.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(product.description, style: const TextStyle(fontSize: 13, height: 1.35)),
+              ],
             ]),
           ),
         ),
@@ -468,6 +468,176 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
 }
 
 /// Họ tên + số điện thoại (bắt buộc) để nhân viên chăm sóc liên hệ.
+/// Chọn nhiều ảnh cho một ca (tối đa [max]): chụp từng ảnh hoặc chọn nhiều ảnh trong thư viện, kéo thả trên Windows;
+/// xem trước dạng lưới nhỏ, bỏ từng ảnh. Ảnh lớn được thu về 1600 px như [ImagePickerField].
+class MultiImagePickerField extends StatefulWidget {
+  const MultiImagePickerField(
+      {super.key, required this.images, required this.onChanged, required this.hint, this.max = 4});
+
+  final List<PickedImage> images;
+  final ValueChanged<List<PickedImage>> onChanged;
+  final String hint;
+  final int max;
+
+  @override
+  State<MultiImagePickerField> createState() => _MultiImagePickerFieldState();
+}
+
+class _MultiImagePickerFieldState extends State<MultiImagePickerField> {
+  bool _dragging = false;
+
+  int get _left => widget.max - widget.images.length;
+
+  Future<PickedImage?> _load(XFile file) async {
+    var bytes = await file.readAsBytes();
+    var name = file.name;
+    if (bytes.length > 1500 * 1024) {
+      final small = await compute(_shrinkImage, bytes);
+      if (small != null) {
+        bytes = small;
+        name = '${name.split('.').first}.jpg';
+      }
+    }
+    return bytes.length > 4 * 1024 * 1024 ? null : PickedImage(bytes, name);
+  }
+
+  Future<void> _add(List<XFile> files) async {
+    if (files.isEmpty) return;
+    final take = files.take(_left).toList();
+    final added = <PickedImage>[];
+    var skipped = files.length - take.length;
+    for (final f in take) {
+      try {
+        final img = await _load(f);
+        img == null ? skipped++ : added.add(img);
+      } catch (_) {
+        skipped++;
+      }
+    }
+    if (!mounted) return;
+    if (added.isNotEmpty) widget.onChanged([...widget.images, ...added]);
+    if (skipped > 0) {
+      showSnack(
+          context,
+          files.length > take.length
+              ? 'Mỗi ca gửi tối đa ${widget.max} ảnh.'
+              : 'Có ảnh không đọc được hoặc lớn hơn 4 MB.');
+    }
+  }
+
+  Future<void> _camera() async {
+    try {
+      final f =
+          await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+      if (f != null) await _add([f]);
+    } catch (_) {
+      if (mounted) showSnack(context, 'Không mở được máy ảnh. Hãy cho phép app dùng camera.');
+    }
+  }
+
+  Future<void> _gallery() async {
+    try {
+      final files = _left > 1
+          ? await ImagePicker().pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 85, limit: _left)
+          : [
+              if (await ImagePicker()
+                      .pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 85)
+                  case final f?)
+                f
+            ];
+      await _add(files);
+    } catch (_) {
+      if (mounted) showSnack(context, 'Không mở được thư viện ảnh. Hãy cho phép app dùng thư viện ảnh.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = _content(context);
+    if (!ImagePickerField.isDesktop) return content;
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: (d) {
+        setState(() => _dragging = false);
+        _add(d.files
+            .where((f) => _ImagePickerFieldState._imageExts.contains(f.name.split('.').last.toLowerCase()))
+            .toList());
+      },
+      child: content,
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final hasCamera = ImagePickerField.hasCamera;
+    final buttons = Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+      if (hasCamera)
+        FilledButton.icon(
+          onPressed: _left > 0 ? _camera : null,
+          icon: const Icon(Icons.photo_camera_outlined),
+          label: Text(widget.images.isEmpty ? 'Chụp ảnh' : 'Chụp thêm'),
+        ),
+      OutlinedButton.icon(
+        onPressed: _left > 0 ? _gallery : null,
+        icon: const Icon(Icons.photo_library_outlined),
+        label: Text(hasCamera ? 'Chọn từ thư viện' : 'Chọn ảnh từ máy'),
+      ),
+    ]);
+    if (widget.images.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+        decoration: BoxDecoration(
+          color: _dragging ? AppColors.brandSoft : AppColors.brandSoft.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(AppShape.control),
+          border: Border.all(color: _dragging ? AppColors.brand : AppColors.line, width: _dragging ? 1.5 : 1),
+        ),
+        child: Column(children: [
+          const Icon(Icons.add_a_photo_outlined, size: 34, color: AppColors.brand),
+          const SizedBox(height: 8),
+          Text(widget.hint, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          if (ImagePickerField.isDesktop)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('hoặc kéo thả ảnh vào đây', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            ),
+          const SizedBox(height: 14),
+          buttons,
+        ]),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (i, img) in widget.images.indexed)
+          Stack(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(img.bytes, width: 96, height: 96, fit: BoxFit.cover, semanticLabel: 'Ảnh ${i + 1}'),
+            ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IconButton.filledTonal(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Bỏ ảnh ${i + 1}',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: () => widget.onChanged([...widget.images]..removeAt(i)),
+              ),
+            ),
+          ]),
+      ]),
+      const SizedBox(height: 8),
+      Text(
+          _left > 0
+              ? 'Đã chọn ${widget.images.length}/${widget.max} ảnh. Nên thêm ảnh gần vùng bệnh: mang, gan tuỵ, thân, phân.'
+              : 'Đã đủ ${widget.max} ảnh.',
+          style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+      const SizedBox(height: 10),
+      if (_left > 0) buttons,
+    ]);
+  }
+}
+
 class ContactFields extends StatelessWidget {
   const ContactFields({super.key, required this.name, required this.phone, this.region});
 

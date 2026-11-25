@@ -349,6 +349,13 @@ class PondModel extends ChangeNotifier {
         if (p.feeds.length > maxFeeds) p.feeds.removeRange(maxFeeds, p.feeds.length);
       });
 
+  /// Lưu một lần đo nước vào ao (giữ 60 lần gần nhất).
+  void addWater(String id, Map<String, double> values, {DateTime? date}) => update(id, (p) {
+        p.water.insert(0, WaterLog(date: date ?? DateTime.now(), values: Map.of(values)));
+        p.water.sort((a, b) => b.date.compareTo(a.date));
+        if (p.water.length > 60) p.water.removeRange(60, p.water.length);
+      });
+
   void removeFeed(String id, FeedLog log) => update(id, (p) {
         p.feeds.remove(log);
         p.removedFeedIds.add(log.id);

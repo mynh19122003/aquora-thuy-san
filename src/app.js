@@ -34,7 +34,14 @@ export function createApp() {
   app.use(adminCaseRoutes); // /api/admin/leads, orders, lab, dataset, PATCH chung, uploads
 
   app.use((err, _req, res, _next) => {
-    if (err instanceof multer.MulterError) return res.status(400).json({ error: "Ảnh vượt quá 4 MB." });
+    if (err instanceof multer.MulterError) {
+      const msg = {
+        LIMIT_FILE_SIZE: "Ảnh vượt quá 4 MB.",
+        LIMIT_UNEXPECTED_FILE: "Gửi tối đa 4 ảnh mỗi lần.",
+        LIMIT_FILE_COUNT: "Gửi tối đa 4 ảnh mỗi lần.",
+      }[err.code];
+      return res.status(400).json({ error: msg || "Ảnh gửi lên không hợp lệ." });
+    }
     console.error(err);
     res.status(500).json({ error: "Lỗi máy chủ." });
   });

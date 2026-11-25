@@ -133,6 +133,10 @@ class _WaterScreenState extends State<WaterScreen> {
         for (final p in waterParams)
           if (parseNumber(_values[p.key]!.text) case final v?) p.key: v,
       }),
+      _SaveToPond(values: {
+        for (final p in waterParams)
+          if (parseNumber(_values[p.key]!.text) case final v?) p.key: v,
+      }),
     ]);
   }
 
@@ -423,4 +427,45 @@ class _NotWaterResult extends StatelessWidget {
           ContactExpertButton(caseId: caseId, topic: 'Cần hướng dẫn chụp / lấy mẫu nước ao'),
         ]),
       );
+}
+
+/// Lưu chỉ số vừa nhập vào nhật ký nước của một ao trong "Ao của tôi" (để theo dõi và gửi kèm khi chẩn đoán).
+class _SaveToPond extends StatefulWidget {
+  const _SaveToPond({required this.values});
+
+  final Map<String, double> values;
+
+  @override
+  State<_SaveToPond> createState() => _SaveToPondState();
+}
+
+class _SaveToPondState extends State<_SaveToPond> {
+  String? _pondId;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<PondModel?>();
+    final ponds = model?.ponds.where((p) => !p.harvested).toList() ?? const [];
+    if (model == null || ponds.isEmpty || widget.values.isEmpty) return const SizedBox.shrink();
+    final id = ponds.any((p) => p.id == _pondId) ? _pondId! : ponds.first.id;
+    return SectionCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SectionTitle('Lưu vào nhật ký nước của ao'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final p in ponds)
+            ChoiceChip(label: Text(p.name), selected: p.id == id, onSelected: (_) => setState(() => _pondId = p.id)),
+        ]),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () {
+            model.addWater(id, widget.values);
+            showSnack(
+                context, 'Đã lưu ${widget.values.length} chỉ tiêu vào ${ponds.firstWhere((p) => p.id == id).name}');
+          },
+          icon: const Icon(Icons.save_alt, size: 18),
+          label: const Text('Lưu vào ao'),
+        ),
+      ]),
+    );
+  }
 }

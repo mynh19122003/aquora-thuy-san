@@ -707,7 +707,7 @@
         <td><strong>${esc(x.name || "—")}</strong><br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td>
         <td class="small" style="max-width:320px">${esc(x.description)}${x.pondInfo ? `<br><span class="muted">Ao: ${esc(x.pondInfo)}</span>` : ""}</td>
         <td class="small">${x.diagnosis ? `${esc(x.diagnosis.name || x.diagnosis.disease_id)}<br><span class="muted">${x.diagnosis.confidence}%</span>` : "Yêu cầu tư vấn"}</td>
-        <td>${x.image ? `<a href="#" data-img="${esc(x.image)}">Xem</a>` : "—"}</td>
+        <td>${(x.images && x.images.length ? x.images : x.image ? [x.image] : []).map((f, i) => `<a href="#" data-img="${esc(f)}">Ảnh ${i + 1}</a>`).join("<br>") || "—"}</td>
         <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú nội bộ (người nuôi không thấy)" style="margin-top:6px">${x.userId ? `<textarea data-id="${x.id}" data-field="reply" rows="2" maxlength="1000" placeholder="Nhắn người nuôi (hiện trong app)" style="margin-top:6px;width:100%">${esc(x.reply?.text || "")}</textarea>` : '<div class="small muted" style="margin-top:6px">Khách chưa đăng nhập: gọi điện để báo.</div>'}${labHtml(x)}${logHtml(x)}</td>
       </tr>`).join("")}</tbody>`;
     } else {

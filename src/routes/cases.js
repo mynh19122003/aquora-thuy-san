@@ -78,37 +78,65 @@ router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (re
   res.json({ id, result, products: recommended });
 });
 
-router.post("/api/diagnose", diagnoseIp, upload.single("image"), async (req, res) => {
+/** Tối đa 4 ảnh mỗi ca (các góc: toàn thân, mang, gan tuỵ, phân). Trường "image" (1 ảnh) giữ cho app bản cũ. */
+const MAX_CASE_IMAGES = 4;
+const caseUpload = upload.fields([
+  { name: "images", maxCount: MAX_CASE_IMAGES },
+  { name: "image", maxCount: 1 },
+]);
+
+/** Phản hồi chẩn đoán từ kết quả AI đã có (dùng cả khi trả lại ca đã xử lý cho yêu cầu gửi lặp). */
+async function diagnoseResponse(id, result, lib, notes) {
+  const baseDisease = lib.diseaseById[result.disease_id] || null;
+  const disease = baseDisease && { ...publicDisease(baseDisease), advisorNotes: notes.get(baseDisease.id) || [] };
+  const products = disease ? disease.productIds.map((pid) => productById[pid]).filter(Boolean) : [];
+  return { id, result, disease, products };
+}
+
+router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   const { name = "", description = "", species = "", pondInfo = "" } = req.body;
   const region = clip(req.body.region, 120);
   const speciesOther = clip(req.body.speciesOther, 80);
+  // Mã yêu cầu do app tạo: ca gửi lại từ hàng chờ (mất mạng) mà máy chủ đã xử lý rồi thì trả lại kết quả cũ,
+  // không tạo ca trùng và không tốn thêm lượt AI.
+  const clientRef = /^[A-Za-z0-9_-]{8,64}$/.test(req.body.clientRef || "") ? req.body.clientRef : null;
+  const files = [...(req.files?.images || []), ...(req.files?.image || [])].slice(0, MAX_CASE_IMAGES);
 
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
+  const lib = await getLibrary();
+  const notes = await publishedByDisease();
+  if (clientRef) {
+    const done = await store.findOne("leads", { clientRef, phone });
+    if (done?.ai?.result) return res.json(await diagnoseResponse(done.id, done.ai.result, lib, notes));
+  }
   if (!phoneAllowed(phone, res)) return;
-  if (!req.file && description.trim().length < 10)
+  if (!files.length && description.trim().length < 10)
     return res.status(400).json({ error: "Vui lòng tải ảnh hoặc mô tả tình trạng (ít nhất 10 ký tự)." });
 
-  const pic = req.file ? await prepareImage(req.file.buffer) : null;
-  if (pic?.error) return res.status(400).json({ error: pic.error });
+  const pics = [];
+  for (const f of files) {
+    const pic = await prepareImage(f.buffer);
+    if (pic.error) return res.status(400).json({ error: pic.error });
+    pics.push(pic);
+  }
   const id = newId();
-  let imageFile = null;
-  if (pic) {
-    imageFile = `${id}.${pic.ext}`;
-    await store.saveImage(imageFile, pic.buffer, pic.mime);
+  const imageFiles = [];
+  for (const [i, pic] of pics.entries()) {
+    const file = i === 0 ? `${id}.${pic.ext}` : `${id}-${i + 1}.${pic.ext}`;
+    await store.saveImage(file, pic.buffer, pic.mime);
+    imageFiles.push(file);
   }
 
   const user = await userFromRequest(req);
-  const lib = await getLibrary();
-  const notes = await publishedByDisease();
   let result;
   try {
     result = aiConfigured()
       ? await diagnose({
-          image: pic?.ai,
+          images: pics.map((p) => p.ai),
           description: description.slice(0, 2000),
           species,
-          pondInfo: pondInfo.slice(0, 500),
+          pondInfo: pondInfo.slice(0, 1500),
           region,
           speciesOther,
           // Chỉ kinh nghiệm của các bệnh đưa vào lời nhắc (cùng loài), cho lời nhắc ngắn gọn.
@@ -117,41 +145,41 @@ router.post("/api/diagnose", diagnoseIp, upload.single("image"), async (req, res
           ),
           diseases: lib.diseases,
         })
-      : diagnoseDemo({ description, species, hasImage: Boolean(req.file), diseases: lib.diseases });
+      : diagnoseDemo({ description, species, hasImage: pics.length > 0, diseases: lib.diseases });
   } catch (err) {
     if (err.busy) console.warn("AI bận / hết lượt:", err.message);
     else if (err instanceof Anthropic.RateLimitError) console.error("AI rate limited");
     else if (err instanceof Anthropic.APIError) console.error("AI API error:", err.status, err.message);
     else console.error("AI error:", err);
-    result = { ...diagnoseDemo({ description, species, hasImage: Boolean(req.file), diseases: lib.diseases }), aiError: true };
+    result = { ...diagnoseDemo({ description, species, hasImage: pics.length > 0, diseases: lib.diseases }), aiError: true };
   }
 
-  const baseDisease = lib.diseaseById[result.disease_id] || null;
-  const disease = baseDisease && { ...publicDisease(baseDisease), advisorNotes: notes.get(baseDisease.id) || [] };
-  const recommended = disease ? disease.productIds.map((pid) => productById[pid]).filter(Boolean) : [];
+  const response = await diagnoseResponse(id, result, lib, notes);
   const ai = { ...aiInfo(result, "diagnose"), knowledgeIds: [...notes.values()].flat().map((n) => n.id), result };
 
   await store.add("leads", {
-      id,
-      createdAt: new Date().toISOString(),
-      type: "chan-doan",
-      name: String(name).slice(0, 100),
-      phone,
-      species,
-      speciesOther,
-      region,
-      description: description.slice(0, 2000),
-      pondInfo: pondInfo.slice(0, 500),
-      image: imageFile,
-      diagnosis: { disease_id: result.disease_id, name: disease?.name || null, confidence: result.confidence },
-      status: "moi",
-      note: "",
-      userId: user?.id || null,
-      ai,
-      log: [logEntry("AI", "ket-qua-ai", `${ai.model} · ${disease?.name || result.disease_id} · ${result.confidence}%`)],
+    id,
+    createdAt: new Date().toISOString(),
+    type: "chan-doan",
+    name: String(name).slice(0, 100),
+    phone,
+    species,
+    speciesOther,
+    region,
+    description: description.slice(0, 2000),
+    pondInfo: pondInfo.slice(0, 1500),
+    image: imageFiles[0] || null, // ảnh đầu (kho dữ liệu, app bản cũ dùng)
+    images: imageFiles,
+    clientRef,
+    diagnosis: { disease_id: result.disease_id, name: response.disease?.name || null, confidence: result.confidence },
+    status: "moi",
+    note: "",
+    userId: user?.id || null,
+    ai,
+    log: [logEntry("AI", "ket-qua-ai", `${ai.model} · ${response.disease?.name || result.disease_id} · ${result.confidence}%${imageFiles.length > 1 ? ` · ${imageFiles.length} ảnh` : ""}`)],
   });
 
-  res.json({ id, result, disease, products: recommended });
+  res.json(response);
 });
 
 router.post("/api/contact", limitByIp("contact", LIMITS.contact), async (req, res) => {

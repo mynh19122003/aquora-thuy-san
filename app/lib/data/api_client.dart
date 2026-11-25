@@ -9,9 +9,12 @@ import '../config.dart';
 import 'models.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, {this.network = false});
 
   final String message;
+
+  /// Lỗi do mất mạng / máy chủ không trả lời (khác lỗi dữ liệu): yêu cầu có thể lưu lại để gửi sau.
+  final bool network;
 
   @override
   String toString() => message;
@@ -24,10 +27,10 @@ class PickedImage {
   final Uint8List bytes;
   final String name;
 
-  http.MultipartFile toMultipart() {
+  http.MultipartFile toMultipart({String field = 'image'}) {
     final ext = name.split('.').last.toLowerCase();
     final subtype = switch (ext) { 'png' => 'png', 'webp' => 'webp', 'gif' => 'gif', _ => 'jpeg' };
-    return http.MultipartFile.fromBytes('image', bytes, filename: name, contentType: MediaType('image', subtype));
+    return http.MultipartFile.fromBytes(field, bytes, filename: name, contentType: MediaType('image', subtype));
   }
 }
 
@@ -65,6 +68,8 @@ class ApiClient {
     String region = '',
     String speciesOther = '',
     PickedImage? image,
+    List<PickedImage> images = const [],
+    String clientRef = '',
   }) =>
       _guard(() async {
         final req = http.MultipartRequest('POST', _uri('/api/diagnose'))
@@ -77,8 +82,12 @@ class ApiClient {
             'pondInfo': pondInfo,
             'region': region,
             'speciesOther': speciesOther,
+            if (clientRef.isNotEmpty) 'clientRef': clientRef,
           });
-        if (image != null) req.files.add(image.toMultipart());
+        // Nhiều ảnh (tối đa 4) gửi trong trường "images"; một ảnh lẻ giữ trường "image" như bản cũ.
+        for (final img in [if (image != null) image, ...images].take(4)) {
+          req.files.add(img.toMultipart(field: 'images'));
+        }
         return DiagnoseResponse.fromJson(await _send(req));
       });
 
@@ -207,6 +216,10 @@ class ApiClient {
       body = (jsonDecode(utf8.decode(res.bodyBytes)) as Map).cast<String, dynamic>();
     } catch (_) {}
     if (res.statusCode >= 200 && res.statusCode < 300 && body != null) return body;
+    // Máy chủ đứng sau Caddy bị tắt / khởi động lại: Caddy trả 502–504 không kèm dữ liệu. Coi như mất mạng (gửi lại sau).
+    if (body == null && const [502, 503, 504].contains(res.statusCode)) {
+      throw const ApiException('Máy chủ tạm thời không truy cập được. Vui lòng thử lại sau ít phút.', network: true);
+    }
     if (res.statusCode == 404) throw const ApiException('Máy chủ chưa hỗ trợ chức năng này, cần cập nhật máy chủ.');
     if (res.statusCode == 413) throw const ApiException('Ảnh quá lớn, vui lòng chọn ảnh nhỏ hơn 4 MB.');
     throw ApiException(body?['error']?.toString() ?? 'Lỗi máy chủ (${res.statusCode}).');
@@ -218,9 +231,9 @@ class ApiClient {
     } on ApiException {
       rethrow;
     } on TimeoutException {
-      throw const ApiException('Máy chủ phản hồi quá lâu. Vui lòng thử lại sau ít phút.');
+      throw const ApiException('Máy chủ phản hồi quá lâu. Vui lòng thử lại sau ít phút.', network: true);
     } catch (_) {
-      throw const ApiException('Không kết nối được máy chủ. Kiểm tra kết nối mạng rồi thử lại.');
+      throw const ApiException('Không kết nối được máy chủ. Kiểm tra kết nối mạng rồi thử lại.', network: true);
     }
   }
 }

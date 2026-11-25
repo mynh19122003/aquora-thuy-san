@@ -49,7 +49,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 
 | Phương thức | Đường dẫn | Quyền | Gửi lên | Trả về |
 |---|---|---|---|---|
-| POST | `/api/diagnose` | — (có token thì ca gắn với tài khoản) | form: `phone`*, `name`, `species`, `speciesOther`, `description`, `pondInfo`, `region`, `image` (cần ảnh hoặc mô tả ≥ 10 ký tự) | `{ id, result, disease, products }` |
+| POST | `/api/diagnose` | — (có token thì ca gắn với tài khoản) | form: `phone`*, `name`, `species`, `speciesOther`, `description`, `pondInfo` (≤ 1500), `region`, `images` (1–4 ảnh; bản cũ gửi `image`), `clientRef` (mã yêu cầu do app tạo: gửi lặp cùng mã + số điện thoại thì trả lại ca cũ, không tạo ca mới). Cần ảnh hoặc mô tả ≥ 10 ký tự | `{ id, result, disease, products }` |
 | POST | `/api/water/diagnose` | — (như trên) | form: `phone`*, `name`, `species`, `params`, `region`, `image`* | `{ id, result, products }` |
 | POST | `/api/contact` | — | `phone`*, `name`, `message`, `caseId`, `region` | `{ ok }` |
 | POST | `/api/nutrition/ask` | — (20 câu mới/giờ mỗi IP) | `question`* (5–500 ký tự), `species`, `region` | `{ id, answer, tips[], askExpert }`. Câu đã hỏi (cùng loài, không phân biệt hoa thường/dấu câu) lấy từ bộ đệm 30 ngày, trả ngay kể cả khi AI tắt. 503 khi AI tắt/bận, 429 khi hỏi quá nhiều |
@@ -66,7 +66,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | POST | `/api/me/password` | 👤 | `current`, `password` (≥ 6): đổi mật khẩu, đăng xuất máy khác, trả `{ token, user }` mới |
 | POST | `/api/me/delete` | 👤 | `password`: xoá tài khoản, phiên, mọi ca gửi khi đăng nhập và ảnh của chúng (App Store / Google Play bắt buộc). Quản trị chính không tự xoá được |
 | GET | `/api/me/cases` | 👤 | Ca và yêu cầu chuyên gia đã gửi khi đăng nhập: kết quả AI, xét nghiệm, `status`, lời nhắn chuyên gia `reply` (không trả ghi chú nội bộ `note`) |
-| GET | `/api/me/sync` | 👤 | Dữ liệu đã đồng bộ: `ponds` (kèm `feeds`), `history`, `historyDeleted`, `syncedAt` |
+| GET | `/api/me/sync` | 👤 | Dữ liệu đã đồng bộ: `ponds` (kèm `feeds`, `water`), `history`, `historyDeleted`, `syncedAt` |
 | POST | `/api/me/sync` | 👤 | Gửi toàn bộ ao, nhật ký, lịch sử trên máy (tối đa 3 MB); máy chủ gộp (`src/user-data.js`) và trả bản gộp |
 | GET | `/api/me/uploads/:file` | 👤 | Ảnh của chính mình (ảnh người khác trả 404) |
 

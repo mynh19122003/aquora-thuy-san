@@ -192,3 +192,11 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - **Đồng bộ ao, nhật ký cho ăn, lịch sử** lên tài khoản (`SyncModel` trong app, `src/user-data.js` + `/api/me/sync` ở máy chủ). Tự đồng bộ khi đăng nhập, mở app, và 3 giây sau mỗi thay đổi. Gộp: ao lấy bản sửa mới hơn, nhật ký cho ăn và lịch sử gộp theo mã từng mục, có dấu xoá. Máy giữ dữ liệu của tài khoản khác thì xoá trên máy trước khi đồng bộ (không trộn). Chưa đăng nhập thì vẫn chỉ lưu trên máy.
 - **"Ảnh của tôi"** hiện cả yêu cầu chuyên gia, trạng thái xử lý và lời nhắn của chuyên gia (ô "Nhắn người nuôi" trong trang quản trị, chỉ hiện với ca của người đã đăng nhập).
 - Test tích hợp 14/14 trên iOS Simulator với máy chủ thử riêng (`aquora-e2e`, thư mục ảnh riêng, đã xoá sau khi chạy).
+
+## Đợt 3: chẩn đoán chính xác hơn (2026-11-25)
+
+- **1–4 ảnh mỗi ca** (`MultiImagePickerField`; máy chủ nhận trường `images`, vẫn nhận `image` của app cũ). Ca lưu `images` + `image` (ảnh đầu, cho kho dữ liệu). AI nhận mọi ảnh trong một lần gọi.
+- **Gắn ca với ao**: màn Chẩn đoán chọn ao → tự điền loài và tóm tắt ao (`pondSummary`: ngày nuôi, mật độ, cỡ con, lượng ăn 3 ngày, nước đo trong 7 ngày). Màn Nước ao có "Lưu vào ao"; nhật ký nước (`Pond.water`) đồng bộ lên tài khoản.
+- **Hàng chờ khi mất mạng** (`lib/state/pending.dart`, thêm thư viện `path_provider`): lỗi mạng khi gửi → lưu ca + ảnh vào thư mục app, tự gửi lại mỗi phút / khi mở app, kết quả vào Lịch sử. `clientRef` giúp máy chủ không tạo ca trùng khi gửi lặp.
+- Lỗi đã sửa: gộp đồng bộ bỏ qua giới hạn khi ao chỉ có ở một máy; gửi quá 4 ảnh báo sai "vượt 4 MB".
+- Test: máy chủ 106/106, app 217/217, tích hợp 14/14.

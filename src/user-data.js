@@ -7,7 +7,8 @@
 //   - Lịch sử: gộp theo id, trừ id đã xoá (historyDeleted); giữ 100 mục mới nhất.
 // Lưu ở kho dữ liệu, kind "user-data", id = id người dùng.
 
-export const LIMITS = { ponds: 50, feedsPerPond: 1000, history: 100, historyDeleted: 2000, removedFeeds: 2000 };
+export const LIMITS = { ponds: 50, feedsPerPond: 1000, waterPerPond: 60, history: 100, historyDeleted: 2000, removedFeeds: 2000 };
+const WATER_PARAMS = ["temp", "ph", "alk", "do", "nh3", "no2", "sal"];
 
 const str = (v, n) => String(v ?? "").slice(0, n);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -19,6 +20,19 @@ function cleanFeed(f) {
   const date = time(f?.date);
   if (!id || !date) return null;
   return { id, date, kg: Math.max(0, Math.min(num(f.kg), 1e6)), note: str(f.note, 200) };
+}
+
+/** Một lần đo nước của ao: các chỉ tiêu là số hoặc null (không đo). */
+function cleanWater(w) {
+  const id = str(w?.id, 80);
+  const date = time(w?.date);
+  if (!id || !date) return null;
+  const values = {};
+  for (const k of WATER_PARAMS) {
+    const v = w?.values?.[k];
+    values[k] = v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+  }
+  return { id, date, values };
 }
 
 /** Làm sạch một ao. Chỉ giữ các trường app dùng, giới hạn độ dài để một người không làm phình kho dữ liệu. */
@@ -42,6 +56,7 @@ function cleanPond(p) {
     harvestKg: p.harvestKg == null ? null : Math.max(0, num(p.harvestKg)),
     harvestedAt: time(p.harvestedAt),
     feeds,
+    water: (Array.isArray(p.water) ? p.water : []).map(cleanWater).filter(Boolean),
     removedFeedIds: (Array.isArray(p.removedFeedIds) ? p.removedFeedIds : []).map((x) => str(x, 80)).filter(Boolean),
   };
 }
@@ -60,17 +75,21 @@ const newer = (a, b) => (a.updatedAt >= b.updatedAt ? a : b);
 const byDateDesc = (k) => (a, b) => (b[k] || "").localeCompare(a[k] || "");
 
 function mergePond(a, b) {
-  if (!a) return b;
-  if (!b) return a;
+  // Ao chỉ có ở một phía vẫn đi qua bước gộp (gộp với chính nó) để áp giới hạn số lần ghi.
+  a ||= b;
+  b ||= a;
   const base = newer(a, b);
   const removed = new Set([...a.removedFeedIds, ...b.removedFeedIds]);
   const feeds = new Map();
   for (const f of [...a.feeds, ...b.feeds]) if (!removed.has(f.id)) feeds.set(f.id, f);
+  const water = new Map();
+  for (const w of [...(a.water || []), ...(b.water || [])]) water.set(w.id, w);
   return {
     ...base,
     // Ao đã xoá ở một máy thì xoá luôn, trừ khi máy kia sửa ao SAU lúc xoá (tạo lại / dùng tiếp).
     deleted: base.deleted,
     feeds: [...feeds.values()].sort(byDateDesc("date")).slice(0, LIMITS.feedsPerPond),
+    water: [...water.values()].sort(byDateDesc("date")).slice(0, LIMITS.waterPerPond),
     removedFeedIds: [...removed].slice(-LIMITS.removedFeeds),
   };
 }

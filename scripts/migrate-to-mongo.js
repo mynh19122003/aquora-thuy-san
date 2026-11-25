@@ -28,7 +28,7 @@ const now = new Date().toISOString();
 
 /** Tên các file ảnh được dữ liệu nhắc tới: ảnh khách gửi trong ca, ảnh minh hoạ trong thư viện, bộ ảnh, cẩm nang. */
 function imagesOf(kind, item) {
-  if (kind === "leads") return item.image ? [item.image] : [];
+  if (kind === "leads") return [...(item.images || []), item.image].filter(Boolean);
   if (kind === "galleries") return (item.items || []).map((x) => x.file);
   if (kind === "diseases" || kind === "nutrition-guides") return (item.images || []).map((x) => x.file);
   return [];

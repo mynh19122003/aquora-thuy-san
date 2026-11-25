@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'config.dart';
 import 'data/api_client.dart';
 import 'state/app_state.dart';
+import 'state/pending.dart';
 import 'theme.dart';
 import 'ui/welcome_screen.dart';
 
@@ -29,6 +30,8 @@ Widget buildApp(SharedPreferences prefs, {ApiClient? api}) {
       // Không tạo lười: phiên đăng nhập phải được nạp vào ApiClient ngay khi mở app, nếu không ảnh gửi trước khi
       // có màn nào đọc AuthModel sẽ không gắn vào tài khoản (và "Ảnh của tôi" báo phiên hết hạn rồi đăng xuất nhầm).
       ChangeNotifierProvider(lazy: false, create: (_) => AuthModel(prefs, client)),
+      // Ca chẩn đoán chờ gửi khi mất mạng (tự gửi lại khi có mạng).
+      ChangeNotifierProvider(lazy: false, create: (c) => PendingModel(client, c.read<HistoryModel>())..init()),
       // Đồng bộ ao, nhật ký, lịch sử với tài khoản (chạy nền khi đã đăng nhập).
       ChangeNotifierProvider(
         lazy: false,
