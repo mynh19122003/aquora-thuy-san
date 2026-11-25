@@ -25,6 +25,7 @@ Widget buildApp(SharedPreferences prefs, {ApiClient? api}) {
       ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),
       ChangeNotifierProvider(create: (_) => HistoryModel(prefs)),
       ChangeNotifierProvider(create: (_) => SettingsModel(prefs)),
+      ChangeNotifierProvider(create: (_) => PondModel(prefs)),
       // Không tạo lười: phiên đăng nhập phải được nạp vào ApiClient ngay khi mở app, nếu không ảnh gửi trước khi
       // có màn nào đọc AuthModel sẽ không gắn vào tài khoản (và "Ảnh của tôi" báo phiên hết hạn rồi đăng xuất nhầm).
       ChangeNotifierProvider(lazy: false, create: (_) => AuthModel(prefs, client)),

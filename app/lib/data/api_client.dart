@@ -129,6 +129,17 @@ class ApiClient {
             '/api/contact', {'phone': phone, 'name': name, 'message': message, 'caseId': caseId, 'region': region}));
       });
 
+  /// Hỏi AI về dinh dưỡng, cho ăn. Câu hỏi và câu trả lời được lưu để chuyên gia xem lại.
+  Future<NutritionAnswer> askNutrition({required String question, String species = '', String region = ''}) =>
+      _guard(() async {
+        final res = await _http
+            .post(_uri('/api/nutrition/ask'),
+                headers: {'content-type': 'application/json', ...authHeaders},
+                body: jsonEncode({'question': question, 'species': species, 'region': region}))
+            .timeout(const Duration(seconds: 90));
+        return NutritionAnswer.fromJson(_decode(res));
+      });
+
   Future<({String token, AppUser user})> register({required String phone, required String password, String name = ''}) =>
       _guard(() async => _session(_decode(await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name}))));
 

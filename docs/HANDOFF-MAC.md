@@ -143,3 +143,11 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - Ảnh khách gửi xem trong hộp xem ảnh ngay trên trang (tải bằng mã phiên), không còn `?key=` trên đường link.
 - Test: `test/admin.test.js` (8 bài). Lưu ý integration test của app dùng `ADMIN_KEY` (mật khẩu chung): chỉ chạy được với dữ liệu chưa có quản trị chính.
 - Tài khoản của tôi (2026-11-21): tự đổi họ tên (`PATCH /api/admin/account`) và mật khẩu (`POST /api/admin/account/password`, cần mật khẩu hiện tại, huỷ phiên ở máy khác). Quản trị chính đặt mật khẩu tạm cho quản trị viên (`POST /api/admin/staff/reset`); người đó bị chặn mọi API quản trị khác cho tới khi tự đổi. Chưa cho đổi số điện thoại (chưa có OTP).
+
+## Dinh dưỡng (2026-11-25, theo góp ý của khách)
+
+- Máy chủ: `src/nutrition.js` có bảng khẩu phần gốc (10 loài: % khối lượng thân/ngày theo cỡ con, số cữ, cỡ viên, độ đạm, nhiệt độ ăn mạnh, cách kiểm tra sức ăn) và 7 bài cẩm nang. Chuyên gia sửa ở tab **Dinh dưỡng** trong trang quản trị (kind `feeding`, `nutrition-guides`), có hiệu lực ngay. `/api/catalog` trả thêm `nutrition`.
+- Hỏi AI: `POST /api/nutrition/ask` (Gemini/Claude, lời nhắc `dinh-duong-2026-11-25`, dùng bảng + cẩm nang của loài đó làm dữ liệu tham khảo). Giới hạn 20 câu/giờ mỗi IP. Câu hỏi và câu trả lời lưu ở kind `nutrition-questions`, chuyên gia xem trong tab Dinh dưỡng.
+- App: màn `NutritionScreen` (Trang chủ → thẻ "Hôm nay cho ăn bao nhiêu?" hoặc ô "Dinh dưỡng") có 4 mục: Tính lượng ăn (tự giảm theo nhiệt độ, oxy, bệnh, lột xác, mưa; tối đa giảm 70%, oxy < 3 mg/L thì ngưng), Ao của tôi (nhật ký cho ăn, cân mẫu, thu hoạch, FCR; lưu trên máy), Cẩm nang, Hỏi AI (có micro).
+- Số liệu bảng gốc là mức tham khảo phổ biến; khách / chuyên gia nên rà lại cho đúng thức ăn họ dùng. Ốc chưa có bảng.
+- Test: `test/nutrition.test.js` (máy chủ), `app/test/nutrition_test.dart` (22 bài, gồm bố cục 5 cỡ màn × 2 cỡ chữ).

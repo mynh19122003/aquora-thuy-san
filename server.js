@@ -7,9 +7,10 @@ import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 import { products, productById, SPECIES, GROUPS, BRAND } from "./src/catalog.js";
 import { GALLERIES, getLibrary, isMediaFile, publicDisease, saveDisease, saveGallery, saveMedia, SEVERITIES } from "./src/library.js";
-import { aiConfigured, aiProvider, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult, PROMPT_VERSION, resultMeta } from "./src/ai.js";
+import { aiConfigured, aiProvider, askNutrition, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult, PROMPT_VERSION, resultMeta } from "./src/ai.js";
 import { changePassword, findUser, hasOwner, listStaff, login, logout, register, resetStaffPassword, ROLES, setPassword, setRole, updateName, userFromRequest } from "./src/accounts.js";
 import { store, storageKind } from "./src/store.js";
+import { getNutrition, nutritionContext, publicNutrition, saveFeeding, saveGuide } from "./src/nutrition.js";
 import { createNote, listNotes, promptSection, publishedByDisease, updateNote } from "./src/knowledge.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,7 +78,58 @@ app.get("/api/catalog", async (_req, res) => {
     },
     labThreshold: LAB_THRESHOLD,
     galleries: lib.galleries,
+    // Bảng khẩu phần và cẩm nang dinh dưỡng (chuyên gia sửa trong trang quản trị). App cũ bỏ qua trường này.
+    nutrition: await publicNutrition(),
   });
+});
+
+// ---------- Hỏi đáp dinh dưỡng với AI ----------
+// Giới hạn số câu hỏi mỗi địa chỉ IP (trong bộ nhớ của tiến trình) để tránh lạm dụng lượt AI.
+const askLog = new Map();
+const ASK_LIMIT = 20, ASK_WINDOW_MS = 60 * 60 * 1000;
+function askAllowed(req) {
+  const ip = String(req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (askLog.get(ip) || []).filter((t) => t > now - ASK_WINDOW_MS);
+  if (recent.length >= ASK_LIMIT) return false;
+  recent.push(now);
+  askLog.set(ip, recent);
+  if (askLog.size > 5000) askLog.clear();
+  return true;
+}
+
+app.post("/api/nutrition/ask", async (req, res) => {
+  const question = String(req.body?.question || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  const species = SPECIES[req.body?.species] ? req.body.species : "";
+  const region = String(req.body?.region || "").trim().slice(0, 100);
+  if (question.length < 5) return res.status(400).json({ error: "Câu hỏi quá ngắn." });
+  if (!aiConfigured()) return res.status(503).json({ error: "AI chưa được bật trên máy chủ. Vui lòng liên hệ chuyên gia." });
+  if (!askAllowed(req)) return res.status(429).json({ error: "Bạn hỏi nhiều quá, vui lòng thử lại sau ít phút." });
+  try {
+    const context = nutritionContext(await getNutrition(), species);
+    const r = await askNutrition({ question, species, context, region });
+    const answer = {
+      answer: String(r.answer || "").slice(0, 3000),
+      tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => String(t).slice(0, 300)).slice(0, 4),
+      askExpert: Boolean(r.ask_expert),
+    };
+    const user = await userFromRequest(req);
+    const id = crypto.randomBytes(5).toString("hex");
+    await store.add("nutrition-questions", {
+      id,
+      createdAt: new Date().toISOString(),
+      species,
+      region,
+      question,
+      ...answer,
+      userId: user?.id || null,
+      ai: aiInfo(r, "nutrition"),
+    });
+    res.json({ id, ...answer });
+  } catch (err) {
+    console.error("Hỏi dinh dưỡng lỗi:", err.message);
+    res.status(502).json({ error: "AI đang bận, vui lòng thử lại sau ít phút hoặc liên hệ chuyên gia." });
+  }
 });
 
 // Ảnh minh hoạ của thư viện / bộ ảnh (công khai). Chỉ phục vụ file "m-…", không bao giờ ảnh khách gửi.
@@ -513,6 +565,31 @@ app.get("/api/admin/dataset.csv", requireAdmin, async (_req, res) => {
     .set("Content-Disposition", 'attachment; filename="aquora-dataset.csv"')
     .send("\uFEFF" + [cols.join(","), ...rows].join("\n"));
 });
+
+// ---------- Dinh dưỡng (chuyên gia sửa bảng khẩu phần, cẩm nang; xem câu hỏi người nuôi gửi AI) ----------
+app.get("/api/admin/nutrition", requireAdmin, async (_req, res) => {
+  const n = await getNutrition({ includeHidden: true });
+  res.json({ ...n, species: SPECIES });
+});
+
+app.put("/api/admin/nutrition/feeding/:species", requireAdmin, async (req, res) => {
+  const r = await saveFeeding(req.params.species, req.body || {}, req.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
+
+app.post("/api/admin/nutrition/guides", requireAdmin, async (req, res) => {
+  const r = await saveGuide(null, req.body || {}, req.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
+
+app.put("/api/admin/nutrition/guides/:id", requireAdmin, async (req, res) => {
+  const r = await saveGuide(req.params.id, req.body || {}, req.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
+
+app.get("/api/admin/nutrition/questions", requireAdmin, async (_req, res) =>
+  res.json((await store.list("nutrition-questions")).slice(0, 300))
+);
 
 // Kiến thức kỹ thuật viên: nhập nháp, sửa, xuất bản / gỡ. Phải khai báo trước route PATCH chung bên dưới.
 app.get("/api/admin/knowledge", requireAdmin, async (_req, res) => res.json(await listNotes()));

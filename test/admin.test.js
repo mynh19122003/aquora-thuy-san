@@ -11,7 +11,8 @@ process.env.AQUORA_DATA_DIR = dir;
 process.env.ADMIN_PASSWORD = "mat-khau-chung-thu";
 process.env.VERCEL = "1"; // không tự listen, test tự mở cổng
 process.env.AI_PROVIDER = "demo";
-for (const k of ["UPSTASH_REDIS_REST_URL", "KV_REST_API_URL", "REDIS_URL", "GEMINI_API_KEY", "ANTHROPIC_API_KEY"]) delete process.env[k];
+// Đặt rỗng (không xoá): dotenv không ghi đè biến đã có, nên test không dùng khoá AI / Redis thật trong .env.
+for (const k of ["UPSTASH_REDIS_REST_URL", "KV_REST_API_URL", "REDIS_URL", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"]) process.env[k] = "";
 const { default: app } = await import("../server.js");
 const { store } = await import("../src/store.js");
 
@@ -146,4 +147,17 @@ test("quản trị chính đặt mật khẩu tạm cho quản trị viên; ngư
   assert.equal(ch.status, 200);
   assert.equal(ch.d.user.mustChangePassword, undefined);
   assert.equal((await call("GET", "/api/admin/leads", { token: ch.d.token })).status, 200);
+});
+
+test("dinh dưỡng: catalog có bảng khẩu phần; sửa cần quyền quản trị; hỏi AI khi AI tắt thì báo rõ", async () => {
+  const cat = await (await fetch(`${base}/api/catalog`)).json();
+  assert.ok(cat.nutrition.feeding["tom-the"].stages.length > 3);
+  assert.ok(cat.nutrition.guides.length >= 5);
+  assert.equal((await call("GET", "/api/admin/nutrition")).status, 401);
+  assert.equal((await call("PUT", "/api/admin/nutrition/feeding/ca-tra", { body: { temp: [26, 30], stages: "1|1|1" } })).status, 401);
+  const ok = await call("PUT", "/api/admin/nutrition/feeding/ca-tra", { token: ownerToken, body: { temp: [26, 31], stages: "100 | 5 | 3 | Viên 2 mm | 30%\n99999 | 2 | 2 | Viên 6 mm | 26%" } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.d));
+  assert.equal((await call("GET", "/api/admin/nutrition", { token: ownerToken })).d.feeding["ca-tra"].updatedBy, "Anh Minh (0901234567)");
+  assert.equal((await call("POST", "/api/nutrition/ask", { body: { question: "ab" } })).status, 400);
+  assert.equal((await call("POST", "/api/nutrition/ask", { body: { question: "Tôm 10 gam cho ăn mấy cữ?", species: "tom-the" } })).status, 503);
 });

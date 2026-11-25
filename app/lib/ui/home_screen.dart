@@ -8,6 +8,7 @@ import 'cart_screen.dart';
 import 'expert.dart';
 import 'history_screen.dart';
 import 'media.dart';
+import 'nutrition_screen.dart';
 import 'profile_screen.dart';
 import 'widgets.dart';
 
@@ -46,11 +47,16 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           _DiagnoseCard(onCapture: () => nav.go(NavModel.diagnose), onVoice: nav.openDiagnoseByVoice),
+          _NutritionCard(
+            onCalc: () => _push(context, const NutritionScreen()),
+            onAsk: () => _push(context, const NutritionScreen(initialTab: NutritionScreen.ask)),
+          ),
           const SizedBox(height: 4),
           const _SectionHead('Tính năng'),
           _FeatureGrid(items: [
             _Feature('Chẩn đoán', Icons.center_focus_strong_outlined, () => nav.go(NavModel.diagnose)),
             _Feature('Nước ao', Icons.water_drop_outlined, () => nav.go(NavModel.water)),
+            _Feature('Dinh dưỡng', Icons.restaurant_outlined, () => _push(context, const NutritionScreen())),
             _Feature('Thư viện bệnh', Icons.menu_book_outlined, () => nav.go(NavModel.library)),
             _Feature('Lịch sử', Icons.history, () => _push(context, const HistoryScreen())),
             _Feature('Ảnh của tôi', Icons.photo_library_outlined, () => _push(context, const MyCasesScreen())),
@@ -174,6 +180,62 @@ class _DiagnoseCard extends StatelessWidget {
             height: 72,
             decoration: BoxDecoration(color: AppColors.mist, borderRadius: BorderRadius.circular(AppShape.card)),
             child: const Icon(Icons.biotech_outlined, size: 34, color: AppColors.brand),
+          ),
+        ]),
+      );
+}
+
+/// Lối vào nhanh phần Dinh dưỡng: tính lượng ăn hôm nay, hỏi AI.
+class _NutritionCard extends StatelessWidget {
+  const _NutritionCard({required this.onCalc, required this.onAsk});
+
+  final VoidCallback onCalc, onAsk;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+        padding: const EdgeInsets.all(20),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Eyebrow('Dinh dưỡng'),
+              const Text('Hôm nay cho ăn bao nhiêu?',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.3)),
+              const SizedBox(height: 6),
+              const Text('Tính lượng thức ăn theo cỡ con, ghi nhật ký ao, hỏi AI về cách cho ăn',
+                  style: TextStyle(fontSize: 13, color: AppColors.muted, height: 1.45)),
+              const SizedBox(height: 14),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton.tonalIcon(
+                  onPressed: onCalc,
+                  icon: const Icon(Icons.calculate_outlined, size: 18),
+                  label: const Text('Tính lượng ăn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onAsk,
+                  icon: const Icon(Icons.forum_outlined, size: 18),
+                  label: const Text('Hỏi AI'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(color: AppColors.sand, borderRadius: BorderRadius.circular(AppShape.card)),
+            child: const Icon(Icons.restaurant_outlined, size: 32, color: AppColors.accent),
           ),
         ]),
       );

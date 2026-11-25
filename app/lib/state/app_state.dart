@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api_client.dart';
+import '../data/feeding.dart';
 import '../data/models.dart';
 
 class CatalogModel extends ChangeNotifier {
@@ -213,6 +214,59 @@ class AuthModel extends ChangeNotifier {
     user = s.user;
     await _prefs.setString(_tokenKey, s.token);
     await _prefs.setString(_userKey, jsonEncode(s.user.toJson()));
+    notifyListeners();
+  }
+}
+
+/// Ao nuôi và nhật ký cho ăn, lưu trên máy (dùng được khi không có mạng ở ao).
+class PondModel extends ChangeNotifier {
+  PondModel(this._prefs) {
+    try {
+      final raw = jsonDecode(_prefs.getString(_key) ?? '[]') as List;
+      ponds.addAll(raw.whereType<Map>().map((e) => Pond.fromJson(e.cast<String, dynamic>())));
+    } catch (_) {}
+  }
+
+  static const _key = 'ponds';
+
+  /// Mỗi ao giữ tối đa chừng này lần ghi (khoảng 2 vụ nuôi, mỗi ngày vài lần).
+  static const maxFeeds = 1000;
+
+  final SharedPreferences _prefs;
+  final List<Pond> ponds = [];
+
+  Pond? byId(String id) => ponds.where((p) => p.id == id).firstOrNull;
+
+  String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  void add(Pond pond) {
+    ponds.insert(0, pond);
+    _save();
+  }
+
+  /// Sửa ao: [edit] thay đổi trực tiếp đối tượng, sau đó lưu.
+  void update(String id, void Function(Pond p) edit) {
+    final p = byId(id);
+    if (p == null) return;
+    edit(p);
+    _save();
+  }
+
+  void remove(String id) {
+    ponds.removeWhere((p) => p.id == id);
+    _save();
+  }
+
+  void addFeed(String id, double kg, {DateTime? date, String note = ''}) => update(id, (p) {
+        p.feeds.insert(0, FeedLog(date: date ?? DateTime.now(), kg: kg, note: note.trim()));
+        p.feeds.sort((a, b) => b.date.compareTo(a.date));
+        if (p.feeds.length > maxFeeds) p.feeds.removeRange(maxFeeds, p.feeds.length);
+      });
+
+  void removeFeed(String id, FeedLog log) => update(id, (p) => p.feeds.remove(log));
+
+  void _save() {
+    _prefs.setString(_key, jsonEncode(ponds.map((p) => p.toJson()).toList()));
     notifyListeners();
   }
 }

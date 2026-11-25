@@ -1,0 +1,1032 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../data/api_client.dart';
+import '../data/feeding.dart';
+import '../data/models.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+import 'expert.dart';
+import 'media.dart';
+import 'voice.dart';
+import 'widgets.dart';
+
+/// Dinh dưỡng: tính lượng cho ăn, ao của tôi (nhật ký cho ăn, FCR), cẩm nang và hỏi AI.
+class NutritionScreen extends StatelessWidget {
+  const NutritionScreen({super.key, this.initialTab = 0});
+
+  static const calc = 0, ponds = 1, guides = 2, ask = 3;
+
+  final int initialTab;
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 4,
+        initialIndex: initialTab,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Dinh dưỡng'),
+            bottom: const TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
+                Tab(text: 'Tính lượng ăn'),
+                Tab(text: 'Ao của tôi'),
+                Tab(text: 'Cẩm nang'),
+                Tab(text: 'Hỏi AI'),
+              ],
+            ),
+          ),
+          body: const TabBarView(children: [_FeedCalcTab(), _PondsTab(), _GuidesTab(), _AskTab()]),
+        ),
+      );
+}
+
+String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+String _time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String _num(double v, [int digits = 1]) {
+  final s = v.toStringAsFixed(digits).replaceAll('.', ',');
+  return s.contains(',') ? s.replaceFirst(RegExp(r',?0+$'), '') : s;
+}
+
+final _numberInput = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
+
+/// Hai ô cạnh nhau khi đủ rộng, xếp dọc trên điện thoại nhỏ hoặc khi chữ to.
+class _FieldRow extends StatelessWidget {
+  const _FieldRow(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth < 440) {
+          return Column(children: [
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 12), children[i]],
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(child: children[i])
+          ],
+        ]);
+      });
+}
+
+Widget _numField(TextEditingController c, String label, {String? suffix, String? helper, Key? key}) => TextField(
+      key: key,
+      controller: c,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: _numberInput,
+      decoration: InputDecoration(labelText: label, suffixText: suffix, helperText: helper, helperMaxLines: 2),
+    );
+
+// ---------- Tính lượng ăn ----------
+
+class _FeedCalcTab extends StatefulWidget {
+  const _FeedCalcTab();
+
+  @override
+  State<_FeedCalcTab> createState() => _FeedCalcTabState();
+}
+
+class _FeedCalcTabState extends State<_FeedCalcTab> with AutomaticKeepAliveClientMixin {
+  final _count = TextEditingController(), _survival = TextEditingController(text: '80');
+  final _weight = TextEditingController(), _temp = TextEditingController(), _oxygen = TextEditingController();
+  String? _species;
+  String? _pondId;
+  bool _sick = false, _molting = false, _weather = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_count, _survival, _weight, _temp, _oxygen]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_count, _survival, _weight, _temp, _oxygen]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _usePond(Pond p) => setState(() {
+        _pondId = p.id;
+        _species = p.species;
+        _count.text = '${p.stocked}';
+        _survival.text = _num(p.survival);
+        _weight.text = _num(p.avgWeight, 2);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final catalog = context.watch<CatalogModel>().catalog!;
+    final feeding = catalog.nutrition.feeding;
+    final ponds =
+        context.watch<PondModel>().ponds.where((p) => !p.harvested && feeding.containsKey(p.species)).toList();
+    if (feeding.isEmpty) {
+      return const PageList(children: [
+        Notice('Máy chủ chưa có bảng khẩu phần cho ăn. Vui lòng thử lại sau hoặc liên hệ chuyên gia.'),
+      ]);
+    }
+    final species = feeding.containsKey(_species) ? _species! : feeding.keys.first;
+    final table = feeding[species]!;
+    final pond = ponds.where((p) => p.id == _pondId).firstOrNull;
+
+    final count = parseNum(_count.text), survival = parseNum(_survival.text), weight = parseNum(_weight.text);
+    final ready = count != null && count >= 1 && weight != null && weight > 0 && survival != null && survival > 0;
+    final plan = ready
+        ? planFeeding(table,
+            count: count.round(),
+            survivalPct: survival.clamp(1, 100).toDouble(),
+            weightG: weight,
+            conditions: FeedConditions(
+              temp: parseNum(_temp.text),
+              oxygen: parseNum(_oxygen.text),
+              sick: _sick,
+              molting: _molting,
+              badWeather: _weather,
+            ))
+        : null;
+
+    return PageList(children: [
+      if (ponds.isNotEmpty) ...[
+        const SectionTitle('Lấy số liệu từ ao của tôi'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final p in ponds)
+            ChoiceChip(label: Text(p.name), selected: p.id == _pondId, onSelected: (_) => _usePond(p)),
+        ]),
+        const SizedBox(height: 14),
+      ],
+      SectionCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SectionTitle('Loài nuôi'),
+          SpeciesPicker(
+            value: species,
+            only: feeding.keys.toSet(),
+            allowUnknown: false,
+            onChanged: (v) => setState(() {
+              _species = v;
+              _pondId = null;
+            }),
+          ),
+        ]),
+      ),
+      SectionCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SectionTitle('Đàn nuôi'),
+          _FieldRow([
+            _numField(_count, 'Số con thả', suffix: 'con', key: const Key('feed-count')),
+            _numField(_survival, 'Tỉ lệ sống ước tính', suffix: '%'),
+          ]),
+          const SizedBox(height: 12),
+          _numField(_weight, 'Cỡ con trung bình',
+              suffix: 'g/con',
+              key: const Key('feed-weight'),
+              helper: 'Cân mẫu 30–50 con, lấy tổng khối lượng (g) chia số con.'),
+        ]),
+      ),
+      SectionCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SectionTitle('Điều kiện ao hôm nay (không bắt buộc)'),
+          _FieldRow([
+            _numField(_temp, 'Nhiệt độ nước', suffix: '°C'),
+            _numField(_oxygen, 'Oxy hoà tan', suffix: 'mg/L'),
+          ]),
+          const SizedBox(height: 4),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Vật nuôi đang bệnh, ăn kém'),
+            value: _sick,
+            onChanged: (v) => setState(() => _sick = v),
+          ),
+          if (table.molt)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Tôm đang lột xác đồng loạt'),
+              value: _molting,
+              onChanged: (v) => setState(() => _molting = v),
+            ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mưa lớn, trời âm u'),
+            value: _weather,
+            onChanged: (v) => setState(() => _weather = v),
+          ),
+        ]),
+      ),
+      if (plan == null)
+        const Notice('Nhập số con thả và cỡ con trung bình để tính lượng thức ăn mỗi ngày.')
+      else
+        _PlanCard(plan: plan, table: table, pond: pond),
+    ]);
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({required this.plan, required this.table, this.pond});
+
+  final FeedPlan plan;
+  final FeedingTable table;
+  final Pond? pond;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = plan.stage;
+    return SectionCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Eyebrow('Lượng thức ăn hôm nay'),
+        if (plan.stop)
+          const Notice('Ngưng cho ăn: oxy quá thấp. Bật sục khí, đo lại oxy rồi mới cho ăn.', tone: NoticeTone.bad)
+        else ...[
+          Text(formatKg(plan.kgPerDay),
+              key: const Key('feed-result'),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: AppColors.brand, height: 1.2)),
+          const SizedBox(height: 4),
+          Text('Chia ${s.meals} cữ, mỗi cữ khoảng ${formatKg(plan.kgPerMeal)}',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ],
+        const SizedBox(height: 12),
+        _InfoLine('Khối lượng đàn ước tính', formatKg(plan.biomassKg)),
+        _InfoLine('Tỉ lệ cho ăn theo bảng', '${_num(s.rate)}% khối lượng thân/ngày'),
+        if (s.feed.isNotEmpty) _InfoLine('Cỡ thức ăn', s.feed),
+        if (s.protein.isNotEmpty) _InfoLine('Độ đạm', s.protein),
+        if (plan.adjusts.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Notice(
+            [
+              'Đã điều chỉnh so với bảng (${formatKg(plan.baseKgPerDay)}/ngày):',
+              for (final a in plan.adjusts) '• ${a.reason}${a.factor > 0 ? ': giảm ${a.percent}%' : ''}',
+              if (plan.factor == minFactor && plan.adjusts.length > 1)
+                '• Giảm tối đa 70% khi nhiều điều kiện xấu cùng lúc.',
+            ].join('\n'),
+            tone: NoticeTone.warn,
+            icon: Icons.tune,
+          ),
+        ],
+        if (table.check.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          const Text('Kiểm tra sức ăn', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(table.check, style: const TextStyle(height: 1.45)),
+        ],
+        if (table.note.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(table.note, style: const TextStyle(height: 1.45, color: AppColors.muted)),
+        ],
+        const SizedBox(height: 10),
+        const Text('Số liệu tham khảo. Luôn điều chỉnh theo sức ăn thực tế và hướng dẫn trên bao thức ăn.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        if (pond != null && !plan.stop) ...[
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () {
+              context.read<PondModel>().addFeed(pond!.id, double.parse(plan.kgPerDay.toStringAsFixed(2)));
+              showSnack(context, 'Đã ghi ${formatKg(plan.kgPerDay)} vào nhật ký ${pond!.name}');
+            },
+            icon: const Icon(Icons.edit_note, size: 20),
+            label: Text('Ghi vào nhật ký ${pond!.name}'),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine(this.label, this.value);
+
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Text.rich(TextSpan(children: [
+          TextSpan(text: '$label: ', style: const TextStyle(color: AppColors.muted)),
+          TextSpan(text: value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ])),
+      );
+}
+
+// ---------- Ao của tôi ----------
+
+class _PondsTab extends StatelessWidget {
+  const _PondsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final ponds = context.watch<PondModel>().ponds;
+    final catalog = context.watch<CatalogModel>().catalog!;
+    return PageList(children: [
+      const Text(
+          'Ghi lượng thức ăn mỗi ngày để biết tổng thức ăn đã dùng và hệ số thức ăn (FCR). Dữ liệu lưu trên máy này.',
+          style: TextStyle(color: AppColors.muted, height: 1.45)),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PondFormScreen())),
+          icon: const Icon(Icons.add, size: 20),
+          label: const Text('Thêm ao'),
+        ),
+      ),
+      const SizedBox(height: 14),
+      if (ponds.isEmpty)
+        const SectionCard(
+          child: Text('Chưa có ao nào. Bấm "Thêm ao" để bắt đầu ghi nhật ký cho ăn.',
+              style: TextStyle(color: AppColors.muted, height: 1.45)),
+        ),
+      for (final p in ponds)
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(
+              [
+                catalog.speciesName(p.species),
+                p.harvested ? 'Đã thu hoạch' : 'Ngày nuôi ${p.daysOfCulture()}',
+                'Đã cho ăn ${formatKg(p.totalFeedKg)}',
+                if (p.fcr != null) 'FCR ${_num(p.fcr!, 2)}',
+              ].join(' · '),
+            ),
+            trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondScreen(pondId: p.id))),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Thêm hoặc sửa ao.
+class PondFormScreen extends StatefulWidget {
+  const PondFormScreen({super.key, this.pond});
+
+  final Pond? pond;
+
+  @override
+  State<PondFormScreen> createState() => _PondFormScreenState();
+}
+
+class _PondFormScreenState extends State<PondFormScreen> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.pond?.name ?? '');
+  late final _stocked = TextEditingController(text: widget.pond == null ? '' : '${widget.pond!.stocked}');
+  late final _initial = TextEditingController(
+      text: widget.pond == null || widget.pond!.initialWeight == 0 ? '' : _num(widget.pond!.initialWeight, 3));
+  late final _survival = TextEditingController(text: widget.pond == null ? '90' : _num(widget.pond!.survival));
+  late String _species = widget.pond?.species ?? '';
+  late DateTime _stockedAt = widget.pond?.stockedAt ?? DateTime.now();
+
+  @override
+  void dispose() {
+    for (final c in [_name, _stocked, _initial, _survival]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _stockedAt.isAfter(now) ? now : _stockedAt,
+      firstDate: DateTime(now.year - 3),
+      lastDate: now,
+    );
+    if (d != null) setState(() => _stockedAt = d);
+  }
+
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    if (_species.isEmpty) {
+      showSnack(context, 'Chọn loài nuôi');
+      return;
+    }
+    final ponds = context.read<PondModel>();
+    final stocked = parseNum(_stocked.text)!.round();
+    final initial = parseNum(_initial.text) ?? 0;
+    final survival = (parseNum(_survival.text) ?? 100).clamp(1, 100).toDouble();
+    final old = widget.pond;
+    if (old == null) {
+      ponds.add(Pond(
+        id: ponds.newId(),
+        name: _name.text.trim(),
+        species: _species,
+        stocked: stocked,
+        stockedAt: _stockedAt,
+        initialWeight: initial,
+        survival: survival,
+      ));
+    } else {
+      ponds.update(old.id, (p) {
+        // Chưa cân mẫu lần nào thì cỡ con hiện tại đi theo cỡ lúc thả.
+        if (p.weighedAt == null) p.avgWeight = initial;
+        p
+          ..name = _name.text.trim()
+          ..species = _species
+          ..stocked = stocked
+          ..stockedAt = _stockedAt
+          ..initialWeight = initial
+          ..survival = survival;
+      });
+    }
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String? positive(String? v) {
+      final n = parseNum(v ?? '');
+      return n == null || n < 1 ? 'Nhập số lớn hơn 0' : null;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.pond == null ? 'Thêm ao' : 'Sửa ao')),
+      body: Form(
+        key: _form,
+        child: PageList(children: [
+          TextFormField(
+            controller: _name,
+            maxLength: 40,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Tên ao *', hintText: 'Ví dụ: Ao số 1'),
+            validator: (v) => (v ?? '').trim().isEmpty ? 'Nhập tên ao' : null,
+          ),
+          const SizedBox(height: 8),
+          const SectionTitle('Loài nuôi *'),
+          SpeciesPicker(value: _species, allowUnknown: false, onChanged: (v) => setState(() => _species = v)),
+          const SizedBox(height: 16),
+          _FieldRow([
+            TextFormField(
+              controller: _stocked,
+              keyboardType: TextInputType.number,
+              inputFormatters: _numberInput,
+              decoration: const InputDecoration(labelText: 'Số con thả *', suffixText: 'con'),
+              validator: positive,
+            ),
+            TextFormField(
+              controller: _survival,
+              keyboardType: TextInputType.number,
+              inputFormatters: _numberInput,
+              decoration: const InputDecoration(labelText: 'Tỉ lệ sống ước tính', suffixText: '%'),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _initial,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: _numberInput,
+            decoration: const InputDecoration(
+                labelText: 'Cỡ con lúc thả (không bắt buộc)',
+                suffixText: 'g/con',
+                helperText: 'Ví dụ tôm post 12: khoảng 0,01 g/con'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _pickDate,
+            icon: const Icon(Icons.event, size: 20),
+            label: Text('Ngày thả: ${_date(_stockedAt)}'),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(onPressed: _save, child: const Text('Lưu')),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Chi tiết một ao: số liệu, gợi ý lượng ăn, ghi thức ăn, cân mẫu, thu hoạch, nhật ký.
+class PondScreen extends StatelessWidget {
+  const PondScreen({super.key, required this.pondId});
+
+  final String pondId;
+
+  Future<void> _addFeed(BuildContext context, Pond p, double? suggestKg) async {
+    final r = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _FieldsDialog(title: 'Ghi thức ăn hôm nay', fields: [
+        _F('Lượng thức ăn', suffix: 'kg', initial: suggestKg == null ? '' : _num(suggestKg, 2), required: true),
+        const _F('Ghi chú (cữ sáng, loại thức ăn…)', number: false),
+      ]),
+    );
+    if (r == null || !context.mounted) return;
+    context.read<PondModel>().addFeed(p.id, parseNum(r[0])!, note: r[1]);
+  }
+
+  Future<void> _weigh(BuildContext context, Pond p) async {
+    final r = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _FieldsDialog(title: 'Cân mẫu', fields: [
+        _F('Cỡ con trung bình', suffix: 'g/con', initial: p.avgWeight > 0 ? _num(p.avgWeight, 2) : '', required: true),
+        _F('Tỉ lệ sống ước tính', suffix: '%', initial: _num(p.survival), required: true),
+      ]),
+    );
+    if (r == null || !context.mounted) return;
+    context.read<PondModel>().update(p.id, (x) {
+      x.avgWeight = parseNum(r[0])!;
+      x.survival = parseNum(r[1])!.clamp(1, 100).toDouble();
+      x.weighedAt = DateTime.now();
+    });
+  }
+
+  Future<void> _harvest(BuildContext context, Pond p) async {
+    final r = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _FieldsDialog(title: 'Thu hoạch', fields: [
+        _F('Sản lượng thu được', suffix: 'kg', initial: p.harvestKg == null ? '' : _num(p.harvestKg!), required: true),
+      ]),
+    );
+    if (r == null || !context.mounted) return;
+    context.read<PondModel>().update(p.id, (x) {
+      x.harvestKg = parseNum(r[0]);
+      x.harvestedAt ??= DateTime.now();
+    });
+  }
+
+  Future<void> _delete(BuildContext context, Pond p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xoá ${p.name}?'),
+        content: const Text('Nhật ký cho ăn của ao này cũng bị xoá, không khôi phục được.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xoá')),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      Navigator.pop(context);
+      context.read<PondModel>().remove(p.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<PondModel>().byId(pondId);
+    if (p == null) return const Scaffold(body: SizedBox.shrink());
+    final catalog = context.watch<CatalogModel>().catalog!;
+    final table = catalog.nutrition.feeding[p.species];
+    final plan = table != null && p.avgWeight > 0 && !p.harvested
+        ? planFeeding(table, count: p.stocked, survivalPct: p.survival, weightG: p.avgWeight)
+        : null;
+    final today = p.fedOn(DateTime.now());
+
+    return Scaffold(
+      appBar: AppBar(title: Text(p.name), actions: [
+        IconButton(
+          tooltip: 'Sửa ao',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondFormScreen(pond: p))),
+        ),
+        IconButton(tooltip: 'Xoá ao', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, p)),
+      ]),
+      body: PageList(children: [
+        SectionCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(catalog.speciesName(p.species), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            _InfoLine(p.harvested ? 'Đã nuôi' : 'Ngày nuôi', '${p.daysOfCulture()} ngày (thả ${_date(p.stockedAt)})'),
+            _InfoLine('Số con thả', '${p.stocked} con · tỉ lệ sống ${_num(p.survival)}%'),
+            _InfoLine(
+                'Cỡ con',
+                p.avgWeight > 0
+                    ? '${_num(p.avgWeight, 2)} g/con${p.weighedAt != null ? ' (cân ${_date(p.weighedAt!)})' : ''}'
+                    : 'chưa cân mẫu'),
+            if (p.avgWeight > 0) _InfoLine('Khối lượng đàn ước tính', formatKg(p.biomassNowKg)),
+            _InfoLine('Tổng thức ăn đã dùng', formatKg(p.totalFeedKg)),
+            if (p.harvested) _InfoLine('Sản lượng thu hoạch', formatKg(p.harvestKg!)),
+            _InfoLine(
+                p.harvested ? 'FCR thực tế' : 'FCR ước tính', p.fcr == null ? 'chưa đủ số liệu' : _num(p.fcr!, 2)),
+          ]),
+        ),
+        if (plan != null)
+          Notice(
+            'Gợi ý theo bảng: ${formatKg(plan.kgPerDay)}/ngày, chia ${plan.stage.meals} cữ (${plan.stage.feed}). '
+            'Hôm nay đã ghi ${formatKg(today)}. Điều chỉnh theo nhiệt độ, oxy ở mục "Tính lượng ăn".',
+            icon: Icons.restaurant_outlined,
+          )
+        else if (!p.harvested && table != null)
+          const Notice('Cân mẫu để app gợi ý lượng thức ăn mỗi ngày.', icon: Icons.scale_outlined),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          if (!p.harvested)
+            FilledButton.icon(
+              onPressed: () => _addFeed(context, p, plan?.kgPerMeal),
+              icon: const Icon(Icons.add, size: 20),
+              label: const Text('Ghi thức ăn'),
+            ),
+          if (!p.harvested)
+            OutlinedButton.icon(
+              onPressed: () => _weigh(context, p),
+              icon: const Icon(Icons.scale_outlined, size: 20),
+              label: const Text('Cân mẫu'),
+            ),
+          OutlinedButton.icon(
+            onPressed: () => _harvest(context, p),
+            icon: const Icon(Icons.inventory_2_outlined, size: 20),
+            label: Text(p.harvested ? 'Sửa sản lượng' : 'Thu hoạch'),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        const SectionTitle('Nhật ký cho ăn'),
+        if (p.feeds.isEmpty)
+          const Text('Chưa ghi lần nào.', style: TextStyle(color: AppColors.muted))
+        else
+          SectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (final (i, f) in p.feeds.take(100).indexed) ...[
+                if (i > 0) const Divider(height: 1),
+                ListTile(
+                  dense: true,
+                  title: Text(formatKg(f.kg), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text([
+                    '${_date(f.date)} ${_time(f.date)}',
+                    if (f.note.isNotEmpty) f.note,
+                  ].join(' · ')),
+                  trailing: IconButton(
+                    tooltip: 'Xoá dòng này',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => context.read<PondModel>().removeFeed(p.id, f),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+class _F {
+  const _F(this.label, {this.suffix, this.initial = '', this.required = false, this.number = true});
+
+  final String label;
+  final String? suffix;
+  final String initial;
+  final bool required, number;
+}
+
+/// Hộp thoại nhập vài ô. Tự giữ và giải phóng các ô nhập (đóng hộp thoại vẫn còn hiệu ứng dùng chúng).
+class _FieldsDialog extends StatefulWidget {
+  const _FieldsDialog({required this.title, required this.fields});
+
+  final String title;
+  final List<_F> fields;
+
+  @override
+  State<_FieldsDialog> createState() => _FieldsDialogState();
+}
+
+class _FieldsDialogState extends State<_FieldsDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _c = [for (final f in widget.fields) TextEditingController(text: f.initial)];
+
+  @override
+  void dispose() {
+    for (final c in _c) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final (i, f) in widget.fields.indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                TextFormField(
+                  controller: _c[i],
+                  autofocus: i == 0,
+                  keyboardType: f.number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+                  inputFormatters: f.number ? _numberInput : null,
+                  decoration: InputDecoration(labelText: f.label, suffixText: f.suffix),
+                  validator: (v) {
+                    if (!f.number) return null;
+                    final n = parseNum(v ?? '');
+                    if (n == null) return f.required ? 'Nhập số' : null;
+                    return n <= 0 ? 'Nhập số lớn hơn 0' : null;
+                  },
+                ),
+              ],
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: () {
+              if (_form.currentState!.validate()) Navigator.pop(context, [for (final c in _c) c.text.trim()]);
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      );
+}
+
+// ---------- Cẩm nang ----------
+
+class _GuidesTab extends StatefulWidget {
+  const _GuidesTab();
+
+  @override
+  State<_GuidesTab> createState() => _GuidesTabState();
+}
+
+class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMixin {
+  String _species = ''; // rỗng = tất cả
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final catalog = context.watch<CatalogModel>().catalog!;
+    final n = catalog.nutrition;
+    final ids = <String>{...n.feeding.keys, for (final g in n.guides) ...g.species};
+    final speciesIds = [for (final g in catalog.groups) ...g.species.where(ids.contains)];
+    final guides = n.guides.where((g) => _species.isEmpty || g.appliesTo(_species)).toList();
+    final table = n.feeding[_species];
+
+    return PageList(children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        ChoiceChip(
+            label: const Text('Tất cả'), selected: _species.isEmpty, onSelected: (_) => setState(() => _species = '')),
+        for (final s in speciesIds)
+          ChoiceChip(
+              label: Text(catalog.speciesName(s)),
+              selected: _species == s,
+              onSelected: (_) => setState(() => _species = s)),
+      ]),
+      const SizedBox(height: 14),
+      if (table != null) _FeedingTableCard(name: catalog.speciesName(_species), table: table),
+      if (guides.isEmpty)
+        const Text('Chưa có bài nào. Chuyên gia đang biên soạn.', style: TextStyle(color: AppColors.muted)),
+      for (final g in guides)
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            leading: const Icon(Icons.menu_book_outlined, color: AppColors.brand),
+            title: Text(g.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: g.summary.isEmpty ? null : Text(g.summary, maxLines: 2, overflow: TextOverflow.ellipsis),
+            trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuideScreen(guide: g))),
+          ),
+        ),
+    ]);
+  }
+}
+
+class _FeedingTableCard extends StatelessWidget {
+  const _FeedingTableCard({required this.name, required this.table});
+
+  final String name;
+  final FeedingTable table;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SectionTitle('Bảng khẩu phần: $name'),
+          Text(
+              'Ăn mạnh ở ${_num(table.tempMin)}–${_num(table.tempMax)}°C. Lượng ăn tính theo % khối lượng đàn mỗi ngày.',
+              style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4)),
+          const SizedBox(height: 8),
+          for (final (i, s) in table.stages.indexed) ...[
+            if (i > 0) const Divider(height: 14),
+            Text(
+              i == 0
+                  ? 'Dưới ${_num(s.upTo)} g/con'
+                  : i == table.stages.length - 1 && s.upTo >= 9999
+                      ? 'Trên ${_num(table.stages[i - 1].upTo)} g/con'
+                      : '${_num(table.stages[i - 1].upTo)}–${_num(s.upTo)} g/con',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text([
+              '${_num(s.rate)}%/ngày',
+              '${s.meals} cữ',
+              if (s.feed.isNotEmpty) s.feed,
+              if (s.protein.isNotEmpty) 'đạm ${s.protein}',
+            ].join(' · ')),
+          ],
+          if (table.note.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(table.note, style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4)),
+          ],
+        ]),
+      );
+}
+
+class GuideScreen extends StatelessWidget {
+  const GuideScreen({super.key, required this.guide});
+
+  final NutritionGuide guide;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = context.watch<CatalogModel>().catalog!;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cẩm nang dinh dưỡng')),
+      body: PageList(children: [
+        Text(guide.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
+        const SizedBox(height: 6),
+        Text(
+            guide.species.isEmpty
+                ? 'Dùng cho mọi loài'
+                : 'Dành cho: ${guide.species.map(catalog.speciesName).join(', ')}',
+            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+        const SizedBox(height: 14),
+        if (guide.images.isNotEmpty) AutoGallery(images: guide.images),
+        if (guide.summary.isNotEmpty) ...[
+          Text(guide.summary, style: const TextStyle(fontSize: 15, height: 1.5)),
+          const SizedBox(height: 14),
+        ],
+        SectionCard(child: BulletList(guide.points)),
+        const ContactExpertButton(topic: 'Hỏi về dinh dưỡng, cách cho ăn'),
+      ]),
+    );
+  }
+}
+
+// ---------- Hỏi AI ----------
+
+class _QA {
+  _QA(this.question, this.species);
+
+  final String question, species;
+  NutritionAnswer? answer;
+  String? error;
+}
+
+class _AskTab extends StatefulWidget {
+  const _AskTab();
+
+  @override
+  State<_AskTab> createState() => _AskTabState();
+}
+
+class _AskTabState extends State<_AskTab> with AutomaticKeepAliveClientMixin {
+  final _q = TextEditingController();
+  final List<_QA> _history = [];
+
+  /// Thẻ trả lời mới nhất: tự cuộn tới sau khi gửi (trên điện thoại thẻ nằm dưới khung nhìn).
+  final _latest = GlobalKey();
+  String _species = '';
+  bool _sending = false;
+
+  static const _samples = [
+    'Tôm 30 ngày tuổi cho ăn mấy cữ một ngày?',
+    'Trời mưa nên giảm thức ăn bao nhiêu?',
+    'Cách trộn vitamin C vào thức ăn?',
+    'Cá bỏ ăn sau khi thay nước thì làm sao?',
+  ];
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _q.text.trim();
+    if (text.length < 5) {
+      showSnack(context, 'Nhập câu hỏi rõ hơn một chút');
+      return;
+    }
+    final qa = _QA(text, _species);
+    setState(() {
+      _history.insert(0, qa);
+      _sending = true;
+      _q.clear();
+    });
+    FocusScope.of(context).unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _latest.currentContext;
+      if (c != null && c.mounted) {
+        Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+      }
+    });
+    await _ask(qa);
+  }
+
+  /// Gửi câu hỏi (lần đầu hoặc bấm "Thử lại" khi lỗi mạng). Kết quả ghi vào chính thẻ đó.
+  Future<void> _ask(_QA qa) async {
+    setState(() {
+      _sending = true;
+      qa.error = null;
+    });
+    try {
+      qa.answer = await context
+          .read<ApiClient>()
+          .askNutrition(question: qa.question, species: qa.species, region: context.read<ProfileModel>().region);
+    } on ApiException catch (e) {
+      qa.error = e.message;
+    }
+    if (mounted) setState(() => _sending = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final aiEnabled = context.select<CatalogModel, bool>((m) => m.catalog?.aiEnabled ?? false);
+    if (!aiEnabled) {
+      return const PageList(children: [
+        Notice('Chức năng hỏi AI chưa bật trên máy chủ. Bạn có thể đọc Cẩm nang hoặc hỏi trực tiếp chuyên gia.'),
+        ContactExpertButton(topic: 'Hỏi về dinh dưỡng, cách cho ăn', filled: true),
+      ]);
+    }
+    return PageList(children: [
+      const SectionTitle('Loài nuôi'),
+      SpeciesPicker(value: _species, onChanged: (v) => setState(() => _species = v)),
+      const SizedBox(height: 14),
+      TextField(
+        key: const Key('ask-input'),
+        controller: _q,
+        minLines: 2,
+        maxLines: 5,
+        maxLength: 500,
+        textInputAction: TextInputAction.newline,
+        decoration: InputDecoration(
+          labelText: 'Câu hỏi về thức ăn, cách cho ăn',
+          hintText: 'Gõ hoặc bấm micro để nói',
+          suffixIcon: Padding(padding: const EdgeInsets.all(6), child: VoiceInputButton(controller: _q)),
+        ),
+      ),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final s in _samples) ActionChip(label: Text(s), onPressed: () => _q.text = s),
+      ]),
+      const SizedBox(height: 14),
+      FilledButton.icon(
+        key: const Key('ask-send'),
+        onPressed: _sending ? null : _send,
+        icon: _sending
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.send, size: 18),
+        label: Text(_sending ? 'AI đang trả lời…' : 'Hỏi AI'),
+      ),
+      const SizedBox(height: 6),
+      const Text('AI trả lời dựa trên cẩm nang của chuyên gia, chỉ mang tính tham khảo.',
+          style: TextStyle(fontSize: 12, color: AppColors.muted)),
+      const SizedBox(height: 16),
+      for (final (i, qa) in _history.indexed)
+        _AnswerCard(qa, key: i == 0 ? _latest : ObjectKey(qa), onRetry: _sending ? null : () => _ask(qa)),
+    ]);
+  }
+}
+
+class _AnswerCard extends StatelessWidget {
+  const _AnswerCard(this.qa, {super.key, this.onRetry});
+
+  final _QA qa;
+
+  /// Null khi đang gửi câu khác (tránh gửi chồng).
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = qa.answer;
+    return SectionCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(qa.question, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.4)),
+        const SizedBox(height: 10),
+        if (qa.error != null) ...[
+          Notice(qa.error!, tone: NoticeTone.bad),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Thử lại'),
+          ),
+        ] else if (a == null)
+          const LinearProgressIndicator()
+        else ...[
+          Text(a.answer, style: const TextStyle(height: 1.5)),
+          if (a.tips.isNotEmpty) ...[const SizedBox(height: 10), BulletList(a.tips)],
+          if (a.askExpert) ...[
+            const SizedBox(height: 12),
+            const Notice('Nên hỏi thêm chuyên gia để được hướng dẫn cụ thể.', tone: NoticeTone.warn),
+            ContactExpertButton(topic: qa.question),
+          ],
+        ],
+      ]),
+    );
+  }
+}

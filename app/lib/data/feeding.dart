@@ -1,0 +1,237 @@
+// Tính lượng thức ăn và hệ số thức ăn (FCR). Chạy trên máy, không cần mạng (bảng khẩu phần đã có trong catalog).
+//
+// Quy tắc điều chỉnh khớp với bài "Giảm ăn khi thời tiết, môi trường thay đổi" trong cẩm nang gốc ở máy chủ.
+
+import 'models.dart';
+
+/// Điều kiện ao lúc cho ăn. Bỏ trống nhiệt độ / oxy nghĩa là không đo.
+class FeedConditions {
+  const FeedConditions({this.temp, this.oxygen, this.sick = false, this.molting = false, this.badWeather = false});
+
+  final double? temp, oxygen;
+  final bool sick, molting, badWeather;
+}
+
+/// Một lý do điều chỉnh lượng ăn, ví dụ "Nước lạnh: giảm 30%".
+class FeedAdjust {
+  const FeedAdjust(this.reason, this.factor);
+
+  final String reason;
+  final double factor;
+
+  int get percent => ((1 - factor) * 100).round();
+}
+
+class FeedPlan {
+  const FeedPlan({
+    required this.biomassKg,
+    required this.stage,
+    required this.baseKgPerDay,
+    required this.adjusts,
+    required this.factor,
+  });
+
+  /// Khối lượng đàn ước tính (kg).
+  final double biomassKg;
+  final FeedingStage stage;
+
+  /// Lượng ăn theo bảng, chưa điều chỉnh.
+  final double baseKgPerDay;
+  final List<FeedAdjust> adjusts;
+
+  /// Hệ số nhân sau mọi điều chỉnh (0 = ngưng cho ăn).
+  final double factor;
+
+  bool get stop => factor == 0;
+  double get kgPerDay => baseKgPerDay * factor;
+  double get kgPerMeal => kgPerDay / stage.meals;
+}
+
+/// Giảm tối đa 70% khi nhiều điều kiện xấu cùng lúc (trừ trường hợp phải ngưng cho ăn).
+const minFactor = 0.3;
+
+/// Khối lượng đàn (kg) = số con thả × tỉ lệ sống × cỡ con.
+double biomassKg({required int count, required double survivalPct, required double weightG}) =>
+    count * (survivalPct.clamp(0, 100) / 100) * weightG / 1000;
+
+List<FeedAdjust> feedAdjustments(FeedingTable t, FeedConditions c) {
+  final out = <FeedAdjust>[];
+  final temp = c.temp, oxy = c.oxygen;
+  String n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  if (oxy != null && oxy < 3) {
+    out.add(const FeedAdjust('Oxy dưới 3 mg/L: ngưng cho ăn, sục khí ngay', 0));
+  } else if (oxy != null && oxy < 4) {
+    out.add(const FeedAdjust('Oxy thấp (dưới 4 mg/L)', 0.7));
+  }
+  if (temp != null) {
+    if (temp < t.tempMin - 4) {
+      out.add(FeedAdjust('Nước rất lạnh (dưới ${n(t.tempMin - 4)}°C)', 0.5));
+    } else if (temp < t.tempMin) {
+      out.add(FeedAdjust('Nước lạnh (dưới ${n(t.tempMin)}°C)', 0.7));
+    } else if (temp > t.tempMax + 2) {
+      out.add(FeedAdjust('Nước rất nóng (trên ${n(t.tempMax + 2)}°C), cho ăn lúc mát', 0.6));
+    } else if (temp > t.tempMax) {
+      out.add(FeedAdjust('Nước nóng (trên ${n(t.tempMax)}°C)', 0.8));
+    }
+  }
+  if (c.sick) out.add(const FeedAdjust('Đang bệnh: giảm theo phác đồ (xem thư viện bệnh)', 0.6));
+  if (c.molting && t.molt) out.add(const FeedAdjust('Tôm lột xác đồng loạt', 0.8));
+  if (c.badWeather) out.add(const FeedAdjust('Mưa lớn, trời âm u', 0.8));
+  return out;
+}
+
+FeedPlan planFeeding(
+  FeedingTable table, {
+  required int count,
+  required double survivalPct,
+  required double weightG,
+  FeedConditions conditions = const FeedConditions(),
+}) {
+  final biomass = biomassKg(count: count, survivalPct: survivalPct, weightG: weightG);
+  final stage = table.stageFor(weightG);
+  final adjusts = feedAdjustments(table, conditions);
+  var factor = adjusts.fold(1.0, (f, a) => f * a.factor);
+  if (factor > 0 && factor < minFactor) factor = minFactor;
+  return FeedPlan(
+    biomassKg: biomass,
+    stage: stage,
+    baseKgPerDay: biomass * stage.rate / 100,
+    adjusts: adjusts,
+    factor: factor,
+  );
+}
+
+/// Hiển thị khối lượng thức ăn: dưới 1 kg thì ra gam, còn lại 1 chữ số thập phân (trên 100 kg thì số nguyên).
+String formatKg(double kg) {
+  if (kg <= 0) return '0 kg';
+  if (kg < 1) return '${(kg * 1000).round()} g';
+  final s = kg >= 100 ? kg.round().toString() : kg.toStringAsFixed(1).replaceAll('.', ',');
+  return '${s.endsWith(',0') ? s.substring(0, s.length - 2) : s} kg';
+}
+
+/// Số thực từ ô nhập: chấp nhận dấu phẩy thập phân và dấu chấm ngăn cách hàng nghìn ("1.200" = 1200).
+double? parseNum(String v) {
+  var s = v.trim().replaceAll(' ', '');
+  if (s.isEmpty) return null;
+  if (s.contains(',')) {
+    s = s.replaceAll('.', '').replaceAll(',', '.');
+  } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(s)) {
+    s = s.replaceAll('.', '');
+  }
+  return double.tryParse(s);
+}
+
+// ---------- Ao nuôi và nhật ký cho ăn (lưu trên máy) ----------
+
+class FeedLog {
+  const FeedLog({required this.date, required this.kg, this.note = ''});
+
+  final DateTime date;
+  final double kg;
+  final String note;
+
+  Map<String, dynamic> toJson() => {'date': date.toIso8601String(), 'kg': kg, 'note': note};
+
+  factory FeedLog.fromJson(Map<String, dynamic> j) => FeedLog(
+        date: DateTime.tryParse('${j['date']}') ?? DateTime.now(),
+        kg: j['kg'] is num ? (j['kg'] as num).toDouble() : 0,
+        note: '${j['note'] ?? ''}',
+      );
+}
+
+class Pond {
+  Pond({
+    required this.id,
+    required this.name,
+    required this.species,
+    required this.stocked,
+    required this.stockedAt,
+    this.initialWeight = 0,
+    this.survival = 100,
+    double? avgWeight,
+    this.weighedAt,
+    List<FeedLog>? feeds,
+    this.harvestKg,
+    this.harvestedAt,
+  })  : avgWeight = avgWeight ?? initialWeight,
+        feeds = feeds ?? [];
+
+  final String id;
+  String name, species;
+
+  /// Số con thả.
+  int stocked;
+  DateTime stockedAt;
+
+  /// Cỡ con lúc thả (g/con), để tính phần khối lượng tăng thêm.
+  double initialWeight;
+
+  /// Tỉ lệ sống ước tính (%) và cỡ con lần cân mẫu gần nhất (g/con).
+  double survival, avgWeight;
+  DateTime? weighedAt;
+  final List<FeedLog> feeds;
+  double? harvestKg;
+  DateTime? harvestedAt;
+
+  bool get harvested => harvestKg != null;
+  double get totalFeedKg => feeds.fold(0, (s, f) => s + f.kg);
+
+  /// Ngày nuôi tính tới hôm nay (hoặc tới ngày thu hoạch).
+  int daysOfCulture([DateTime? now]) {
+    final end = harvestedAt ?? now ?? DateTime.now();
+    final d =
+        DateTime(end.year, end.month, end.day).difference(DateTime(stockedAt.year, stockedAt.month, stockedAt.day));
+    return d.inDays + 1;
+  }
+
+  double get initialBiomassKg => stocked * initialWeight / 1000;
+  double get biomassNowKg => biomassKg(count: stocked, survivalPct: survival, weightG: avgWeight);
+
+  /// FCR = tổng thức ăn ÷ khối lượng tăng thêm. Đã thu hoạch thì dùng sản lượng thực, chưa thì dùng ước tính.
+  double? get fcr {
+    final gain = (harvestKg ?? biomassNowKg) - initialBiomassKg;
+    if (gain <= 0 || totalFeedKg <= 0) return null;
+    return totalFeedKg / gain;
+  }
+
+  /// Lượng đã ghi trong ngày [day].
+  double fedOn(DateTime day) => feeds
+      .where((f) => f.date.year == day.year && f.date.month == day.month && f.date.day == day.day)
+      .fold(0, (s, f) => s + f.kg);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'species': species,
+        'stocked': stocked,
+        'stockedAt': stockedAt.toIso8601String(),
+        'initialWeight': initialWeight,
+        'survival': survival,
+        'avgWeight': avgWeight,
+        'weighedAt': weighedAt?.toIso8601String(),
+        'feeds': feeds.map((f) => f.toJson()).toList(),
+        'harvestKg': harvestKg,
+        'harvestedAt': harvestedAt?.toIso8601String(),
+      };
+
+  factory Pond.fromJson(Map<String, dynamic> j) {
+    double d(Object? v, double def) => v is num ? v.toDouble() : def;
+    return Pond(
+      id: '${j['id']}',
+      name: '${j['name'] ?? ''}',
+      species: '${j['species'] ?? ''}',
+      stocked: j['stocked'] is num ? (j['stocked'] as num).round() : 0,
+      stockedAt: DateTime.tryParse('${j['stockedAt']}') ?? DateTime.now(),
+      initialWeight: d(j['initialWeight'], 0),
+      survival: d(j['survival'], 100),
+      avgWeight: d(j['avgWeight'], d(j['initialWeight'], 0)),
+      weighedAt: DateTime.tryParse('${j['weighedAt']}'),
+      feeds: (j['feeds'] is List ? j['feeds'] as List : const [])
+          .whereType<Map>()
+          .map((e) => FeedLog.fromJson(e.cast<String, dynamic>()))
+          .toList(),
+      harvestKg: j['harvestKg'] is num ? (j['harvestKg'] as num).toDouble() : null,
+      harvestedAt: DateTime.tryParse('${j['harvestedAt']}'),
+    );
+  }
+}

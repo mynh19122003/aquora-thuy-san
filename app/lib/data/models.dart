@@ -149,6 +149,7 @@ class Catalog {
     this.contact = const ContactInfo(),
     this.labThreshold = 60,
     this.galleries = const {},
+    this.nutrition = const NutritionData(),
   })  : productById = {for (final p in products) p.id: p},
         diseaseById = {for (final d in diseases) d.id: d};
 
@@ -168,6 +169,9 @@ class Catalog {
 
   /// Bộ ảnh chạy theo màn: 'home', 'diagnose', 'water'. Chuyên gia tải ảnh lên trong trang quản trị.
   final Map<String, List<MediaImage>> galleries;
+
+  /// Bảng khẩu phần cho ăn và cẩm nang dinh dưỡng (chuyên gia sửa trong trang quản trị).
+  final NutritionData nutrition;
   final Map<String, Product> productById;
   final Map<String, Disease> diseaseById;
 
@@ -198,6 +202,7 @@ class Catalog {
       contact: ContactInfo.fromJson(_map(j['contact'])),
       labThreshold: j['labThreshold'] is num ? (j['labThreshold'] as num).round() : 60,
       galleries: _map(j['galleries']).map((k, v) => MapEntry(k, _images(v))),
+      nutrition: NutritionData.fromJson(_map(j['nutrition'])),
     );
   }
 
@@ -213,6 +218,122 @@ class Catalog {
         const SpeciesGroup(id: 'oc', name: 'Ốc', subgroups: [Subgroup(id: 'oc', name: 'Ốc', species: [])]),
         const SpeciesGroup(id: 'ech', name: 'Ếch', subgroups: [Subgroup(id: 'ech', name: 'Ếch', species: [])]),
       ];
+}
+
+// ---------- Dinh dưỡng ----------
+
+double _double(Object? v) => v is num ? v.toDouble() : double.tryParse('$v'.replaceAll(',', '.')) ?? 0;
+
+/// Một mức trong bảng khẩu phần: áp dụng cho con có cỡ tới [upTo] gam.
+class FeedingStage {
+  const FeedingStage({required this.upTo, required this.rate, required this.meals, this.feed = '', this.protein = ''});
+
+  final double upTo;
+
+  /// % khối lượng thân mỗi ngày.
+  final double rate;
+  final int meals;
+  final String feed, protein;
+
+  factory FeedingStage.fromJson(Map<String, dynamic> j) => FeedingStage(
+        upTo: _double(j['upTo']),
+        rate: _double(j['rate']),
+        meals: _int(j['meals']).clamp(1, 8).toInt(),
+        feed: _str(j['feed']),
+        protein: _str(j['protein']),
+      );
+}
+
+/// Bảng khẩu phần của một loài.
+class FeedingTable {
+  const FeedingTable(
+      {required this.stages, this.tempMin = 26, this.tempMax = 32, this.molt = false, this.check = '', this.note = ''});
+
+  final List<FeedingStage> stages;
+
+  /// Khoảng nhiệt độ ăn mạnh (°C).
+  final double tempMin, tempMax;
+
+  /// Loài có lột xác (tôm): có lựa chọn "đang lột xác".
+  final bool molt;
+  final String check, note;
+
+  /// Mức áp dụng cho con nặng [weightG] gam (lớn hơn mức cuối thì dùng mức cuối).
+  FeedingStage stageFor(double weightG) => stages.firstWhere((s) => weightG <= s.upTo, orElse: () => stages.last);
+
+  factory FeedingTable.fromJson(Map<String, dynamic> j) {
+    final t = j['temp'] is List ? (j['temp'] as List) : const [];
+    final stages = _maps(j['stages']).map(FeedingStage.fromJson).where((s) => s.upTo > 0 && s.rate > 0).toList()
+      ..sort((a, b) => a.upTo.compareTo(b.upTo));
+    return FeedingTable(
+      stages: stages,
+      tempMin: t.length == 2 ? _double(t[0]) : 26,
+      tempMax: t.length == 2 ? _double(t[1]) : 32,
+      molt: j['molt'] == true,
+      check: _str(j['check']),
+      note: _str(j['note']),
+    );
+  }
+}
+
+/// Một bài trong cẩm nang dinh dưỡng.
+class NutritionGuide {
+  const NutritionGuide(
+      {required this.id,
+      required this.title,
+      this.species = const [],
+      this.summary = '',
+      this.points = const [],
+      this.images = const []});
+
+  final String id, title, summary;
+
+  /// Rỗng: dùng cho mọi loài.
+  final List<String> species;
+  final List<String> points;
+  final List<MediaImage> images;
+
+  bool appliesTo(String speciesId) => species.isEmpty || species.contains(speciesId);
+
+  factory NutritionGuide.fromJson(Map<String, dynamic> j) => NutritionGuide(
+        id: _str(j['id']),
+        title: _str(j['title']),
+        species: _strings(j['species']),
+        summary: _str(j['summary']),
+        points: _strings(j['points']),
+        images: _images(j['images']),
+      );
+}
+
+class NutritionData {
+  const NutritionData({this.feeding = const {}, this.guides = const []});
+
+  final Map<String, FeedingTable> feeding;
+  final List<NutritionGuide> guides;
+
+  factory NutritionData.fromJson(Map<String, dynamic> j) => NutritionData(
+        feeding: {
+          for (final e in _map(j['feeding']).entries)
+            if (FeedingTable.fromJson(_map(e.value)).stages.isNotEmpty) e.key: FeedingTable.fromJson(_map(e.value)),
+        },
+        guides: _maps(j['guides']).map(NutritionGuide.fromJson).where((g) => g.title.isNotEmpty).toList(),
+      );
+}
+
+/// AI trả lời câu hỏi dinh dưỡng.
+class NutritionAnswer {
+  const NutritionAnswer({required this.answer, this.tips = const [], this.askExpert = false, this.id = ''});
+
+  final String id, answer;
+  final List<String> tips;
+  final bool askExpert;
+
+  factory NutritionAnswer.fromJson(Map<String, dynamic> j) => NutritionAnswer(
+        id: _str(j['id']),
+        answer: _str(j['answer']),
+        tips: _strings(j['tips']),
+        askExpert: j['askExpert'] == true,
+      );
 }
 
 // ---------- Chẩn đoán bệnh ----------

@@ -48,7 +48,7 @@
     </form>
   </div>
   <div id="app" hidden>
-    <div class="filters"><button class="chip active" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button><button class="chip" data-tab="staff" id="stafftab" hidden>Quản trị viên</button></div>
+    <div class="filters"><button class="chip active" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button><button class="chip" data-tab="nutrition">Dinh dưỡng</button><button class="chip" data-tab="staff" id="stafftab" hidden>Quản trị viên</button></div>
     <div class="small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">
       <span>Đang đăng nhập: <b id="who"></b> <span class="muted" id="whorole"></span> · nhật ký ghi tên này</span>
       <button class="chip" type="button" id="accbtn">Tài khoản của tôi</button>
@@ -68,7 +68,23 @@
     </form>
     <div class="table-wrap" id="tablewrap"><table class="param-table" id="table"></table></div>
     <div id="lib" hidden></div>
+    <div id="nutri" hidden></div>
   </div>
+  <dialog id="gddlg" style="border:0;border-radius:16px;padding:20px;max-width:720px;width:94vw">
+    <form id="gdform" style="display:grid;gap:10px">
+      <strong id="gdtitle">Bài cẩm nang</strong>
+      <label class="small">Tiêu đề *<input id="gdname" maxlength="120" required></label>
+      <div class="small"><b>Dành cho loài</b> <span class="muted">(không chọn = mọi loài)</span><div id="gdspecies" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px"></div></div>
+      <label class="small">Tóm tắt<textarea id="gdsummary" rows="2" maxlength="1000"></textarea></label>
+      <label class="small">Nội dung * (mỗi dòng một ý)<textarea id="gdpoints" rows="8"></textarea></label>
+      <div class="small"><b>Ảnh minh hoạ</b><div id="gdimages" class="imgs"></div><input type="file" id="gdfile" accept="image/*" multiple></div>
+      <label class="small"><input type="checkbox" id="gdhidden"> Ẩn bài này khỏi app và khỏi AI</label>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" type="button" id="gdcancel" style="background:transparent;color:inherit">Huỷ</button>
+        <button class="btn" type="submit">Lưu</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dzdlg" style="border:0;border-radius:16px;padding:20px;max-width:760px;width:94vw">
     <form id="dzform" method="dialog" style="display:grid;gap:10px">
       <strong id="dztitle">Sửa bệnh</strong>
@@ -188,7 +204,7 @@
     // Người trước có thể đang ở tab khác (kể cả tab chỉ chủ mới thấy): luôn về tab đầu, xoá nội dung cũ.
     tab = "leads";
     document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-    document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("table").innerHTML = "";
+    document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("table").innerHTML = "";
     document.getElementById("auth").hidden = true;
     document.getElementById("app").hidden = false;
     if (user.mustChangePassword) openAccount(); else load();
@@ -530,13 +546,100 @@
     dzdlg.close(); diseaseNames = null; toast("Đã lưu. App và AI dùng bản mới ngay."); renderLibrary();
   });
 
+  // ---------- Dinh dưỡng: bảng khẩu phần, cẩm nang, câu hỏi người nuôi gửi AI ----------
+  let nutri = null;
+  const stageLines = (st) => st.map((x) => `${x.upTo} | ${x.rate} | ${x.meals} | ${x.feed} | ${x.protein}`).join("\n");
+  async function renderNutrition() {
+    const [r, q] = await Promise.all([api("/api/admin/nutrition"), api("/api/admin/nutrition/questions")]);
+    if (!r.ok) return;
+    nutri = await r.json();
+    const questions = q.ok ? await q.json() : [];
+    const sp = (id) => esc(nutri.species[id] || id);
+    const time = (s) => new Date(s).toLocaleString("vi-VN");
+    document.getElementById("nutri").innerHTML = `
+      <h2 style="margin:20px 0 6px">Bảng khẩu phần cho ăn</h2>
+      <p class="small muted">App dùng bảng này để tính lượng thức ăn mỗi ngày theo cỡ con. Mỗi dòng: <b>cỡ con tới (g/con) | % khối lượng thân mỗi ngày | số cữ | cỡ thức ăn | độ đạm</b>, cỡ con tăng dần. Lưu xong app và AI dùng ngay.</p>
+      ${Object.entries(nutri.feeding).map(([id, f]) => `<details style="border:1px solid #e5e2db;border-radius:14px;padding:10px 12px;margin:8px 0">
+        <summary><b>${sp(id)}</b> <span class="small muted">· ${f.stages.length} mức${f.updatedBy ? ` · sửa: ${esc(f.updatedBy)}` : ""}</span></summary>
+        <div style="display:grid;gap:8px;margin-top:10px" data-feed="${esc(id)}">
+          <div class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Nhiệt độ ăn mạnh (°C)
+            <input data-f="t0" type="number" step="0.5" value="${f.temp[0]}" style="width:80px"> –
+            <input data-f="t1" type="number" step="0.5" value="${f.temp[1]}" style="width:80px">
+            <label><input data-f="molt" type="checkbox" ${f.molt ? "checked" : ""}> Có lột xác (tôm)</label></div>
+          <textarea data-f="stages" rows="${f.stages.length + 1}" style="font-family:ui-monospace,monospace;font-size:13px">${esc(stageLines(f.stages))}</textarea>
+          <label class="small">Cách kiểm tra sức ăn<textarea data-f="check" rows="2" maxlength="500">${esc(f.check || "")}</textarea></label>
+          <label class="small">Lưu ý riêng<textarea data-f="note" rows="2" maxlength="500">${esc(f.note || "")}</textarea></label>
+          <button class="btn" type="button" data-feedsave="${esc(id)}" style="justify-self:start">Lưu bảng ${sp(id)}</button>
+        </div></details>`).join("")}
+      <h2 style="margin:24px 0 6px">Cẩm nang dinh dưỡng</h2>
+      <p class="small muted">Bài hiện trong app (mục Dinh dưỡng → Cẩm nang) và được AI dùng khi trả lời người nuôi.</p>
+      <button class="btn" type="button" id="gdnew">+ Thêm bài</button>
+      <div class="table-wrap"><table class="param-table"><thead><tr><th>Bài</th><th>Loài</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+      ${nutri.guides.map((g) => `<tr><td><b>${esc(g.title)}</b>${g.updatedAt ? ' <span title="Đã sửa">✎</span>' : ""}<br><span class="small muted">${esc(g.summary || "")}</span></td>
+        <td class="small">${g.species.length ? g.species.map(sp).join(", ") : "Mọi loài"}</td>
+        <td class="small">${g.hidden ? "Đang ẩn" : "Hiển thị"}${g.updatedBy ? `<br><span class="muted">Sửa: ${esc(g.updatedBy)}</span>` : ""}</td>
+        <td><button class="chip" type="button" data-gdedit="${esc(g.id)}">Sửa</button></td></tr>`).join("")}</tbody></table></div>
+      <h2 style="margin:24px 0 6px">Người nuôi hỏi AI về dinh dưỡng</h2>
+      <p class="small muted">Xem AI trả lời gì để chỉnh cẩm nang cho đúng. Câu có dấu ⚑ là AI khuyên hỏi thêm chuyên gia.</p>
+      <div class="table-wrap"><table class="param-table"><thead><tr><th>Thời gian</th><th>Câu hỏi</th><th>AI trả lời</th></tr></thead><tbody>
+      ${questions.length ? questions.map((x) => `<tr><td class="small">${time(x.createdAt)}<br><span class="muted">${x.species ? sp(x.species) : "Không rõ loài"}${x.region ? ` · ${esc(x.region)}` : ""}</span></td>
+        <td style="max-width:280px">${x.askExpert ? "⚑ " : ""}${esc(x.question)}</td>
+        <td class="small" style="max-width:420px">${esc(x.answer)}${x.tips && x.tips.length ? `<ul style="margin:4px 0 0 16px">${x.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.ai ? `<div class="muted">${esc(x.ai.model)} · ${esc(x.ai.promptVersion || "")}</div>` : ""}</td></tr>`).join("") : '<tr><td colspan="3" class="muted">Chưa có câu hỏi nào.</td></tr>'}</tbody></table></div>`;
+  }
+  document.getElementById("nutri").addEventListener("click", async (e) => {
+    const t = e.target;
+    if (t.id === "gdnew") return openGuide(null);
+    if (t.dataset.gdedit) return openGuide(t.dataset.gdedit);
+    if (!t.dataset.feedsave) return;
+    const box = t.closest("[data-feed]");
+    const v = (f) => box.querySelector(`[data-f="${f}"]`);
+    const body = { temp: [Number(v("t0").value), Number(v("t1").value)], molt: v("molt").checked, stages: v("stages").value, check: v("check").value, note: v("note").value };
+    const r = await api(`/api/admin/nutrition/feeding/${encodeURIComponent(t.dataset.feedsave)}`, { method: "PUT", body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    toast(r.ok ? "Đã lưu bảng khẩu phần. App dùng bản mới ngay." : d.error || "Lưu thất bại");
+    if (r.ok) renderNutrition();
+  });
+
+  let gdEditing = null, gdImages = [];
+  const gddlg = document.getElementById("gddlg");
+  function openGuide(id) {
+    const g = id ? nutri.guides.find((x) => x.id === id) : { species: [], images: [], points: [] };
+    gdEditing = id;
+    document.getElementById("gdtitle").textContent = id ? `Sửa: ${g.title}` : "Thêm bài cẩm nang";
+    gdname.value = g.title || ""; gdsummary.value = g.summary || ""; gdpoints.value = linesOf(g.points); gdhidden.checked = Boolean(g.hidden);
+    gdspecies.innerHTML = Object.entries(nutri.species).map(([k, v]) => `<label><input type="checkbox" value="${esc(k)}" ${g.species.includes(k) ? "checked" : ""}> ${esc(v)}</label>`).join("");
+    gdImages = [...(g.images || [])]; gdimages.innerHTML = imagesHtml(gdImages, "n");
+    gddlg.showModal();
+  }
+  document.getElementById("gdcancel").addEventListener("click", () => gddlg.close());
+  gdimages.addEventListener("click", (e) => {
+    if (e.target.dataset.nDel === undefined) return;
+    readCaptions(gdimages, gdImages, "n"); gdImages.splice(+e.target.dataset.nDel, 1); gdimages.innerHTML = imagesHtml(gdImages, "n");
+  });
+  gdfile.addEventListener("change", async () => {
+    readCaptions(gdimages, gdImages, "n"); toast("Đang tải ảnh…");
+    gdImages.push(...(await upload(gdfile.files))); gdfile.value = ""; gdimages.innerHTML = imagesHtml(gdImages, "n");
+  });
+  document.getElementById("gdform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    readCaptions(gdimages, gdImages, "n");
+    const body = {
+      title: gdname.value, summary: gdsummary.value, points: gdpoints.value, images: gdImages, hidden: gdhidden.checked,
+      species: [...gdspecies.querySelectorAll("input:checked")].map((x) => x.value),
+    };
+    const r = await api(gdEditing ? `/api/admin/nutrition/guides/${encodeURIComponent(gdEditing)}` : "/api/admin/nutrition/guides", { method: gdEditing ? "PUT" : "POST", body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Lưu thất bại"); return; }
+    gddlg.close(); toast("Đã lưu. App và AI dùng bản mới ngay."); renderNutrition();
+  });
+
+  const PANES = { library: "lib", staff: "staff", nutrition: "nutri" };
   async function load() {
-    document.getElementById("tablewrap").hidden = tab === "library" || tab === "staff";
-    document.getElementById("lib").hidden = tab !== "library";
-    document.getElementById("staff").hidden = tab !== "staff";
-    if (tab === "library" || tab === "staff") {
+    document.getElementById("tablewrap").hidden = tab in PANES;
+    for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
+    if (tab in PANES) {
       document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
-      await (tab === "library" ? renderLibrary() : renderStaff());
+      await ({ library: renderLibrary, staff: renderStaff, nutrition: renderNutrition })[tab]();
       return;
     }
     document.getElementById("kform").hidden = tab !== "knowledge";
