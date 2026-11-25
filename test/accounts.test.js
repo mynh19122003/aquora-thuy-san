@@ -58,3 +58,17 @@ test("đăng xuất thì token không dùng được nữa; token giả bị t�
   assert.equal(await userFromRequest(req("không-phải-token")), null);
   assert.equal(await userFromRequest(req(null)), null);
 });
+
+test("khoá đăng nhập sai lưu trong kho dữ liệu (mọi tiến trình máy chủ dùng chung), không chứa số điện thoại", async () => {
+  const { store } = await import("../src/store.js");
+  await register({ phone: "0944444444", password: "dung123456" });
+  for (let i = 0; i < 5; i++) await login({ phone: "0944444444", password: "sai" });
+  const recs = await store.list("login-fails");
+  const rec = recs.find((r) => r.count >= 5);
+  assert.ok(rec && rec.until > Date.now(), "bản ghi khoá có hạn mở khoá");
+  assert.ok(!JSON.stringify(recs).includes("0944444444"), "chỉ lưu mã băm của số điện thoại");
+  // Tiến trình khác đọc cùng kho: giả lập bằng cách đặt lại hạn khoá trong kho rồi đăng nhập đúng.
+  await store.update("login-fails", rec.id, (x) => (x.until = Date.now() - 1));
+  assert.ok((await login({ phone: "0944444444", password: "dung123456" })).token, "hết hạn khoá trong kho thì đăng nhập được");
+  assert.equal((await store.get("login-fails", rec.id)).count, 0, "đăng nhập đúng thì xoá đếm");
+});

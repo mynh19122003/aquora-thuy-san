@@ -40,9 +40,13 @@ class AppShell extends StatelessWidget {
     final count = (catalog.catalog?.shopEnabled ?? false) ? _dests.length : _dests.length - 1;
     final index = nav.index < count ? nav.index : NavModel.home;
 
-    final Widget body;
+    Widget body;
     if (catalog.catalog != null) {
       body = IndexedStack(index: index, children: _pages.sublist(0, count));
+      // Không tải được bản mới: vẫn dùng dữ liệu đã lưu trên máy, báo nhẹ ở đầu màn hình.
+      if (catalog.offline && catalog.error != null) {
+        body = Column(children: [_OfflineBar(onRetry: catalog.load, loading: catalog.loading), Expanded(child: body)]);
+      }
     } else if (catalog.error != null && !catalog.loading) {
       body = ErrorRetry(message: catalog.error!, onRetry: catalog.load);
     } else {
@@ -94,4 +98,31 @@ class AppShell extends StatelessWidget {
       );
     });
   }
+}
+
+class _OfflineBar extends StatelessWidget {
+  const _OfflineBar({required this.onRetry, required this.loading});
+
+  final VoidCallback onRetry;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.warnSoft,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+            child: Row(children: [
+              const Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.warn),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('Chưa kết nối được máy chủ, đang dùng dữ liệu đã lưu trên máy.',
+                    style: TextStyle(fontSize: 13, height: 1.35)),
+              ),
+              TextButton(onPressed: loading ? null : onRetry, child: Text(loading ? 'Đang thử…' : 'Thử lại')),
+            ]),
+          ),
+        ),
+      );
 }

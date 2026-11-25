@@ -7,22 +7,46 @@ import '../data/api_client.dart';
 import '../data/feeding.dart';
 import '../data/models.dart';
 
+/// Danh mục (bệnh, loài, dinh dưỡng, bộ ảnh…) tải từ máy chủ. Bản tải được gần nhất lưu trên máy: mở app khi mạng
+/// yếu hoặc máy chủ tạm lỗi vẫn dùng được thư viện bệnh, bảng khẩu phần, cẩm nang; có mạng lại thì tự cập nhật.
 class CatalogModel extends ChangeNotifier {
-  CatalogModel(this._api);
+  CatalogModel(this._api, {SharedPreferences? prefs}) : _prefs = prefs {
+    final raw = prefs?.getString(_cacheKey);
+    if (raw != null) {
+      try {
+        catalog = Catalog.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+        savedAt = DateTime.tryParse(prefs?.getString(_cacheAtKey) ?? '');
+        offline = true; // chưa xác nhận với máy chủ; load() sẽ cập nhật
+      } catch (_) {}
+    }
+  }
+
+  static const _cacheKey = 'catalog.cache', _cacheAtKey = 'catalog.cachedAt';
 
   final ApiClient _api;
+  final SharedPreferences? _prefs;
   Catalog? catalog;
   String? error;
   bool loading = false;
+
+  /// Đang hiện dữ liệu lưu trên máy (chưa tải được bản mới từ máy chủ).
+  bool offline = false;
+  DateTime? savedAt;
 
   Future<void> load() async {
     loading = true;
     error = null;
     notifyListeners();
     try {
-      catalog = await _api.fetchCatalog();
+      final json = await _api.fetchCatalogJson();
+      catalog = Catalog.fromJson(json);
+      offline = false;
+      savedAt = DateTime.now();
+      await _prefs?.setString(_cacheKey, jsonEncode(json));
+      await _prefs?.setString(_cacheAtKey, savedAt!.toIso8601String());
     } on ApiException catch (e) {
       error = e.message;
+      offline = catalog != null;
     }
     loading = false;
     notifyListeners();

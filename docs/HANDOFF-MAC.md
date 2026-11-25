@@ -173,3 +173,10 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - `deploy/.env.example`, `deploy/backup.sh` (sao lưu MongoDB + ảnh mỗi đêm, giữ 14 bản), hướng dẫn từng lệnh ở `docs/DEPLOY-VPS.md`.
 - Đã chạy thử cả bộ trong Docker trên máy (Colima): HTTPS, chuyển http→https, nén catalog 30,7 KB → 9,5 KB, chẩn đoán có ảnh, Caddy trả ảnh minh hoạ, ảnh khách bị chặn khi chưa đăng nhập, sao lưu, khởi động lại giữ dữ liệu, khôi phục từ bản sao.
 - Sửa: giới hạn hỏi AI theo IP dùng `req.ip` (TRUST_PROXY=1 sau Caddy) thay vì đọc thẳng header X-Forwarded-For (người dùng tự gửi được để lách).
+
+## Đo tải, khoá đăng nhập dùng chung, app nhớ catalog (2026-11-25)
+
+- Đo tải trên Mac Intel 8 GB (2 tiến trình + MongoDB): catalog 2.653 yêu cầu/giây (trễ 18 ms), kiểm tra đăng nhập 2.087/giây, "Ảnh của tôi" 1.298/giây, chẩn đoán kèm ảnh 20 KB khoảng 12 ca/giây (AI demo), không lỗi. Chỗ nghẽn thật là hạn mức Gemini miễn phí.
+- Khoá đăng nhập sai (5 lần → 10 phút) lưu trong kho (kind `login-fails`, id là mã băm số điện thoại, tự xoá sau 1 giờ) nên mọi tiến trình dùng chung.
+- App lưu bản catalog tải được gần nhất (`catalog.cache` trong SharedPreferences): mất mạng vẫn mở được thư viện, bảng khẩu phần, cẩm nang; có dải báo "đang dùng dữ liệu đã lưu" và nút Thử lại.
+- Lưu ý khi chạy máy chủ thử trên máy: đặt `AQUORA_UPLOAD_DIR` riêng, nếu không ảnh thử ghi vào `data/uploads` của máy chủ chính.

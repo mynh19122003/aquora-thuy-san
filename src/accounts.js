@@ -10,7 +10,32 @@ const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 90;
 const MAX_FAILS = 5;
 const LOCK_MS = 10 * 60 * 1000;
-const fails = new Map(); // phone -> { count, until } — chặn đoán mật khẩu (trong bộ nhớ của tiến trình)
+/**
+ * Đếm lần đăng nhập sai theo số điện thoại, lưu trong kho dữ liệu (kind "login-fails") để mọi tiến trình máy chủ dùng
+ * chung và khởi động lại không mất. Bản ghi tự hết hạn 1 giờ sau lần sai cuối (MongoDB tự xoá). id là mã băm của số
+ * điện thoại để kho này không chứa số điện thoại.
+ */
+const FAIL_TTL_MS = 60 * 60 * 1000;
+const failId = (phone) => "f-" + crypto.createHash("sha256").update(String(phone)).digest("hex").slice(0, 32);
+const fails = {
+  async get(phone) {
+    const f = await store.get("login-fails", failId(phone));
+    return f && f.expiresAt > new Date().toISOString() && (f.count || f.until) ? f : null;
+  },
+  async set(phone, { count, until }) {
+    const now = Date.now();
+    const rec = { count, until, expiresAt: new Date(Math.max(now + FAIL_TTL_MS, until + FAIL_TTL_MS)).toISOString() };
+    const id = failId(phone);
+    const found = await store.update("login-fails", id, (x) => Object.assign(x, rec));
+    if (!found)
+      await store
+        .add("login-fails", { id, createdAt: new Date(now).toISOString(), ...rec })
+        .catch(() => store.update("login-fails", id, (x) => Object.assign(x, rec)));
+  },
+  async delete(phone) {
+    await store.update("login-fails", failId(phone), (x) => Object.assign(x, { count: 0, until: 0 }));
+  },
+};
 
 export const PHONE_RE = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
 export const normalizePhone = (p) => String(p || "").replace(/[\s.-]/g, "");
@@ -52,7 +77,7 @@ async function applyPassword(u, password, patch = {}) {
   const passHash = await hashPassword(password);
   await store.update("users", u.id, (x) => Object.assign(x, { passHash, passChangedAt: new Date().toISOString() }, patch));
   for (const s of await store.find("sessions", { userId: u.id, revoked: false })) await store.update("sessions", s.id, (x) => (x.revoked = true));
-  fails.delete(u.phone);
+  await fails.delete(u.phone);
   return newSession(u.id);
 }
 
@@ -91,7 +116,7 @@ export async function register({ phone: rawPhone, password, name }) {
 
 export async function login({ phone: rawPhone, password }) {
   const phone = normalizePhone(rawPhone);
-  const f = fails.get(phone);
+  const f = await fails.get(phone);
   if (f && f.until > Date.now()) return { error: "Đăng nhập sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
   const user = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
   const ok = user && typeof password === "string" && (await verifyPassword(password, user.passHash));
@@ -99,11 +124,11 @@ export async function login({ phone: rawPhone, password }) {
     // Chỉ đếm lại từ đầu khi đã từng bị khoá và hết hạn khoá (until = 0 nghĩa là chưa bị khoá lần nào).
     const lockExpired = Boolean(f && f.until && f.until <= Date.now());
     const count = (lockExpired ? 0 : f?.count || 0) + 1;
-    fails.set(phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
+    await fails.set(phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
     // Cùng một câu báo cho "không có tài khoản" và "sai mật khẩu" để không lộ số nào đã đăng ký.
     return { error: "Số điện thoại hoặc mật khẩu không đúng." };
   }
-  fails.delete(phone);
+  await fails.delete(phone);
   return { token: await newSession(user.id), user: publicUser(user) };
 }
 
@@ -151,11 +176,11 @@ export async function updateName(userId, name) {
 export async function changePassword(userId, current, next) {
   const u = await findUserById(userId);
   if (!u) return { error: "Không tìm thấy tài khoản." };
-  const f = fails.get(u.phone);
+  const f = await fails.get(u.phone);
   if (f && f.until > Date.now()) return { error: "Sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
   if (!(typeof current === "string" && (await verifyPassword(current, u.passHash)))) {
     const count = (f?.until ? 0 : f?.count || 0) + 1;
-    fails.set(u.phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
+    await fails.set(u.phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
     return { error: "Mật khẩu hiện tại không đúng." };
   }
   const bad = adminPasswordError(next);

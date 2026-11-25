@@ -19,7 +19,7 @@ Widget buildApp(SharedPreferences prefs, {ApiClient? api}) {
   return MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: client),
-      ChangeNotifierProvider(create: (_) => CatalogModel(client)..load()),
+      ChangeNotifierProvider(create: (_) => CatalogModel(client, prefs: prefs)..load()),
       ChangeNotifierProvider(create: (_) => NavModel()),
       ChangeNotifierProvider(create: (_) => CartModel(prefs)),
       ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),

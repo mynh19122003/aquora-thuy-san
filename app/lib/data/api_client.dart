@@ -48,9 +48,12 @@ class ApiClient {
   /// Địa chỉ đầy đủ của một ảnh trên máy chủ (ví dụ ảnh trong "Ảnh của tôi").
   String absoluteUrl(String path) => '$baseUrl$path';
 
-  Future<Catalog> fetchCatalog() => _guard(() async {
+  Future<Catalog> fetchCatalog() async => Catalog.fromJson(await fetchCatalogJson());
+
+  /// Catalog dạng JSON gốc (để lưu lại trên máy, mở app khi mất mạng vẫn có dữ liệu).
+  Future<Map<String, dynamic>> fetchCatalogJson() => _guard(() async {
         final res = await _http.get(_uri('/api/catalog')).timeout(const Duration(seconds: 20));
-        return Catalog.fromJson(_decode(res));
+        return _decode(res);
       });
 
   Future<DiagnoseResponse> diagnose({
