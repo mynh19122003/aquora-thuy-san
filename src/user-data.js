@@ -7,7 +7,7 @@
 //   - Lịch sử: gộp theo id, trừ id đã xoá (historyDeleted); giữ 100 mục mới nhất.
 // Lưu ở kho dữ liệu, kind "user-data", id = id người dùng.
 
-export const LIMITS = { ponds: 50, feedsPerPond: 1000, waterPerPond: 60, history: 100, historyDeleted: 2000, removedFeeds: 2000 };
+export const LIMITS = { ponds: 50, feedsPerPond: 1000, waterPerPond: 60, weightsPerPond: 60, history: 100, historyDeleted: 2000, removedFeeds: 2000 };
 const WATER_PARAMS = ["temp", "ph", "alk", "do", "nh3", "no2", "sal"];
 
 const str = (v, n) => String(v ?? "").slice(0, n);
@@ -35,6 +35,15 @@ function cleanWater(w) {
   return { id, date, values };
 }
 
+/** Một lần cân mẫu: cỡ con trung bình (g/con) và tỉ lệ sống ước tính (%). */
+function cleanWeight(w) {
+  const id = str(w?.id, 80);
+  const date = time(w?.date);
+  const weight = num(w?.weight);
+  if (!id || !date || !(weight > 0)) return null;
+  return { id, date, weight: Math.min(weight, 1e5), survival: Math.max(0, Math.min(100, num(w.survival) || 100)) };
+}
+
 /** Làm sạch một ao. Chỉ giữ các trường app dùng, giới hạn độ dài để một người không làm phình kho dữ liệu. */
 function cleanPond(p) {
   const id = str(p?.id, 80);
@@ -57,6 +66,7 @@ function cleanPond(p) {
     harvestedAt: time(p.harvestedAt),
     feeds,
     water: (Array.isArray(p.water) ? p.water : []).map(cleanWater).filter(Boolean),
+    weights: (Array.isArray(p.weights) ? p.weights : []).map(cleanWeight).filter(Boolean),
     removedFeedIds: (Array.isArray(p.removedFeedIds) ? p.removedFeedIds : []).map((x) => str(x, 80)).filter(Boolean),
   };
 }
@@ -84,12 +94,15 @@ function mergePond(a, b) {
   for (const f of [...a.feeds, ...b.feeds]) if (!removed.has(f.id)) feeds.set(f.id, f);
   const water = new Map();
   for (const w of [...(a.water || []), ...(b.water || [])]) water.set(w.id, w);
+  const weights = new Map();
+  for (const w of [...(a.weights || []), ...(b.weights || [])]) weights.set(w.id, w);
   return {
     ...base,
     // Ao đã xoá ở một máy thì xoá luôn, trừ khi máy kia sửa ao SAU lúc xoá (tạo lại / dùng tiếp).
     deleted: base.deleted,
     feeds: [...feeds.values()].sort(byDateDesc("date")).slice(0, LIMITS.feedsPerPond),
     water: [...water.values()].sort(byDateDesc("date")).slice(0, LIMITS.waterPerPond),
+    weights: [...weights.values()].sort(byDateDesc("date")).slice(0, LIMITS.weightsPerPond),
     removedFeedIds: [...removed].slice(-LIMITS.removedFeeds),
   };
 }

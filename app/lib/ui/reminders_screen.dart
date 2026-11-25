@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../state/reminders.dart';
+import '../theme.dart';
+import 'widgets.dart';
+
+/// Nhắc việc: giờ cho ăn (nhiều cữ), đo nước mỗi ngày, cân mẫu mỗi tuần. Thông báo hiện trên điện thoại kể cả khi
+/// không mở app.
+class RemindersScreen extends StatelessWidget {
+  const RemindersScreen({super.key});
+
+  static Future<ClockTime?> _pick(BuildContext context, ClockTime initial) async {
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: initial.hour, minute: initial.minute),
+      helpText: 'Chọn giờ nhắc',
+      builder: (context, child) =>
+          MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
+    );
+    return t == null ? null : ClockTime(t.hour, t.minute);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = context.watch<ReminderModel>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nhắc việc')),
+      body: PageList(children: [
+        if (!m.scheduler.supported)
+          const Notice(
+              'Nhắc việc chỉ có trên điện thoại (Android, iPhone). Cài đặt ở đây sẽ dùng khi bạn mở app trên điện thoại.',
+              tone: NoticeTone.warn)
+        else if (m.permissionDenied)
+          const Notice(
+              'Máy chưa cho Aquora gửi thông báo. Vào Cài đặt của điện thoại → Thông báo → Aquora để bật, rồi mở lại màn này.',
+              tone: NoticeTone.warn,
+              icon: Icons.notifications_off_outlined),
+        SectionCard(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.restaurant_outlined, color: AppColors.brand),
+              title: const Text('Nhắc giờ cho ăn', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${m.feedTimes.length} cữ mỗi ngày'),
+              value: m.feedOn,
+              onChanged: (v) => m.update((x) => x.feedOn = v),
+            ),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final t in m.feedTimes)
+                InputChip(
+                  label: Text(t.label),
+                  onPressed: () async {
+                    final n = await _pick(context, t);
+                    if (n != null) m.update((x) => x.feedTimes = [...x.feedTimes.where((e) => e != t), n]);
+                  },
+                  onDeleted: m.feedTimes.length > 1
+                      ? () => m.update((x) => x.feedTimes = [...x.feedTimes.where((e) => e != t)])
+                      : null,
+                  deleteButtonTooltipMessage: 'Bỏ cữ ${t.label}',
+                ),
+              if (m.feedTimes.length < ReminderModel.maxFeedTimes)
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 18),
+                  label: const Text('Thêm cữ'),
+                  onPressed: () async {
+                    final n = await _pick(context, const ClockTime(12, 0));
+                    if (n != null) m.update((x) => x.feedTimes = [...x.feedTimes, n]);
+                  },
+                ),
+            ]),
+          ]),
+        ),
+        SectionCard(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.water_drop_outlined, color: AppColors.brand),
+            title: const Text('Nhắc đo nước mỗi ngày', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text('Lúc ${m.waterTime.label} · bấm để đổi giờ'),
+            value: m.waterOn,
+            onChanged: (v) => m.update((x) => x.waterOn = v),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () async {
+              final n = await _pick(context, m.waterTime);
+              if (n != null) m.update((x) => x.waterTime = n);
+            },
+            icon: const Icon(Icons.schedule, size: 18),
+            label: Text('Giờ đo nước: ${m.waterTime.label}'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SectionCard(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.scale_outlined, color: AppColors.brand),
+              title: const Text('Nhắc cân mẫu mỗi tuần', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${ReminderModel.weekdays[m.weighDay - 1]} lúc ${m.weighTime.label}'),
+              value: m.weighOn,
+              onChanged: (v) => m.update((x) => x.weighOn = v),
+            ),
+            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              DropdownButton<int>(
+                value: m.weighDay,
+                items: [
+                  for (var d = 1; d <= 7; d++) DropdownMenuItem(value: d, child: Text(ReminderModel.weekdays[d - 1])),
+                ],
+                onChanged: (d) => d == null ? null : m.update((x) => x.weighDay = d),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  final n = await _pick(context, m.weighTime);
+                  if (n != null) m.update((x) => x.weighTime = n);
+                },
+                icon: const Icon(Icons.schedule, size: 18),
+                label: Text(m.weighTime.label),
+              ),
+            ]),
+          ]),
+        ),
+        const Text('Cân mẫu định kỳ giúp app tính lại lượng ăn theo cỡ con mới.',
+            style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+      ]),
+    );
+  }
+}

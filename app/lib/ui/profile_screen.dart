@@ -8,6 +8,7 @@ import 'account_screens.dart';
 import 'cart_screen.dart';
 import 'expert.dart';
 import 'history_screen.dart';
+import 'reminders_screen.dart';
 import 'widgets.dart';
 
 /// Tài khoản: thông tin liên hệ lưu trên máy, lối tắt tới lịch sử, giỏ hàng và cài đặt hiển thị.
@@ -157,6 +158,13 @@ class ProfileScreen extends StatelessWidget {
               title: 'Lịch sử chẩn đoán & đo nước',
               trailing: historyCount > 0 ? StatusTag('$historyCount') : null,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
+            ),
+            const Divider(),
+            _NavRow(
+              icon: Icons.notifications_active_outlined,
+              title: 'Nhắc việc',
+              subtitle: 'Giờ cho ăn, đo nước, cân mẫu',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RemindersScreen())),
             ),
             if (shop) ...[
               const Divider(),

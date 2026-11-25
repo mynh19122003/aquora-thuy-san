@@ -6,10 +6,13 @@ plugins {
 
 android {
     namespace = "vn.aquora.aquora_app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications (nhắc việc) cần biên dịch với SDK 37; targetSdk/minSdk vẫn theo mặc định của Flutter.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications cần desugaring (lịch nhắc việc chạy được trên Android cũ).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,4 +49,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

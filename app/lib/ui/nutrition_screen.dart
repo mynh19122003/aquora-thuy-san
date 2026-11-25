@@ -9,7 +9,9 @@ import '../data/water_standards.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'expert.dart';
+import 'charts.dart';
 import 'media.dart';
+import 'reminders_screen.dart';
 import 'voice.dart';
 import 'widgets.dart';
 
@@ -335,14 +337,18 @@ class _PondsTab extends StatelessWidget {
           '${loggedIn ? 'Dữ liệu được lưu vào tài khoản, đổi máy không mất.' : 'Dữ liệu lưu trên máy này; đăng nhập để lưu vào tài khoản, đổi máy không mất.'}',
           style: const TextStyle(color: AppColors.muted, height: 1.45)),
       const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.icon(
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        FilledButton.icon(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PondFormScreen())),
           icon: const Icon(Icons.add, size: 20),
           label: const Text('Thêm ao'),
         ),
-      ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RemindersScreen())),
+          icon: const Icon(Icons.notifications_active_outlined, size: 20),
+          label: const Text('Nhắc việc'),
+        ),
+      ]),
       const SizedBox(height: 14),
       if (ponds.isEmpty)
         const SectionCard(
@@ -536,11 +542,7 @@ class PondScreen extends StatelessWidget {
       ]),
     );
     if (r == null || !context.mounted) return;
-    context.read<PondModel>().update(p.id, (x) {
-      x.avgWeight = parseNum(r[0])!;
-      x.survival = parseNum(r[1])!.clamp(1, 100).toDouble();
-      x.weighedAt = DateTime.now();
-    });
+    context.read<PondModel>().weigh(p.id, parseNum(r[0])!, parseNum(r[1])!);
   }
 
   Future<void> _harvest(BuildContext context, Pond p) async {
@@ -649,6 +651,8 @@ class PondScreen extends StatelessWidget {
             label: Text(p.harvested ? 'Sửa sản lượng' : 'Thu hoạch'),
           ),
         ]),
+        const SizedBox(height: 18),
+        _PondCharts(pond: p),
         const SizedBox(height: 18),
         const SectionTitle('Nhật ký cho ăn'),
         if (p.feeds.isEmpty)
@@ -1038,6 +1042,84 @@ class _AnswerCard extends StatelessWidget {
             ContactExpertButton(topic: qa.question),
           ],
         ],
+      ]),
+    );
+  }
+}
+
+/// Biểu đồ của ao: lượng ăn 14 ngày, tăng trưởng qua các lần cân mẫu, chỉ số nước (tô vùng tối ưu theo loài).
+class _PondCharts extends StatefulWidget {
+  const _PondCharts({required this.pond});
+
+  final Pond pond;
+
+  @override
+  State<_PondCharts> createState() => _PondChartsState();
+}
+
+class _PondChartsState extends State<_PondCharts> {
+  String _view = 'feed';
+  String? _param;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.pond;
+    final measured = [
+      for (final w in waterParams)
+        if (p.water.any((x) => x.values.containsKey(w.key))) w
+    ];
+    final param = measured.where((w) => w.key == _param).firstOrNull ?? measured.firstOrNull;
+    final std = waterStandards[p.species];
+    Widget chart;
+    String hint;
+    switch (_view) {
+      case 'growth':
+        chart = TrendChart(points: [for (final w in p.weights) (w.date, w.weight)], unit: 'g/con');
+        hint = p.weights.isEmpty
+            ? 'Bấm "Cân mẫu" để ghi cỡ con; mỗi lần cân là một điểm trên biểu đồ.'
+            : 'Cỡ con trung bình (g/con) qua các lần cân mẫu.';
+      case 'water':
+        final range = param == null ? null : std?[param.key];
+        chart = param == null
+            ? const TrendChart(points: [], unit: '')
+            : TrendChart(
+                points: [
+                  for (final w in p.water)
+                    if (w.values[param.key] case final v?) (w.date, v)
+                ],
+                unit: param.unit,
+                band: range == null ? null : (range[0], range[1]),
+              );
+        hint = measured.isEmpty
+            ? 'Đo nước ở màn Nước ao rồi bấm "Lưu vào ao" để theo dõi theo ngày.'
+            : 'Nền xanh là khoảng tối ưu cho ${context.read<CatalogModel>().catalog?.speciesName(p.species) ?? 'loài này'}.';
+      default:
+        chart = DailyBars(valueOn: p.fedOn, today: DateTime.now());
+        hint = 'Lượng thức ăn đã ghi mỗi ngày (14 ngày gần nhất).';
+    }
+    return SectionCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SectionTitle('Biểu đồ'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (k, label) in [('feed', 'Lượng ăn'), ('growth', 'Tăng trưởng'), ('water', 'Chỉ số nước')])
+            ChoiceChip(label: Text(label), selected: _view == k, onSelected: (_) => setState(() => _view = k)),
+        ]),
+        if (_view == 'water' && measured.length > 1) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final w in measured)
+              ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                label: Text(w.label),
+                selected: w.key == param?.key,
+                onSelected: (_) => setState(() => _param = w.key),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 14),
+        chart,
+        const SizedBox(height: 8),
+        Text(hint, style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.4)),
       ]),
     );
   }

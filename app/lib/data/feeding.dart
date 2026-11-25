@@ -164,6 +164,26 @@ class WaterLog {
       );
 }
 
+/// Một lần cân mẫu: cỡ con trung bình (g/con) và tỉ lệ sống ước tính (%).
+class WeightLog {
+  WeightLog({required this.date, required this.weight, required this.survival, String? id})
+      : id = id ?? 'c${date.microsecondsSinceEpoch}';
+
+  final String id;
+  final DateTime date;
+  final double weight, survival;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'date': date.toUtc().toIso8601String(), 'weight': weight, 'survival': survival};
+
+  factory WeightLog.fromJson(Map<String, dynamic> j) => WeightLog(
+        id: '${j['id'] ?? ''}'.isEmpty ? null : '${j['id']}',
+        date: DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now(),
+        weight: j['weight'] is num ? (j['weight'] as num).toDouble() : 0,
+        survival: j['survival'] is num ? (j['survival'] as num).toDouble() : 100,
+      );
+}
+
 class Pond {
   Pond({
     required this.id,
@@ -177,6 +197,7 @@ class Pond {
     this.weighedAt,
     List<FeedLog>? feeds,
     List<WaterLog>? water,
+    List<WeightLog>? weights,
     this.harvestKg,
     this.harvestedAt,
     DateTime? updatedAt,
@@ -185,6 +206,7 @@ class Pond {
   })  : avgWeight = avgWeight ?? initialWeight,
         feeds = feeds ?? [],
         water = water ?? [],
+        weights = weights ?? [],
         updatedAt = updatedAt ?? DateTime.now(),
         removedFeedIds = removedFeedIds ?? {};
 
@@ -205,6 +227,9 @@ class Pond {
 
   /// Các lần đo nước, mới nhất trước (tối đa 60).
   final List<WaterLog> water;
+
+  /// Các lần cân mẫu, mới nhất trước (tối đa 60): dùng cho biểu đồ tăng trưởng.
+  final List<WeightLog> weights;
   double? harvestKg;
   DateTime? harvestedAt;
 
@@ -252,6 +277,7 @@ class Pond {
         'weighedAt': weighedAt?.toUtc().toIso8601String(),
         'feeds': feeds.map((f) => f.toJson()).toList(),
         'water': water.map((w) => w.toJson()).toList(),
+        'weights': weights.map((w) => w.toJson()).toList(),
         'harvestKg': harvestKg,
         'harvestedAt': harvestedAt?.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -278,6 +304,10 @@ class Pond {
       water: (j['water'] is List ? j['water'] as List : const [])
           .whereType<Map>()
           .map((e) => WaterLog.fromJson(e.cast<String, dynamic>()))
+          .toList(),
+      weights: (j['weights'] is List ? j['weights'] as List : const [])
+          .whereType<Map>()
+          .map((e) => WeightLog.fromJson(e.cast<String, dynamic>()))
           .toList(),
       harvestKg: j['harvestKg'] is num ? (j['harvestKg'] as num).toDouble() : null,
       harvestedAt: DateTime.tryParse('${j['harvestedAt']}')?.toLocal(),

@@ -75,3 +75,9 @@ test("ao chỉ có ở một máy vẫn bị giới hạn số lần ghi thức 
   const feeds = Array.from({ length: 1200 }, (_, i) => ({ id: `f${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600e3).toISOString(), kg: 1 }));
   assert.equal(merge({ ponds: [pond("ao1", T(1), { feeds })] }, {}).ponds[0].feeds.length, LIMITS.feedsPerPond);
 });
+
+test("nhật ký cân mẫu: gộp theo id, bỏ lần cân không hợp lệ", () => {
+  const w = (id, d, weight) => ({ id, date: T(d), weight, survival: 90 });
+  const m = merge({ ponds: [pond("ao1", T(10), { weights: [w("c1", 5, 2.1), w("x", 6, 0)] })] }, { ponds: [pond("ao1", T(11), { weights: [w("c2", 9, 4.5)] })] });
+  assert.deepEqual(m.ponds[0].weights.map((x) => [x.id, x.weight]), [["c2", 4.5], ["c1", 2.1]]);
+});

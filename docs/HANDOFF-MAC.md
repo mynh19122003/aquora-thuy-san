@@ -200,3 +200,12 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - **Hàng chờ khi mất mạng** (`lib/state/pending.dart`, thêm thư viện `path_provider`): lỗi mạng khi gửi → lưu ca + ảnh vào thư mục app, tự gửi lại mỗi phút / khi mở app, kết quả vào Lịch sử. `clientRef` giúp máy chủ không tạo ca trùng khi gửi lặp.
 - Lỗi đã sửa: gộp đồng bộ bỏ qua giới hạn khi ao chỉ có ở một máy; gửi quá 4 ảnh báo sai "vượt 4 MB".
 - Test: máy chủ 106/106, app 217/217, tích hợp 14/14.
+
+## Đợt 4: nhắc việc, chia sẻ, biểu đồ (2026-11-25)
+
+- **Nhắc việc trên máy** (`lib/state/reminders.dart`, `RemindersScreen`; thư viện flutter_local_notifications + timezone): giờ cho ăn (tối đa 6 cữ), đo nước mỗi ngày, cân mẫu mỗi tuần; giờ Việt Nam; chế độ không cần giờ chính xác (không xin quyền báo thức chính xác). Chỉ Android/iOS (Windows không lặp lịch được, app ghi rõ).
+  - Android: bật desugaring, `compileSdk = 37`, **AGP 9.1.1** (bản 9.1.0 không nhận gói SDK tên `android-37.0`), thêm quyền POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED và 2 receiver trong AndroidManifest.
+- **Chia sẻ kết quả** (share_plus, `lib/ui/share.dart`): nút chia sẻ ở kết quả chẩn đoán và đánh giá nước, kèm ảnh.
+- **Biểu đồ trong chi tiết ao** (`lib/ui/charts.dart`, vẽ bằng CustomPainter): lượng ăn 14 ngày, tăng trưởng (nhật ký cân mẫu `Pond.weights`, đồng bộ lên tài khoản), chỉ số nước có tô vùng tối ưu.
+- Chưa làm (cần dịch vụ ngoài): gợi ý theo thời tiết; thông báo từ máy chủ (Firebase + Apple Developer).
+- Test: máy chủ 107/107, app 229/229, tích hợp iOS 14/14, build APK release thành công.

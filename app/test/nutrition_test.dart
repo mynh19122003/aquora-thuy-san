@@ -126,6 +126,13 @@ Future<void> _pump(WidgetTester tester, Widget child,
 /// Danh sách cuộn dọc của trang đang mở (bỏ qua thanh tab cuộn ngang).
 final _scroll = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last;
 
+/// Khung cuộn của màn chi tiết ao (màn bên dưới vẫn nằm trong cây widget nên không lấy "khung cuộn cuối cùng").
+final _pondScroll = find
+    .descendant(
+        of: find.byType(PondScreen),
+        matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down))
+    .first;
+
 void main() {
   final table = _catalog().nutrition.feeding['tom-the']!;
 
@@ -284,6 +291,8 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'Lượng thức ăn'), '2,5');
       await tester.tap(find.text('Lưu'));
       await tester.pumpAndSettle();
+      // Nhật ký nằm dưới phần biểu đồ: cuộn tới.
+      await tester.scrollUntilVisible(find.text('Nhật ký cho ăn'), 200, scrollable: _pondScroll);
       expect(find.text('2,5 kg'), findsWidgets);
 
       await tester.pageBack();
@@ -412,9 +421,13 @@ void main() {
           tabs.animateTo(i);
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.text('Ao nuôi tôm thẻ số 12 phía đông').first);
+        // Bấm đúng thẻ ao trong "Ao của tôi" (ô chọn ao cùng tên ở tab Tính lượng ăn vẫn nằm trong cây widget).
+        final card = find.widgetWithText(ListTile, 'Ao nuôi tôm thẻ số 12 phía đông');
+        await tester.ensureVisible(card);
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(find.text('Nhật ký cho ăn'), 200, scrollable: _scroll);
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text('12,4 kg'), 200, scrollable: _pondScroll);
         expect(find.text('12,4 kg'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });

@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'expert.dart';
 import 'media.dart';
+import 'share.dart';
 import 'widgets.dart';
 
 /// Quản lý nước: nhập 7 chỉ tiêu để đối chiếu ngưỡng, hoặc chụp ảnh nước ao / que test để AI đánh giá.
@@ -316,7 +317,8 @@ class WaterResultScreen extends StatelessWidget {
       _ => (Level.warn, 'Cần theo dõi'),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Kết quả đánh giá nước')),
+      appBar:
+          AppBar(title: const Text('Kết quả đánh giá nước'), actions: [ShareButton(text: waterShareText(response))]),
       body: PageList(children: [
         SectionCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

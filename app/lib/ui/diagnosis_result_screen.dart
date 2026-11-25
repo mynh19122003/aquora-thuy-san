@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'cart_screen.dart';
 import 'disease_screen.dart';
 import 'expert.dart';
+import 'share.dart';
 import 'widgets.dart';
 
 /// Kết quả chẩn đoán bệnh. [image] chỉ có khi vừa chụp; mở lại từ lịch sử thì không có ảnh.
@@ -38,12 +39,17 @@ class DiagnosisResultScreen extends StatelessWidget {
     final products = shop ? response.products : const <Product>[];
     final total = products.fold<int>(0, (sum, p) => sum + p.price);
     final unknown = disease == null && r.diseaseId != 'healthy';
-    final needsLab = LabSampleCard.needed(
-        confidence: r.confidence, threshold: catalog?.labThreshold ?? 60, unknown: unknown);
+    final needsLab =
+        LabSampleCard.needed(confidence: r.confidence, threshold: catalog?.labThreshold ?? 60, unknown: unknown);
     final topic = disease != null ? 'Ca nghi ${disease.name} (${r.confidence}%)' : 'Ca chưa xác định được bệnh';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kết quả chẩn đoán')),
+      appBar: AppBar(title: const Text('Kết quả chẩn đoán'), actions: [
+        ShareButton(
+          text: diagnosisShareText(response, speciesName: r.species),
+          image: image,
+        ),
+      ]),
       body: PageList(children: [
         if (image != null)
           Padding(

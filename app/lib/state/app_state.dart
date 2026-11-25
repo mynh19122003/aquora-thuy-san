@@ -349,6 +349,17 @@ class PondModel extends ChangeNotifier {
         if (p.feeds.length > maxFeeds) p.feeds.removeRange(maxFeeds, p.feeds.length);
       });
 
+  /// Cân mẫu: cập nhật cỡ con, tỉ lệ sống và ghi vào nhật ký cân (giữ 60 lần gần nhất).
+  void weigh(String id, double weight, double survival, {DateTime? date}) => update(id, (p) {
+        final at = date ?? DateTime.now();
+        p.avgWeight = weight;
+        p.survival = survival.clamp(1, 100).toDouble();
+        p.weighedAt = at;
+        p.weights.insert(0, WeightLog(date: at, weight: weight, survival: p.survival));
+        p.weights.sort((a, b) => b.date.compareTo(a.date));
+        if (p.weights.length > 60) p.weights.removeRange(60, p.weights.length);
+      });
+
   /// Lưu một lần đo nước vào ao (giữ 60 lần gần nhất).
   void addWater(String id, Map<String, double> values, {DateTime? date}) => update(id, (p) {
         p.water.insert(0, WaterLog(date: date ?? DateTime.now(), values: Map.of(values)));
