@@ -391,7 +391,7 @@
   });
 
   const EXTRA = { healthy: "Khoẻ mạnh", "moi-truong": "Do môi trường nuôi", khac: "Khác" };
-  const ACTION = { "ket-qua-ai": "AI trả kết quả", "trang-thai": "Đổi trạng thái", "ghi-chu": "Ghi chú", "ket-qua-xet-nghiem": "Kết quả xét nghiệm", "vao-kho-du-lieu": "Đưa vào kho dữ liệu", "ra-kho-du-lieu": "Bỏ khỏi kho dữ liệu", "yeu-cau-chuyen-gia": "Yêu cầu chuyên gia" };
+  const ACTION = { "tra-loi": "Nhắn người nuôi", "ket-qua-ai": "AI trả kết quả", "trang-thai": "Đổi trạng thái", "ghi-chu": "Ghi chú", "ket-qua-xet-nghiem": "Kết quả xét nghiệm", "vao-kho-du-lieu": "Đưa vào kho dữ liệu", "ra-kho-du-lieu": "Bỏ khỏi kho dữ liệu", "yeu-cau-chuyen-gia": "Yêu cầu chuyên gia" };
   const logHtml = (x) => (x.log && x.log.length)
     ? `<details class="small" style="margin-top:6px"><summary>Nhật ký (${x.log.length})</summary>${x.log.map((e) => `<div>${new Date(e.at).toLocaleString("vi-VN")} · <b>${esc(e.by)}</b> · ${esc(ACTION[e.action] || e.action)}${e.detail ? ` · ${esc(e.detail)}` : ""}</div>`).join("")}${x.ai ? `<div class="muted">AI: ${esc(x.ai.provider)} / ${esc(x.ai.model)} · lời nhắc ${esc(x.ai.promptVersion || "")}</div>` : ""}</details>`
     : "";
@@ -708,7 +708,7 @@
         <td class="small" style="max-width:320px">${esc(x.description)}${x.pondInfo ? `<br><span class="muted">Ao: ${esc(x.pondInfo)}</span>` : ""}</td>
         <td class="small">${x.diagnosis ? `${esc(x.diagnosis.name || x.diagnosis.disease_id)}<br><span class="muted">${x.diagnosis.confidence}%</span>` : "Yêu cầu tư vấn"}</td>
         <td>${x.image ? `<a href="#" data-img="${esc(x.image)}">Xem</a>` : "—"}</td>
-        <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú" style="margin-top:6px">${labHtml(x)}${logHtml(x)}</td>
+        <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú nội bộ (người nuôi không thấy)" style="margin-top:6px">${x.userId ? `<textarea data-id="${x.id}" data-field="reply" rows="2" maxlength="1000" placeholder="Nhắn người nuôi (hiện trong app)" style="margin-top:6px;width:100%">${esc(x.reply?.text || "")}</textarea>` : '<div class="small muted" style="margin-top:6px">Khách chưa đăng nhập: gọi điện để báo.</div>'}${labHtml(x)}${logHtml(x)}</td>
       </tr>`).join("")}</tbody>`;
     } else {
       t.innerHTML = `<thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng</th><th>Trạng thái</th></tr></thead><tbody>${rows.map((x) => `<tr>

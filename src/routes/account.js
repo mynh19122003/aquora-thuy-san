@@ -5,6 +5,7 @@ import { changePassword, deleteAccount, login, logout, register } from "../accou
 import { store } from "../store.js";
 import { requireUser } from "../http/auth.js";
 import { LIMITS, limitByIp } from "../http/rate-limit.js";
+import { cleanUserData, mergeUserData } from "../user-data.js";
 
 const router = express.Router();
 
@@ -47,12 +48,50 @@ router.post("/api/me/delete", requireUser, async (req, res) => {
     cases++;
   }
   for (const q of await store.find("nutrition-questions", { userId })) await store.update("nutrition-questions", q.id, (x) => (x.userId = null));
+  await store.remove("user-data", userId); // ao, nhật ký, lịch sử đã đồng bộ
   res.json({ ok: true, deletedCases: cases });
 });
 
-/** Các ca người dùng đã gửi KHI ĐĂNG NHẬP, kèm kết quả AI và kết quả xét nghiệm (nếu có). */
+// ---------- Đồng bộ ao, nhật ký cho ăn, lịch sử giữa các máy (src/user-data.js) ----------
+const emptyData = { ponds: [], history: [], historyDeleted: [] };
+
+router.get("/api/me/sync", requireUser, async (req, res) => {
+  const doc = await store.get("user-data", req.user.id);
+  res.json({ ...(doc?.data || emptyData), syncedAt: doc?.updatedAt || null });
+});
+
+/** Máy gửi toàn bộ dữ liệu đang có; máy chủ gộp với bản đã lưu và trả bản gộp (máy thay dữ liệu của mình bằng bản này). */
+router.post("/api/me/sync", requireUser, async (req, res) => {
+  const incoming = cleanUserData(req.body);
+  const now = new Date().toISOString();
+  let merged;
+  const found = await store.update("user-data", req.user.id, (doc) => {
+    merged = mergeUserData(doc.data || emptyData, incoming);
+    doc.data = merged;
+    doc.updatedAt = now;
+  });
+  if (!found) {
+    merged = mergeUserData(emptyData, incoming);
+    await store
+      .add("user-data", { id: req.user.id, createdAt: now, updatedAt: now, data: merged })
+      .catch(async () => {
+        // Hai máy đồng bộ lần đầu cùng lúc: bản sau gộp vào bản vừa tạo.
+        await store.update("user-data", req.user.id, (doc) => {
+          merged = mergeUserData(doc.data || emptyData, incoming);
+          doc.data = merged;
+          doc.updatedAt = now;
+        });
+      });
+  }
+  res.json({ ...merged, syncedAt: now });
+});
+
+/**
+ * Các ca và yêu cầu chuyên gia người dùng đã gửi KHI ĐĂNG NHẬP: kết quả AI, kết quả xét nghiệm, trạng thái xử lý và
+ * lời nhắn của chuyên gia (trường reply; KHÔNG trả ghi chú nội bộ "note" của nhân viên).
+ */
 router.get("/api/me/cases", requireUser, async (req, res) => {
-  const mine = (await store.find("leads", { userId: req.user.id }, { limit: 500 })).filter((l) => l.type !== "tu-van");
+  const mine = await store.find("leads", { userId: req.user.id }, { limit: 500 });
   res.json(
     mine.map((l) => ({
       id: l.id,
@@ -63,6 +102,10 @@ router.get("/api/me/cases", requireUser, async (req, res) => {
       image: l.image ? `/api/me/uploads/${l.image}` : null,
       ai: l.diagnosis ? { name: l.diagnosis.name || l.diagnosis.disease_id || "", confidence: l.diagnosis.confidence ?? null } : null,
       lab: l.lab ? { labelName: l.lab.labelName, method: l.lab.method || "", note: l.lab.note || "", at: l.lab.at } : null,
+      status: l.status || "moi",
+      caseId: l.caseId || null,
+      reply: l.reply?.text ? { text: l.reply.text, at: l.reply.at } : null,
+      updatedAt: l.updatedAt || null,
     }))
   );
 });

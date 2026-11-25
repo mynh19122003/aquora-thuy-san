@@ -124,19 +124,24 @@ double? parseNum(String v) {
 // ---------- Ao nuôi và nhật ký cho ăn (lưu trên máy) ----------
 
 class FeedLog {
-  const FeedLog({required this.date, required this.kg, this.note = ''});
+  FeedLog({required this.date, required this.kg, this.note = '', String? id})
+      : id = id ?? '${date.microsecondsSinceEpoch}-${kg.toStringAsFixed(3)}';
 
+  /// Mã của lần ghi, để gộp nhật ký giữa các máy không bị trùng hay mất. Bản ghi cũ chưa có mã thì tạo từ ngày và
+  /// lượng (cùng một lần ghi trên hai máy cho ra cùng mã).
+  final String id;
   final DateTime date;
   final double kg;
   final String note;
 
-  Map<String, dynamic> toJson() => {'date': date.toIso8601String(), 'kg': kg, 'note': note};
+  Map<String, dynamic> toJson() => {'id': id, 'date': date.toUtc().toIso8601String(), 'kg': kg, 'note': note};
 
-  factory FeedLog.fromJson(Map<String, dynamic> j) => FeedLog(
-        date: DateTime.tryParse('${j['date']}') ?? DateTime.now(),
-        kg: j['kg'] is num ? (j['kg'] as num).toDouble() : 0,
-        note: '${j['note'] ?? ''}',
-      );
+  factory FeedLog.fromJson(Map<String, dynamic> j) {
+    final date = DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now();
+    final kg = j['kg'] is num ? (j['kg'] as num).toDouble() : 0.0;
+    final id = '${j['id'] ?? ''}';
+    return FeedLog(date: date, kg: kg, note: '${j['note'] ?? ''}', id: id.isEmpty ? null : id);
+  }
 }
 
 class Pond {
@@ -153,8 +158,13 @@ class Pond {
     List<FeedLog>? feeds,
     this.harvestKg,
     this.harvestedAt,
+    DateTime? updatedAt,
+    this.deleted = false,
+    Set<String>? removedFeedIds,
   })  : avgWeight = avgWeight ?? initialWeight,
-        feeds = feeds ?? [];
+        feeds = feeds ?? [],
+        updatedAt = updatedAt ?? DateTime.now(),
+        removedFeedIds = removedFeedIds ?? {};
 
   final String id;
   String name, species;
@@ -172,6 +182,12 @@ class Pond {
   final List<FeedLog> feeds;
   double? harvestKg;
   DateTime? harvestedAt;
+
+  /// Lần sửa cuối (để gộp giữa các máy: bản mới hơn thắng), ao đã xoá (giữ dấu xoá để máy khác không làm sống lại),
+  /// và các lần ghi thức ăn đã xoá.
+  DateTime updatedAt;
+  bool deleted;
+  final Set<String> removedFeedIds;
 
   bool get harvested => harvestKg != null;
   double get totalFeedKg => feeds.fold(0, (s, f) => s + f.kg);
@@ -204,14 +220,17 @@ class Pond {
         'name': name,
         'species': species,
         'stocked': stocked,
-        'stockedAt': stockedAt.toIso8601String(),
+        'stockedAt': stockedAt.toUtc().toIso8601String(),
         'initialWeight': initialWeight,
         'survival': survival,
         'avgWeight': avgWeight,
-        'weighedAt': weighedAt?.toIso8601String(),
+        'weighedAt': weighedAt?.toUtc().toIso8601String(),
         'feeds': feeds.map((f) => f.toJson()).toList(),
         'harvestKg': harvestKg,
-        'harvestedAt': harvestedAt?.toIso8601String(),
+        'harvestedAt': harvestedAt?.toUtc().toIso8601String(),
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+        'deleted': deleted,
+        'removedFeedIds': removedFeedIds.toList(),
       };
 
   factory Pond.fromJson(Map<String, dynamic> j) {
@@ -221,17 +240,20 @@ class Pond {
       name: '${j['name'] ?? ''}',
       species: '${j['species'] ?? ''}',
       stocked: j['stocked'] is num ? (j['stocked'] as num).round() : 0,
-      stockedAt: DateTime.tryParse('${j['stockedAt']}') ?? DateTime.now(),
+      stockedAt: DateTime.tryParse('${j['stockedAt']}')?.toLocal() ?? DateTime.now(),
       initialWeight: d(j['initialWeight'], 0),
       survival: d(j['survival'], 100),
       avgWeight: d(j['avgWeight'], d(j['initialWeight'], 0)),
-      weighedAt: DateTime.tryParse('${j['weighedAt']}'),
+      weighedAt: DateTime.tryParse('${j['weighedAt']}')?.toLocal(),
       feeds: (j['feeds'] is List ? j['feeds'] as List : const [])
           .whereType<Map>()
           .map((e) => FeedLog.fromJson(e.cast<String, dynamic>()))
           .toList(),
       harvestKg: j['harvestKg'] is num ? (j['harvestKg'] as num).toDouble() : null,
-      harvestedAt: DateTime.tryParse('${j['harvestedAt']}'),
+      harvestedAt: DateTime.tryParse('${j['harvestedAt']}')?.toLocal(),
+      updatedAt: DateTime.tryParse('${j['updatedAt']}')?.toLocal(),
+      deleted: j['deleted'] == true,
+      removedFeedIds: {for (final x in (j['removedFeedIds'] is List ? j['removedFeedIds'] as List : const [])) '$x'},
     );
   }
 }

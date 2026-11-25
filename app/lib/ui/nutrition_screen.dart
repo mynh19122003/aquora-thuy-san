@@ -326,10 +326,13 @@ class _PondsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final ponds = context.watch<PondModel>().ponds;
     final catalog = context.watch<CatalogModel>().catalog!;
+    // Màn thử riêng lẻ có thể không có AuthModel: coi như chưa đăng nhập.
+    final loggedIn = context.watch<AuthModel?>()?.loggedIn ?? false;
     return PageList(children: [
-      const Text(
-          'Ghi lượng thức ăn mỗi ngày để biết tổng thức ăn đã dùng và hệ số thức ăn (FCR). Dữ liệu lưu trên máy này.',
-          style: TextStyle(color: AppColors.muted, height: 1.45)),
+      Text(
+          'Ghi lượng thức ăn mỗi ngày để biết tổng thức ăn đã dùng và hệ số thức ăn (FCR). '
+          '${loggedIn ? 'Dữ liệu được lưu vào tài khoản, đổi máy không mất.' : 'Dữ liệu lưu trên máy này; đăng nhập để lưu vào tài khoản, đổi máy không mất.'}',
+          style: const TextStyle(color: AppColors.muted, height: 1.45)),
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,

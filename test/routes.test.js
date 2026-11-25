@@ -181,6 +181,46 @@ test("hỏi dinh dưỡng: câu đã có trong bộ đệm trả lời ngay kể
   assert.ok(Object.values(usage.d.days[0].counts).length, "có đếm lượt dùng bộ đệm");
 });
 
+test("đồng bộ: hai máy cùng tài khoản gộp ao, nhật ký cho ăn, lịch sử; cần đăng nhập", async () => {
+  assert.equal((await call("GET", "/api/me/sync")).status, 401);
+  const empty = await call("GET", "/api/me/sync", { token: user });
+  assert.deepEqual(empty.d.ponds, []);
+  const pond = (feeds, updatedAt) => ({ id: "ao1", name: "Ao số 1", species: "tom-the", stocked: 50000, updatedAt, feeds, removedFeedIds: [] });
+  const may1 = await call("POST", "/api/me/sync", {
+    token: user,
+    body: { ponds: [pond([{ id: "f1", date: "2026-11-20T07:00:00Z", kg: 5 }], "2026-11-20T07:00:00Z")], history: [{ id: "h1", createdAt: "2026-11-20T08:00:00Z", kind: "disease", raw: { id: "x" } }] },
+  });
+  assert.equal(may1.status, 200);
+  const may2 = await call("POST", "/api/me/sync", {
+    token: user,
+    body: { ponds: [pond([{ id: "f2", date: "2026-11-21T07:00:00Z", kg: 6 }], "2026-11-21T07:00:00Z")], history: [] },
+  });
+  assert.deepEqual(may2.d.ponds[0].feeds.map((f) => f.id), ["f2", "f1"], "máy 2 nhận cả lần ghi của máy 1");
+  assert.equal(may2.d.history.length, 1);
+  assert.ok(may2.d.syncedAt);
+  const big = { ponds: [], history: Array.from({ length: 80 }, (_, i) => ({ id: `b${i}`, createdAt: "2026-11-22T00:00:00Z", kind: "disease", raw: { s: "x".repeat(20_000) } })) };
+  assert.equal((await call("POST", "/api/me/sync", { token: user, body: big })).status, 200, "dữ liệu đồng bộ lớn (khoảng 1,6 MB) vẫn nhận");
+});
+
+test("yêu cầu chuyên gia hiện trong app kèm trạng thái và lời nhắn; ghi chú nội bộ không lộ", async () => {
+  assert.equal((await call("POST", "/api/contact", { token: user, body: { phone: "0977000111", message: "Gọi giúp tôi" } })).status, 200);
+  const mine = (await call("GET", "/api/me/cases", { token: user })).d;
+  const req = mine.find((c) => c.type === "tu-van");
+  assert.ok(req, "yêu cầu chuyên gia có trong danh sách");
+  assert.equal(req.status, "moi");
+  const r = await call("PATCH", `/api/admin/leads/${req.id}`, {
+    token: admin,
+    body: { status: "da-lien-he", note: "Khách khó tính", reply: "Chiều nay 3 giờ kỹ sư Hà gọi lại anh nhé." },
+  });
+  assert.equal(r.status, 200);
+  const after = (await call("GET", "/api/me/cases", { token: user })).d.find((c) => c.id === req.id);
+  assert.equal(after.status, "da-lien-he");
+  assert.equal(after.reply.text, "Chiều nay 3 giờ kỹ sư Hà gọi lại anh nhé.");
+  assert.ok(!JSON.stringify(after).includes("Khách khó tính"), "ghi chú nội bộ không trả cho người nuôi");
+  const lead = (await store.list("leads")).find((l) => l.id === req.id);
+  assert.ok(lead.log.some((e) => e.action === "tra-loi" && e.by === "Kỹ sư Hà (0909000999)"));
+});
+
 test("người nuôi tự đổi mật khẩu: cần đúng mật khẩu hiện tại, phiên cũ hết hiệu lực", async () => {
   assert.equal((await call("POST", "/api/me/password", { token: user, body: { current: "sai-roi", password: "moi-123456" } })).status, 400);
   assert.equal((await call("POST", "/api/me/password", { token: user, body: { current: "nguoinuoi1", password: "123" } })).status, 400, "mật khẩu mới quá ngắn");
@@ -212,6 +252,8 @@ test("quên mật khẩu: chuyên gia đặt mật khẩu tạm, người nuôi 
 });
 
 test("xoá tài khoản: cần đúng mật khẩu; xoá tài khoản, ca và ảnh; quản trị chính không tự xoá được", async () => {
+  const myId = (await call("GET", "/api/me", { token: user })).d.user.id;
+  assert.ok(await store.get("user-data", myId), "có dữ liệu đồng bộ trước khi xoá");
   const cases = (await call("GET", "/api/me/cases", { token: user })).d;
   const imgs = cases.filter((c) => c.image).map((c) => c.image.split("/").pop());
   assert.ok(imgs.length > 0);
@@ -222,6 +264,7 @@ test("xoá tài khoản: cần đúng mật khẩu; xoá tài khoản, ca và �
   assert.equal((await call("GET", "/api/me", { token: user })).status, 401);
   assert.equal((await call("POST", "/api/auth/login", { body: { phone: "0977000111", password: "cuatoi123" } })).status, 401);
   assert.equal(await store.findOne("users", { phone: "0977000111" }), null);
+  assert.equal(await store.get("user-data", myId), null, "dữ liệu đồng bộ (ao, nhật ký, lịch sử) bị xoá cùng tài khoản");
   for (const f of imgs) assert.equal((await call("GET", `/api/admin/uploads/${f}`, { token: admin })).status, 404, "ảnh đã bị xoá");
   assert.equal((await store.find("leads", {})).filter((l) => cases.some((c) => c.id === l.id)).length, 0);
   const own = await call("POST", "/api/me/delete", { token: admin, body: { password: "quantri-123" } });

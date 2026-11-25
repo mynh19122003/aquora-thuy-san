@@ -65,7 +65,9 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | GET | `/api/me` | 👤 | `{ user }` |
 | POST | `/api/me/password` | 👤 | `current`, `password` (≥ 6): đổi mật khẩu, đăng xuất máy khác, trả `{ token, user }` mới |
 | POST | `/api/me/delete` | 👤 | `password`: xoá tài khoản, phiên, mọi ca gửi khi đăng nhập và ảnh của chúng (App Store / Google Play bắt buộc). Quản trị chính không tự xoá được |
-| GET | `/api/me/cases` | 👤 | Ca đã gửi khi đăng nhập, kèm kết quả AI và xét nghiệm |
+| GET | `/api/me/cases` | 👤 | Ca và yêu cầu chuyên gia đã gửi khi đăng nhập: kết quả AI, xét nghiệm, `status`, lời nhắn chuyên gia `reply` (không trả ghi chú nội bộ `note`) |
+| GET | `/api/me/sync` | 👤 | Dữ liệu đã đồng bộ: `ponds` (kèm `feeds`), `history`, `historyDeleted`, `syncedAt` |
+| POST | `/api/me/sync` | 👤 | Gửi toàn bộ ao, nhật ký, lịch sử trên máy (tối đa 3 MB); máy chủ gộp (`src/user-data.js`) và trả bản gộp |
 | GET | `/api/me/uploads/:file` | 👤 | Ảnh của chính mình (ảnh người khác trả 404) |
 
 ## Quản trị: tài khoản và quyền
@@ -92,7 +94,7 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn 
 |---|---|---|---|
 | GET | `/api/admin/leads` | 🛠 | Ca (chẩn đoán, nước ao, yêu cầu tư vấn) mới nhất trước, kèm nhật ký và thông tin AI. Chia trang `?limit=` (mặc định 200, tối đa 1000) `&skip=`; tổng số ở header `X-Total-Count` |
 | GET | `/api/admin/orders` | 🛠 | Đơn hàng, chia trang như trên |
-| PATCH | `/api/admin/:kind/:id` | 🛠 | `kind` = `leads` hoặc `orders`; `status`, `note`. Ghi nhật ký theo người đăng nhập |
+| PATCH | `/api/admin/:kind/:id` | 🛠 | `kind` = `leads` hoặc `orders`; `status`, `note` (nội bộ), `reply` (nhắn người nuôi, hiện trong app). Ghi nhật ký theo người đăng nhập |
 | POST | `/api/admin/leads/:id/lab` | 🛠 | `label` (mã bệnh hoặc `healthy`/`moi-truong`/`khac`), `labelText`, `method`, `note`, `addToDataset` |
 | GET | `/api/admin/ai-usage` | 🛠 | Lượt dùng AI: đang chạy, xếp hàng, tạm ngưng vì hết lượt; thống kê 14 ngày (gọi, thành công, bộ đệm, hết lượt, bận, lỗi) |
 | GET | `/api/admin/dataset` | 🛠 | Ảnh đã xét nghiệm xác nhận (kho dữ liệu AI) |

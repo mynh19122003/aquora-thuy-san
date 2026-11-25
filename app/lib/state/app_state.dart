@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -147,11 +148,14 @@ class HistoryModel extends ChangeNotifier {
     } catch (_) {}
   }
 
-  static const _key = 'history';
-  static const _max = 50;
+  static const _key = 'history', _deletedKey = 'history.deleted';
+  static const _max = 100;
 
   final SharedPreferences _prefs;
   final List<HistoryEntry> entries = [];
+
+  /// Mã các mục đã xoá, để khi đồng bộ máy khác không đưa chúng quay lại.
+  late final Set<String> deletedIds = {...?_prefs.getStringList(_deletedKey)};
 
   void add(HistoryKind kind, Map<String, dynamic> raw) {
     entries.insert(0, HistoryEntry(kind: kind, createdAt: DateTime.now(), raw: raw));
@@ -160,12 +164,36 @@ class HistoryModel extends ChangeNotifier {
   }
 
   void clear() {
+    deletedIds.addAll(entries.map((e) => e.id));
     entries.clear();
+    _save();
+  }
+
+  /// Xoá lịch sử trên máy (khi một tài khoản khác đăng nhập trên máy này), không ghi dấu xoá.
+  void clearLocal() {
+    entries.clear();
+    deletedIds.clear();
+    _save();
+  }
+
+  /// Dữ liệu gửi lên máy chủ khi đồng bộ.
+  Map<String, dynamic> syncJson() =>
+      {'history': entries.map((e) => e.toJson()).toList(), 'historyDeleted': deletedIds.toList()};
+
+  /// Nhận bản đã gộp từ máy chủ.
+  void applySync(List<dynamic> history, List<dynamic> deleted) {
+    entries
+      ..clear()
+      ..addAll(history.whereType<Map>().map((e) => HistoryEntry.fromJson(e.cast<String, dynamic>())));
+    deletedIds
+      ..clear()
+      ..addAll(deleted.map((e) => '$e'));
     _save();
   }
 
   void _save() {
     _prefs.setString(_key, jsonEncode(entries.map((e) => e.toJson()).toList()));
+    _prefs.setStringList(_deletedKey, deletedIds.toList());
     notifyListeners();
   }
 }
@@ -256,7 +284,7 @@ class PondModel extends ChangeNotifier {
   PondModel(this._prefs) {
     try {
       final raw = jsonDecode(_prefs.getString(_key) ?? '[]') as List;
-      ponds.addAll(raw.whereType<Map>().map((e) => Pond.fromJson(e.cast<String, dynamic>())));
+      _all.addAll(raw.whereType<Map>().map((e) => Pond.fromJson(e.cast<String, dynamic>())));
     } catch (_) {}
   }
 
@@ -266,14 +294,18 @@ class PondModel extends ChangeNotifier {
   static const maxFeeds = 1000;
 
   final SharedPreferences _prefs;
-  final List<Pond> ponds = [];
 
-  Pond? byId(String id) => ponds.where((p) => p.id == id).firstOrNull;
+  /// Gồm cả ao đã xoá (giữ dấu xoá cho việc đồng bộ); màn hình chỉ dùng [ponds].
+  final List<Pond> _all = [];
+
+  List<Pond> get ponds => _all.where((p) => !p.deleted).toList();
+
+  Pond? byId(String id) => _all.where((p) => p.id == id && !p.deleted).firstOrNull;
 
   String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
   void add(Pond pond) {
-    ponds.insert(0, pond);
+    _all.insert(0, pond);
     _save();
   }
 
@@ -282,11 +314,32 @@ class PondModel extends ChangeNotifier {
     final p = byId(id);
     if (p == null) return;
     edit(p);
+    p.updatedAt = DateTime.now();
     _save();
   }
 
+  /// Xoá ao: giữ "dấu xoá" (không còn dữ liệu nuôi) để khi đồng bộ, máy khác cũng xoá theo.
   void remove(String id) {
-    ponds.removeWhere((p) => p.id == id);
+    update(id, (p) {
+      p.deleted = true;
+      p.feeds.clear();
+    });
+  }
+
+  /// Dữ liệu gửi lên máy chủ khi đồng bộ (gồm cả dấu xoá).
+  Map<String, dynamic> syncJson() => {'ponds': _all.map((p) => p.toJson()).toList()};
+
+  /// Nhận bản đã gộp từ máy chủ.
+  void applySync(List<dynamic> ponds) {
+    _all
+      ..clear()
+      ..addAll(ponds.whereType<Map>().map((e) => Pond.fromJson(e.cast<String, dynamic>())));
+    _save();
+  }
+
+  /// Xoá toàn bộ dữ liệu ao trên máy (khi một tài khoản khác đăng nhập trên máy này).
+  void clearLocal() {
+    _all.clear();
     _save();
   }
 
@@ -296,10 +349,120 @@ class PondModel extends ChangeNotifier {
         if (p.feeds.length > maxFeeds) p.feeds.removeRange(maxFeeds, p.feeds.length);
       });
 
-  void removeFeed(String id, FeedLog log) => update(id, (p) => p.feeds.remove(log));
+  void removeFeed(String id, FeedLog log) => update(id, (p) {
+        p.feeds.remove(log);
+        p.removedFeedIds.add(log.id);
+      });
 
   void _save() {
-    _prefs.setString(_key, jsonEncode(ponds.map((p) => p.toJson()).toList()));
+    _prefs.setString(_key, jsonEncode(_all.map((p) => p.toJson()).toList()));
     notifyListeners();
+  }
+}
+
+/// Đồng bộ ao, nhật ký cho ăn và lịch sử với tài khoản, để đổi máy / mất máy không mất dữ liệu.
+///
+/// Chỉ chạy khi đã đăng nhập. Đồng bộ khi đăng nhập, khi mở app, và 3 giây sau mỗi thay đổi (gom nhiều thay đổi).
+/// Máy gửi toàn bộ dữ liệu, máy chủ gộp với bản đã lưu và trả bản gộp (xem src/user-data.js ở máy chủ).
+/// Máy đang giữ dữ liệu của tài khoản KHÁC (người khác từng đăng nhập trên máy này) thì xoá dữ liệu đó trên máy trước
+/// khi đồng bộ, để không trộn dữ liệu hai người; dữ liệu đó vẫn còn trong tài khoản của họ.
+class SyncModel extends ChangeNotifier {
+  SyncModel(this._api, this._auth, this._ponds, this._history, this._prefs,
+      {this.debounce = const Duration(seconds: 3)}) {
+    lastSyncedAt = DateTime.tryParse(_prefs.getString(_atKey) ?? '');
+    _auth.addListener(_onAuth);
+    _ponds.addListener(_onLocalChange);
+    _history.addListener(_onLocalChange);
+    _wasSyncable = _syncable;
+    if (_syncable) Future.microtask(syncNow);
+  }
+
+  static const _atKey = 'sync.at', _ownerKey = 'sync.owner';
+
+  final ApiClient _api;
+  final AuthModel _auth;
+  final PondModel _ponds;
+  final HistoryModel _history;
+  final SharedPreferences _prefs;
+  final Duration debounce;
+
+  bool syncing = false;
+  String? error;
+  DateTime? lastSyncedAt;
+
+  bool _applying = false, _again = false, _wasSyncable = false;
+  Timer? _timer;
+
+  /// Đã đăng nhập và không còn dùng mật khẩu tạm.
+  bool get _syncable => _auth.user != null && !_auth.user!.mustChangePassword;
+
+  void _onAuth() {
+    final now = _syncable;
+    if (now && !_wasSyncable) syncNow(); // vừa đăng nhập, hoặc vừa đổi xong mật khẩu tạm
+    if (!_auth.loggedIn) {
+      _timer?.cancel();
+      error = null;
+      notifyListeners();
+    }
+    _wasSyncable = now;
+  }
+
+  void _onLocalChange() {
+    if (_applying || !_auth.loggedIn) return;
+    _timer?.cancel();
+    _timer = Timer(debounce, syncNow);
+  }
+
+  Future<void> syncNow() async {
+    final user = _auth.user;
+    if (user == null || user.mustChangePassword) return;
+    if (syncing) {
+      _again = true; // có thay đổi trong lúc đang đồng bộ: đồng bộ thêm một lần khi xong
+      return;
+    }
+    _timer?.cancel();
+    syncing = true;
+    error = null;
+    notifyListeners();
+    try {
+      final owner = _prefs.getString(_ownerKey);
+      if (owner != null && owner != user.id) {
+        _applying = true;
+        _ponds.clearLocal();
+        _history.clearLocal();
+        _applying = false;
+      }
+      final merged = await _api.sync({..._ponds.syncJson(), ..._history.syncJson()});
+      if (_auth.user?.id != user.id) return; // đã đăng xuất / đổi tài khoản trong lúc chờ
+      _applying = true;
+      _ponds.applySync(merged['ponds'] is List ? merged['ponds'] as List : const []);
+      _history.applySync(
+        merged['history'] is List ? merged['history'] as List : const [],
+        merged['historyDeleted'] is List ? merged['historyDeleted'] as List : const [],
+      );
+      _applying = false;
+      lastSyncedAt = DateTime.now();
+      await _prefs.setString(_atKey, lastSyncedAt!.toIso8601String());
+      await _prefs.setString(_ownerKey, user.id);
+    } on ApiException catch (e) {
+      error = e.message;
+    } finally {
+      _applying = false;
+      syncing = false;
+      notifyListeners();
+    }
+    if (_again) {
+      _again = false;
+      await syncNow();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _auth.removeListener(_onAuth);
+    _ponds.removeListener(_onLocalChange);
+    _history.removeListener(_onLocalChange);
+    super.dispose();
   }
 }

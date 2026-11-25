@@ -186,3 +186,9 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - **Xoá tài khoản trong app** (Tài khoản → Xoá tài khoản, cần mật khẩu): xoá tài khoản, phiên, ca gửi khi đăng nhập và ảnh; câu hỏi dinh dưỡng bỏ liên kết. `POST /api/me/delete`.
 - **Chính sách quyền riêng tư** (`/chinh-sach-rieng-tu.html`) và **Điều khoản sử dụng** (`/dieu-khoan.html`), link ở chân trang web, màn Tài khoản và màn Đăng ký. Nội dung viết đúng theo những gì hệ thống làm (kể cả gửi ảnh tới Google Gemini gói miễn phí) nhưng **cần khách / người có chuyên môn pháp lý duyệt**, và bổ sung tên doanh nghiệp, địa chỉ, liên hệ chính thức.
 - **Quên mật khẩu (người nuôi)**: nút "Quên mật khẩu?" mở yêu cầu chuyên gia gọi lại; chuyên gia xác minh qua điện thoại rồi đặt mật khẩu tạm ở trang quản trị (tab Khách hàng → "Người nuôi quên mật khẩu"); người nuôi đăng nhập bằng mật khẩu tạm thì bắt buộc đổi mật khẩu mới. Có thêm "Đổi mật khẩu" trong màn Tài khoản.
+
+## Đợt 2: đồng bộ và trạng thái yêu cầu chuyên gia (2026-11-25)
+
+- **Đồng bộ ao, nhật ký cho ăn, lịch sử** lên tài khoản (`SyncModel` trong app, `src/user-data.js` + `/api/me/sync` ở máy chủ). Tự đồng bộ khi đăng nhập, mở app, và 3 giây sau mỗi thay đổi. Gộp: ao lấy bản sửa mới hơn, nhật ký cho ăn và lịch sử gộp theo mã từng mục, có dấu xoá. Máy giữ dữ liệu của tài khoản khác thì xoá trên máy trước khi đồng bộ (không trộn). Chưa đăng nhập thì vẫn chỉ lưu trên máy.
+- **"Ảnh của tôi"** hiện cả yêu cầu chuyên gia, trạng thái xử lý và lời nhắn của chuyên gia (ô "Nhắn người nuôi" trong trang quản trị, chỉ hiện với ca của người đã đăng nhập).
+- Test tích hợp 14/14 trên iOS Simulator với máy chủ thử riêng (`aquora-e2e`, thư mục ảnh riêng, đã xoá sau khi chạy).

@@ -157,6 +157,16 @@ class ApiClient {
   Future<({String token, AppUser user})> changePassword({required String current, required String password}) => _guard(
       () async => _session(_decode(await _postJson('/api/me/password', {'current': current, 'password': password}))));
 
+  /// Đồng bộ ao, nhật ký cho ăn, lịch sử: gửi toàn bộ dữ liệu trên máy, nhận bản đã gộp với máy chủ.
+  Future<Map<String, dynamic>> sync(Map<String, dynamic> data) => _guard(() async {
+        final res = await _http
+            .post(_uri('/api/me/sync'),
+                headers: {'content-type': 'application/json', ...authHeaders}, body: jsonEncode(data))
+            .timeout(const Duration(seconds: 45));
+        if (res.statusCode == 401) throw const ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        return _decode(res);
+      });
+
   /// Xoá tài khoản cùng các ca và ảnh đã gửi khi đăng nhập (không khôi phục được).
   Future<void> deleteAccount(String password) => _guard(() async {
         _decode(await _postJson('/api/me/delete', {'password': password}));

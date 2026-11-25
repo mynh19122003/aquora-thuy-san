@@ -19,7 +19,9 @@ export function createApp() {
   // Sau Caddy (VPS) đặt TRUST_PROXY=1 để req.ip là IP thật của người dùng; chạy thẳng trên máy thì không cần.
   if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "200kb" }));
+  // Dữ liệu đồng bộ (ao, nhật ký, lịch sử) có thể lớn hơn; mọi API khác giới hạn 200 KB.
+  const smallJson = express.json({ limit: "200kb" }), syncJson = express.json({ limit: "3mb" });
+  app.use((req, res, next) => (req.path === "/api/me/sync" ? syncJson : smallJson)(req, res, next));
   app.use(express.static(path.join(root, "public")));
 
   app.use(publicRoutes); // /api/health, /api/catalog, /api/media/:file

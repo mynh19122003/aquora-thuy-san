@@ -465,19 +465,24 @@ class WaterDiagnoseResponse {
 enum HistoryKind { disease, water }
 
 class HistoryEntry {
-  const HistoryEntry({required this.kind, required this.createdAt, required this.raw});
+  HistoryEntry({required this.kind, required this.createdAt, required this.raw, String? id})
+      : id = id ?? 'h${createdAt.microsecondsSinceEpoch}';
 
+  /// Mã để gộp lịch sử giữa các máy (mục cũ chưa có mã thì tạo từ thời điểm).
+  final String id;
   final HistoryKind kind;
   final DateTime createdAt;
 
   /// Nguyên văn phản hồi của máy chủ, để mở lại màn kết quả.
   final Map<String, dynamic> raw;
 
-  Map<String, dynamic> toJson() => {'kind': kind.name, 'createdAt': createdAt.toIso8601String(), 'raw': raw};
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'kind': kind.name, 'createdAt': createdAt.toUtc().toIso8601String(), 'raw': raw};
 
   factory HistoryEntry.fromJson(Map<String, dynamic> j) => HistoryEntry(
+        id: _str(j['id']).isEmpty ? null : _str(j['id']),
         kind: j['kind'] == 'water' ? HistoryKind.water : HistoryKind.disease,
-        createdAt: DateTime.tryParse(_str(j['createdAt'])) ?? DateTime.now(),
+        createdAt: DateTime.tryParse(_str(j['createdAt']))?.toLocal() ?? DateTime.now(),
         raw: _map(j['raw']),
       );
 }
@@ -529,9 +534,25 @@ class MyCase {
     this.aiConfidence,
     this.lab,
     this.description = '',
+    this.status = 'moi',
+    this.reply = '',
+    this.replyAt,
+    this.caseId = '',
   });
 
   final String id, type, aiName, description;
+
+  /// Trạng thái xử lý của chuyên gia: moi, da-lien-he, dang-theo-doi, hoan-tat.
+  final String status;
+
+  /// Lời nhắn của chuyên gia cho người nuôi (rỗng nếu chưa có).
+  final String reply;
+  final DateTime? replyAt;
+
+  /// Yêu cầu chuyên gia gửi kèm mã một ca chẩn đoán.
+  final String caseId;
+
+  bool get isRequest => type == 'tu-van';
   final DateTime createdAt;
 
   /// Đường dẫn ảnh trên máy chủ (cần token đăng nhập để tải).
@@ -552,6 +573,10 @@ class MyCase {
       aiConfidence: ai['confidence'] is num ? (ai['confidence'] as num).round() : null,
       lab: j['lab'] is Map ? LabResult.fromJson(_map(j['lab'])) : null,
       description: _str(j['description']),
+      status: _str(j['status']).isEmpty ? 'moi' : _str(j['status']),
+      reply: _str(_map(j['reply'])['text']),
+      replyAt: DateTime.tryParse(_str(_map(j['reply'])['at']))?.toLocal(),
+      caseId: _str(j['caseId']),
     );
   }
 }

@@ -340,7 +340,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text(
-              'Tài khoản, các ca chẩn đoán đã gửi khi đăng nhập và ảnh của các ca đó sẽ bị xoá vĩnh viễn, '
+              'Tài khoản, các ca đã gửi khi đăng nhập kèm ảnh, cùng ao nuôi, nhật ký, lịch sử đã lưu vào tài khoản sẽ bị xoá vĩnh viễn, '
               'không khôi phục được. Ao nuôi, nhật ký, lịch sử lưu trên điện thoại này vẫn giữ nguyên.',
               style: TextStyle(height: 1.45),
             ),
@@ -479,7 +479,9 @@ class _CaseCard extends StatelessWidget {
               width: 76,
               height: 76,
               child: c.imagePath == null
-                  ? const ColoredBox(color: AppColors.mist, child: Icon(Icons.notes, color: AppColors.brand))
+                  ? ColoredBox(
+                      color: AppColors.mist,
+                      child: Icon(c.isRequest ? Icons.support_agent : Icons.notes, color: AppColors.brand))
                   : Image.network(
                       api.absoluteUrl(c.imagePath!),
                       headers: api.authHeaders,
@@ -493,11 +495,24 @@ class _CaseCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.isWater ? 'Đánh giá nước ao' : 'Chẩn đoán bệnh',
+              Text(
+                  c.isRequest
+                      ? 'Yêu cầu chuyên gia gọi lại'
+                      : c.isWater
+                          ? 'Đánh giá nước ao'
+                          : 'Chẩn đoán bệnh',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.accent)),
               const SizedBox(height: 2),
-              Text(c.aiName.isEmpty ? 'Chưa có kết quả AI' : 'AI: ${c.aiName}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              if (c.isRequest)
+                Text(c.description.isEmpty ? 'Nhờ chuyên gia gọi lại tư vấn' : c.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35))
+              else
+                Text(c.aiName.isEmpty ? 'Chưa có kết quả AI' : 'AI: ${c.aiName}',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              if (c.isRequest && c.caseId.isNotEmpty)
+                Text('Về ca ${c.caseId}', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
               if (c.aiConfidence != null)
                 Text('Độ tin cậy ${c.aiConfidence}%', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
               Text('${_date(c.createdAt)} · Mã ca ${c.id}',
@@ -506,7 +521,30 @@ class _CaseCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 12),
-        if (lab != null)
+        _StatusLine(c.status),
+        if (c.reply.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(AppShape.field)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [
+                Icon(Icons.chat_bubble_outline, size: 16, color: AppColors.brand),
+                SizedBox(width: 6),
+                Text('Chuyên gia nhắn', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand)),
+              ]),
+              const SizedBox(height: 4),
+              Text(c.reply, style: const TextStyle(fontSize: 14, height: 1.45)),
+              if (c.replyAt != null)
+                Text(_date(c.replyAt!), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            ]),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (c.isRequest)
+          const SizedBox.shrink()
+        else if (lab != null)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -529,5 +567,23 @@ class _CaseCard extends StatelessWidget {
           ]),
       ]),
     );
+  }
+}
+
+/// Trạng thái xử lý của chuyên gia cho một ca / yêu cầu.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine(this.status);
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, tone) = switch (status) {
+      'da-lien-he' => ('Chuyên gia đã liên hệ', NoticeTone.ok),
+      'dang-theo-doi' => ('Chuyên gia đang theo dõi', NoticeTone.warn),
+      'hoan-tat' => ('Đã hoàn tất', NoticeTone.ok),
+      _ => ('Đang chờ chuyên gia xem', NoticeTone.info),
+    };
+    return StatusTag(label, tone: tone);
   }
 }

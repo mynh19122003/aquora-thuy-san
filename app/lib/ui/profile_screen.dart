@@ -94,6 +94,8 @@ class ProfileScreen extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: auth.loggedIn
               ? Column(children: [
+                  const _SyncRow(),
+                  const Divider(),
                   _NavRow(
                     icon: Icons.photo_library_outlined,
                     title: 'Ảnh của tôi',
@@ -217,6 +219,35 @@ class ProfileScreen extends StatelessWidget {
           child: Text('$appName · thông tin lưu trên máy này', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ),
       ]),
+    );
+  }
+}
+
+/// Trạng thái đồng bộ ao, nhật ký, lịch sử với tài khoản; bấm để đồng bộ ngay.
+class _SyncRow extends StatelessWidget {
+  const _SyncRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = context.watch<SyncModel?>();
+    if (sync == null) return const SizedBox.shrink();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final at = sync.lastSyncedAt;
+    final subtitle = sync.syncing
+        ? 'Đang đồng bộ…'
+        : sync.error != null
+            ? 'Chưa đồng bộ được: ${sync.error}'
+            : at == null
+                ? 'Ao, nhật ký cho ăn, lịch sử lưu vào tài khoản'
+                : 'Đã lưu vào tài khoản lúc ${two(at.hour)}:${two(at.minute)} ${two(at.day)}/${two(at.month)}';
+    return _NavRow(
+      icon: sync.error != null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+      title: 'Đồng bộ dữ liệu',
+      subtitle: subtitle,
+      trailing: sync.syncing
+          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.sync, color: AppColors.muted),
+      onTap: sync.syncing ? () {} : sync.syncNow,
     );
   }
 }

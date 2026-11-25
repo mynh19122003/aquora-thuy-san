@@ -110,6 +110,12 @@ router.patch("/api/admin/:kind/:id", requireAdmin, async (req, res) => {
       item.log.push(logEntry(actor, "trang-thai", `${item.status || ""} → ${req.body.status.slice(0, 30)}`));
       item.status = req.body.status.slice(0, 30);
     }
+    // Lời nhắn cho người nuôi: hiện trong app (mục "Ảnh của tôi") khi người nuôi gửi ca lúc đã đăng nhập.
+    if (kind === "leads" && typeof req.body.reply === "string" && req.body.reply.trim() !== (item.reply?.text || "")) {
+      const text = req.body.reply.trim().slice(0, 1000);
+      item.log.push(logEntry(actor, "tra-loi", text));
+      item.reply = text ? { text, by: actor, at: new Date().toISOString() } : null;
+    }
     if (typeof req.body.note === "string" && req.body.note !== item.note) {
       item.log.push(logEntry(actor, "ghi-chu", req.body.note.slice(0, 500)));
       item.note = req.body.note.slice(0, 1000);
