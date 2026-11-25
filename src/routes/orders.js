@@ -3,10 +3,11 @@ import express from "express";
 import { productById } from "../catalog.js";
 import { store } from "../store.js";
 import { normalizePhone, PHONE_RE } from "../http/common.js";
+import { LIMITS, limitByIp } from "../http/rate-limit.js";
 
 const router = express.Router();
 
-router.post("/api/orders", async (req, res) => {
+router.post("/api/orders", limitByIp("orders", LIMITS.orders), async (req, res) => {
   const { name, phone: rawPhone, address, note = "", items } = req.body || {};
   const phone = normalizePhone(rawPhone);
   if (!name || !address) return res.status(400).json({ error: "Vui lòng nhập họ tên và địa chỉ giao hàng." });

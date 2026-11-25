@@ -8,15 +8,26 @@ import { userFromRequest } from "../accounts.js";
 import { store } from "../store.js";
 import { prepareImage } from "../images.js";
 import { promptSection, publishedByDisease } from "../knowledge.js";
+import { createLimiter, LIMITS, limitByIp, tooMany } from "../http/rate-limit.js";
 import { aiInfo, clip, logEntry, newId, normalizePhone, PHONE_RE, upload } from "../http/common.js";
 
 const router = express.Router();
 
-router.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
+// Chẩn đoán gọi AI và lưu ảnh: giới hạn theo IP (rộng) và theo số điện thoại (chặt hơn).
+const diagnoseIp = limitByIp("diagnose", LIMITS.diagnoseIp);
+const phoneLimiter = createLimiter(LIMITS.diagnosePhone);
+function phoneAllowed(phone, res) {
+  const wait = phoneLimiter.hit(phone);
+  if (wait) res.set("Retry-After", String(wait)).status(429).json({ error: tooMany(wait) });
+  return !wait;
+}
+
+router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   const { name = "", species = "", params = "" } = req.body;
   const region = clip(req.body.region, 120);
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
+  if (!phoneAllowed(phone, res)) return;
   if (!req.file) return res.status(400).json({ error: "Vui lòng chụp hoặc chọn ảnh nước ao / que test." });
 
   const pic = await prepareImage(req.file.buffer);
@@ -67,13 +78,14 @@ router.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
   res.json({ id, result, products: recommended });
 });
 
-router.post("/api/diagnose", upload.single("image"), async (req, res) => {
+router.post("/api/diagnose", diagnoseIp, upload.single("image"), async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   const { name = "", description = "", species = "", pondInfo = "" } = req.body;
   const region = clip(req.body.region, 120);
   const speciesOther = clip(req.body.speciesOther, 80);
 
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
+  if (!phoneAllowed(phone, res)) return;
   if (!req.file && description.trim().length < 10)
     return res.status(400).json({ error: "Vui lòng tải ảnh hoặc mô tả tình trạng (ít nhất 10 ký tự)." });
 
@@ -142,7 +154,7 @@ router.post("/api/diagnose", upload.single("image"), async (req, res) => {
   res.json({ id, result, disease, products: recommended });
 });
 
-router.post("/api/contact", async (req, res) => {
+router.post("/api/contact", limitByIp("contact", LIMITS.contact), async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
   await store.add("leads", {

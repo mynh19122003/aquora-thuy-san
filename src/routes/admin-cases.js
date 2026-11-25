@@ -6,7 +6,7 @@ import { store } from "../store.js";
 import { requireAdmin } from "../http/auth.js";
 import { EXTRA_LABELS, logEntry } from "../http/common.js";
 import { aiGate } from "../ai-gate.js";
-import { aiConfigured, aiProvider } from "../ai.js";
+import { aiConfigured, aiModelName, aiProvider } from "../ai.js";
 
 const router = express.Router();
 
@@ -82,7 +82,7 @@ router.get("/api/admin/ai-usage", requireAdmin, async (_req, res) => {
   const days = await store.find("ai-usage", {}, { limit: 14 });
   res.json({
     provider: aiConfigured() ? aiProvider() : "demo",
-    model: process.env.GEMINI_MODEL || "gemini-flash-latest",
+    model: aiModelName(),
     now: aiGate.status(),
     days: days.map((d) => ({ date: d.id, counts: d.counts })),
   });

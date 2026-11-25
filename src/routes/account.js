@@ -4,16 +4,17 @@ import path from "node:path";
 import { login, logout, register } from "../accounts.js";
 import { store } from "../store.js";
 import { requireUser } from "../http/auth.js";
+import { LIMITS, limitByIp } from "../http/rate-limit.js";
 
 const router = express.Router();
 
 // ---------- Tài khoản người dùng ----------
-router.post("/api/auth/register", async (req, res) => {
+router.post("/api/auth/register", limitByIp("register", LIMITS.register), async (req, res) => {
   const r = await register(req.body || {});
   r.error ? res.status(400).json({ error: r.error }) : res.json(r);
 });
 
-router.post("/api/auth/login", async (req, res) => {
+router.post("/api/auth/login", limitByIp("login", LIMITS.login), async (req, res) => {
   const r = await login(req.body || {});
   r.error ? res.status(r.locked ? 429 : 401).json({ error: r.error }) : res.json(r);
 });

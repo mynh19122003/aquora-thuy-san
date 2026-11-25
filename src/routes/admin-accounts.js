@@ -2,6 +2,9 @@
 import express from "express";
 import { changePassword, findUser, hasOwner, listStaff, login, logout, resetStaffPassword, ROLES, setPassword, setRole, updateName } from "../accounts.js";
 import { requireAccount, requireAdmin, requireOwner, sharedKeyOk } from "../http/auth.js";
+import { LIMITS, limitByIp } from "../http/rate-limit.js";
+
+const adminAuthLimit = limitByIp("admin-auth", LIMITS.adminAuth);
 
 const router = express.Router();
 
@@ -10,7 +13,7 @@ const setupFails = { count: 0, until: 0 };
 
 router.get("/api/admin/status", async (_req, res) => res.json({ ownerExists: await hasOwner() }));
 
-router.post("/api/admin/login", async (req, res) => {
+router.post("/api/admin/login", adminAuthLimit, async (req, res) => {
   const r = await login(req.body || {});
   if (r.error) return res.status(r.locked ? 429 : 401).json({ error: r.error });
   if (!ROLES[r.user.role]) {
@@ -26,7 +29,7 @@ router.post("/api/admin/logout", async (req, res) => {
 });
 
 /** Thiết lập quản trị chính lần đầu (hoặc quản trị chính quên mật khẩu): cần mật khẩu chung. */
-router.post("/api/admin/setup", async (req, res) => {
+router.post("/api/admin/setup", adminAuthLimit, async (req, res) => {
   if (setupFails.until > Date.now()) return res.status(429).json({ error: "Sai nhiều lần. Vui lòng thử lại sau 15 phút." });
   if (process.env.NODE_ENV === "production" && !process.env.ADMIN_PASSWORD) return res.status(403).json({ error: "Máy chủ chưa đặt ADMIN_PASSWORD." });
   const { key, phone, password, name } = req.body || {};

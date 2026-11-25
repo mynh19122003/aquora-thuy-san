@@ -100,6 +100,9 @@ export function aiProvider() {
   return gemini ? "gemini" : claudeReady ? "claude" : null;
 }
 
+/** Tên model chính của nhà cung cấp đang dùng (để hiển thị; model thật trả lời từng lần ghi trong nhật ký ca). */
+export const aiModelName = () => ({ gemini: GEMINI_MODEL, claude: MODEL })[aiProvider()] || "demo";
+
 export function aiConfigured() {
   return aiProvider() !== null;
 }

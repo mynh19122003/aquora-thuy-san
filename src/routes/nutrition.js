@@ -8,24 +8,13 @@ import { store } from "../store.js";
 import { getNutrition, nutritionContext } from "../nutrition.js";
 import { aiInfo } from "../http/common.js";
 import { countUsage } from "../ai-gate.js";
+import { createLimiter, LIMITS, tooMany } from "../http/rate-limit.js";
 
 const router = express.Router();
 
 // ---------- Hỏi đáp dinh dưỡng với AI ----------
-// Giới hạn số câu hỏi mỗi địa chỉ IP (trong bộ nhớ của tiến trình) để tránh lạm dụng lượt AI.
-const askLog = new Map();
-const ASK_LIMIT = 20, ASK_WINDOW_MS = 60 * 60 * 1000;
-function askAllowed(req) {
-  // req.ip: Express tự lấy IP thật từ proxy tin cậy (Caddy) theo TRUST_PROXY; không đọc thẳng header vì người dùng tự gửi được.
-  const ip = req.ip || "";
-  const now = Date.now();
-  const recent = (askLog.get(ip) || []).filter((t) => t > now - ASK_WINDOW_MS);
-  if (recent.length >= ASK_LIMIT) return false;
-  recent.push(now);
-  askLog.set(ip, recent);
-  if (askLog.size > 5000) askLog.clear();
-  return true;
-}
+// Giới hạn số câu hỏi phải gọi AI theo IP (req.ip: IP thật sau Caddy nhờ TRUST_PROXY; không đọc thẳng header).
+const askLimiter = createLimiter(LIMITS.nutritionAsk);
 
 // ---------- Bộ đệm câu trả lời (kind "ai-cache", tự hết hạn sau 30 ngày) ----------
 // Cùng loài + cùng câu hỏi (không phân biệt hoa thường, dấu câu, khoảng trắng) + cùng nội dung cẩm nang và bảng khẩu
@@ -65,7 +54,8 @@ router.post("/api/nutrition/ask", async (req, res) => {
       // Câu đã có trong bộ đệm vẫn trả lời được khi AI tắt hay hết lượt; câu mới thì cần AI.
       if (!aiConfigured()) return res.status(503).json({ error: "AI chưa được bật trên máy chủ. Vui lòng liên hệ chuyên gia." });
       // Giới hạn mỗi IP chỉ áp cho câu hỏi thật sự phải gọi AI.
-      if (!askAllowed(req)) return res.status(429).json({ error: "Bạn hỏi nhiều quá, vui lòng thử lại sau ít phút." });
+      const wait = askLimiter.hit(req.ip || "");
+      if (wait) return res.set("Retry-After", String(wait)).status(429).json({ error: tooMany(wait) });
       const r = await askNutrition({ question, species, context, region });
       answer = {
         answer: String(r.answer || "").slice(0, 3000),

@@ -142,3 +142,7 @@ Chuyển dữ liệu từ Redis của bản chạy trên Vercel trước đây s
 ## Test
 
 `npm test`: bật một MongoDB chạy trong bộ nhớ (`test/global-setup.mjs`), chạy test với kiểu lưu file rồi chạy lại các test HTTP với MongoDB (`test/mongo/`). Lần đầu tải bản MongoDB về máy (khoảng 100 MB).
+
+## Giới hạn số lần gọi (`src/http/rate-limit.js`)
+
+Theo IP (IP thật sau Caddy nhờ `TRUST_PROXY`), mỗi tiến trình máy chủ: chẩn đoán + nước ao 120/giờ, liên hệ 30/giờ, đặt hàng 30/giờ, đăng ký 20/giờ, đăng nhập 60/10 phút, đăng nhập và thiết lập quản trị 30/10 phút, hỏi AI dinh dưỡng 20 câu mới/giờ. Thêm theo số điện thoại: chẩn đoán + nước ao 20/giờ. Vượt mức trả 429 kèm `Retry-After`. Mức theo IP đặt rộng vì nhà mạng di động cho nhiều thuê bao dùng chung IP. `RATE_LIMIT_SCALE` nhân mọi mức (ví dụ `2` để nới gấp đôi).

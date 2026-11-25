@@ -657,6 +657,7 @@
   async function load() {
     document.getElementById("tablewrap").hidden = tab in PANES;
     document.getElementById("more").hidden = true;
+    document.getElementById("aiusage").hidden = true;
     for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
     if (tab in PANES) {
       document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
