@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { diseases as baseDiseases, SPECIES } from "./catalog.js";
 import { store } from "./store.js";
+import { prepareImage } from "./images.js";
 
 const FIELDS_TEXT = { name: 120, agent: 200, group: 60, severity: 40, summary: 1500 };
 const FIELDS_LIST = ["symptoms", "causes", "protocol", "prevention"];
@@ -17,7 +18,7 @@ export const GALLERIES = {
 };
 const MAX_IMAGES = 12;
 
-// Bộ nhớ đệm ngắn: trên Vercel có thể có nhiều phiên bản máy chủ chạy song song, nên không giữ lâu.
+// Bộ nhớ đệm ngắn: trên VPS có nhiều tiến trình máy chủ chạy song song (PM2), nên không giữ lâu để bản sửa có hiệu lực nhanh.
 let cache = null;
 const TTL_MS = 15_000;
 const invalidate = () => (cache = null);
@@ -112,12 +113,12 @@ export async function saveDisease(id, input, actor) {
   return { id: record.id };
 }
 
-/** Lưu ảnh minh hoạ (đã được trình duyệt thu nhỏ). Tên file bắt đầu bằng "m-" để phân biệt với ảnh khách gửi. */
-export async function saveMedia(buffer, mime) {
-  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[mime];
-  if (!ext) return { error: "Chỉ nhận ảnh JPG, PNG hoặc WebP." };
-  const file = `m-${crypto.randomBytes(8).toString("hex")}.${ext}`;
-  await store.saveImage(file, buffer, mime);
+/** Lưu ảnh minh hoạ (kiểm tra, xoay, bỏ EXIF, tối đa 1280 px). Tên file bắt đầu bằng "m-" để phân biệt với ảnh khách gửi. */
+export async function saveMedia(buffer) {
+  const pic = await prepareImage(buffer, { storeMax: 1280 });
+  if (pic.error) return { error: pic.error };
+  const file = `m-${crypto.randomBytes(8).toString("hex")}.${pic.ext}`;
+  await store.saveImage(file, pic.buffer, pic.mime);
   return { file };
 }
 

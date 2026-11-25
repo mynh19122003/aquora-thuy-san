@@ -28,7 +28,7 @@ router.post("/api/admin/logout", async (req, res) => {
 /** Thiết lập quản trị chính lần đầu (hoặc quản trị chính quên mật khẩu): cần mật khẩu chung. */
 router.post("/api/admin/setup", async (req, res) => {
   if (setupFails.until > Date.now()) return res.status(429).json({ error: "Sai nhiều lần. Vui lòng thử lại sau 15 phút." });
-  if (process.env.VERCEL && !process.env.ADMIN_PASSWORD) return res.status(403).json({ error: "Máy chủ chưa đặt ADMIN_PASSWORD." });
+  if (process.env.NODE_ENV === "production" && !process.env.ADMIN_PASSWORD) return res.status(403).json({ error: "Máy chủ chưa đặt ADMIN_PASSWORD." });
   const { key, phone, password, name } = req.body || {};
   if (!sharedKeyOk(key)) {
     setupFails.count += 1;

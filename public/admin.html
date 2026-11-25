@@ -67,6 +67,7 @@
       <button class="btn" style="justify-self:start">Lưu nháp</button>
     </form>
     <div class="table-wrap" id="tablewrap"><table class="param-table" id="table"></table></div>
+    <button class="btn" type="button" id="more" hidden style="margin:12px 0">Tải thêm</button>
     <div id="lib" hidden></div>
     <div id="nutri" hidden></div>
   </div>
@@ -345,6 +346,7 @@
   document.querySelector(".filters").addEventListener("click", (e) => {
     if (!e.target.dataset.tab) return;
     tab = e.target.dataset.tab;
+    pageLimit = 200;
     document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === e.target));
     load();
   });
@@ -634,8 +636,11 @@
   });
 
   const PANES = { library: "lib", staff: "staff", nutrition: "nutri" };
+  let pageLimit = 200;
+  document.getElementById("more").addEventListener("click", () => { pageLimit += 200; load(); });
   async function load() {
     document.getElementById("tablewrap").hidden = tab in PANES;
+    document.getElementById("more").hidden = true;
     for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
     if (tab in PANES) {
       document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
@@ -645,9 +650,15 @@
     document.getElementById("kform").hidden = tab !== "knowledge";
     document.getElementById("dsbar").hidden = tab !== "dataset";
     if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
-    const r = await api(`/api/admin/${tab}`);
+    const paged = tab === "leads" || tab === "orders";
+    const r = await api(paged ? `/api/admin/${tab}?limit=${pageLimit}` : `/api/admin/${tab}`);
     if (!r.ok) return;
     const rows = await r.json();
+    // Ca và đơn chia trang: hiện nút "Tải thêm" khi còn bản ghi cũ hơn.
+    const total = Number(r.headers.get("X-Total-Count") || rows.length);
+    const more = document.getElementById("more");
+    more.hidden = !paged || rows.length >= total;
+    more.textContent = `Tải thêm (đang xem ${rows.length}/${total})`;
     const t = document.getElementById("table");
     const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
     const time = (s) => new Date(s).toLocaleString("vi-VN");

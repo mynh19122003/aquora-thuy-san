@@ -15,6 +15,7 @@ import 'package:aquora_app/main.dart';
 import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
 import 'package:aquora_app/ui/home_screen.dart';
+import 'package:aquora_app/ui/nutrition_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -60,10 +61,12 @@ Future<void> reveal(WidgetTester t, Finder f) async {
 /// Kéo phần tử lên nếu nó đang nằm sau thanh điều hướng dưới (bấm vào sẽ trúng thanh điều hướng).
 Future<void> clearOfBottomBar(WidgetTester t, Finder f) async {
   final bar = find.byType(NavigationBar).hitTestable();
-  final bottom = bar.evaluate().isNotEmpty ? t.getTopLeft(bar.first).dy : t.view.physicalSize.height / t.view.devicePixelRatio;
+  final bottom =
+      bar.evaluate().isNotEmpty ? t.getTopLeft(bar.first).dy : t.view.physicalSize.height / t.view.devicePixelRatio;
   final y = t.getCenter(f.first).dy;
   if (y < bottom - 40) return;
-  final scrollable = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable();
+  final scrollable =
+      find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable();
   if (scrollable.evaluate().isEmpty) return;
   await t.drag(scrollable.last, Offset(0, -(y - bottom + 160)));
   await settle(t, 14);
@@ -79,7 +82,8 @@ Future<void> tap(WidgetTester t, Finder f) async {
 
 Future<void> scrollTo(WidgetTester t, Finder f) async {
   await t.scrollUntilVisible(f, 300,
-      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first);
+      scrollable:
+          find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first);
   await settle(t, 3);
 }
 
@@ -105,7 +109,8 @@ Future<void> back(WidgetTester t) async {
 
 /// In các chữ đang hiển thị (để biết test đang đứng ở màn nào khi lỗi).
 void dumpTexts(WidgetTester t, String where) {
-  final texts = find.byType(Text).hitTestable().evaluate().map((e) => (e.widget as Text).data).whereType<String>().take(25);
+  final texts =
+      find.byType(Text).hitTestable().evaluate().map((e) => (e.widget as Text).data).whereType<String>().take(25);
   // ignore: avoid_print
   print('DUMP[$where]: ${texts.join(' | ')}');
 }
@@ -123,7 +128,7 @@ Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678'}) async
   await enter(t, phoneField.first, phone);
   await scrollTo(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
   await tap(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
-  await pumpUntil(t, find.text('Đang phân tích'), seconds: 10);
+  // AI thật mất 5–40 giây (có màn "Đang phân tích"); AI demo trả ngay nên màn chờ có thể chỉ chớp qua.
   await pumpUntil(t, find.text('Kết quả chẩn đoán'), seconds: 90);
 }
 
@@ -138,10 +143,13 @@ void main() {
     await settle(t, 4);
   }
 
+  /// Trang chủ đã hiện: lời chào luôn ở đầu trang (các mục bên dưới có thể nằm ngoài khung nhìn nên chưa được dựng).
+  final homeReady = find.textContaining('Chào buổi');
+
   /// Vào thẳng Trang chủ (bỏ qua màn Chào mừng nếu có) và đợi danh mục tải xong.
   Future<void> launchToHome(WidgetTester t) async {
     await launch(t);
-    await pumpUntil(t, find.text('Tính năng'));
+    await pumpUntil(t, homeReady);
   }
 
   setUpAll(() async {
@@ -154,7 +162,7 @@ void main() {
     await pumpUntil(t, find.text('Bắt đầu'));
     expect(find.textContaining('Phát hiện bệnh sớm'), findsOneWidget);
     await tap(t, find.text('Bắt đầu'));
-    await pumpUntil(t, find.text('Tính năng'), seconds: 40);
+    await pumpUntil(t, homeReady, seconds: 40);
     expect(find.text('Người nuôi'), findsOneWidget, reason: 'chưa nhập tên thì chào "Người nuôi"');
     await reveal(t, find.text('Gần đây'));
     expect(find.text('Gần đây'), findsOneWidget);
@@ -353,7 +361,8 @@ void main() {
     final res = await http.post(
       Uri.parse('$apiBase/api/admin/leads/${cases.first.id}/lab'),
       headers: {'content-type': 'application/json', 'x-admin-key': adminKey},
-      body: jsonEncode({'label': 'dom-trang', 'method': 'PCR', 'note': 'Ca thử nghiệm tự động', 'actor': 'Test tự động'}),
+      body:
+          jsonEncode({'label': 'dom-trang', 'method': 'PCR', 'note': 'Ca thử nghiệm tự động', 'actor': 'Test tự động'}),
     );
     expect(res.statusCode, 200, reason: res.body);
 
@@ -374,6 +383,48 @@ void main() {
     await back(t);
     await tap(t, onHome('Ảnh của tôi'));
     expect(find.text('Đăng nhập để xem ảnh đã gửi'), findsOneWidget);
+    await back(t);
+  });
+
+  testWidgets('14 Dinh dưỡng: tính lượng ăn, thêm ao và ghi thức ăn, cẩm nang, hỏi AI', (t) async {
+    await launchToHome(t);
+    expect(read<CatalogModel>(t).catalog!.nutrition.feeding, isNotEmpty, reason: 'máy chủ trả bảng khẩu phần');
+    await tap(t, onHome('Tính lượng ăn'));
+    expect(find.byType(NutritionScreen), findsOneWidget);
+    Finder tab(String label) => find.descendant(of: find.byType(TabBar), matching: find.text(label));
+
+    // 100.000 con × 80% × 5,2 g = 416 kg; tôm 5–10 g ăn 4%/ngày = 16,6 kg.
+    await enter(t, find.byKey(const Key('feed-count')), '100.000');
+    await enter(t, find.byKey(const Key('feed-weight')), '5,2');
+    await reveal(t, find.byKey(const Key('feed-result')));
+    expect(find.text('16,6 kg'), findsOneWidget);
+
+    await tap(t, tab('Ao của tôi'));
+    await tap(t, find.text('Thêm ao'));
+    await enter(t, find.widgetWithText(TextFormField, 'Tên ao *'), 'Ao thử tự động');
+    await tap(t, find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
+    await enter(t, find.widgetWithText(TextFormField, 'Số con thả *'), '50000');
+    await tap(t, find.widgetWithText(FilledButton, 'Lưu'));
+    await pumpUntil(t, find.text('Ao thử tự động'), seconds: 10);
+    await tap(t, find.text('Ao thử tự động'));
+    await tap(t, find.text('Ghi thức ăn'));
+    await t.enterText(find.widgetWithText(TextFormField, 'Lượng thức ăn'), '2,5');
+    await settle(t, 3);
+    await t.tap(find.widgetWithText(TextButton, 'Lưu'));
+    await settle(t);
+    expect(read<PondModel>(t).ponds.single.totalFeedKg, 2.5);
+    await back(t);
+
+    await tap(t, tab('Cẩm nang'));
+    expect(find.text('Nguyên tắc 4 đúng khi cho ăn'), findsOneWidget);
+    await tap(t, tab('Hỏi AI'));
+    // Máy chủ thử chạy AI ở chế độ demo (không tốn lượt Gemini): app phải báo rõ và mời liên hệ chuyên gia.
+    if (!read<CatalogModel>(t).catalog!.aiEnabled) {
+      expect(find.textContaining('chưa bật'), findsOneWidget);
+      expect(find.text('Liên hệ chuyên gia'), findsOneWidget);
+    } else {
+      expect(find.byKey(const Key('ask-send')), findsOneWidget);
+    }
     await back(t);
   });
 }

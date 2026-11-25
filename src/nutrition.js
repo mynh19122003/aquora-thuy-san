@@ -239,7 +239,7 @@ export const BASE_GUIDES = [
 const TEXT = { title: 120, summary: 1000 };
 const MAX_STAGES = 12;
 
-// Bộ nhớ đệm ngắn như thư viện bệnh (nhiều phiên bản máy chủ chạy song song trên Vercel).
+// Bộ nhớ đệm ngắn như thư viện bệnh (nhiều tiến trình máy chủ chạy song song).
 let cache = null;
 const TTL_MS = 15_000;
 const invalidate = () => (cache = null);

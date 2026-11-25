@@ -6,6 +6,7 @@ import { getLibrary, publicDisease } from "../library.js";
 import { aiConfigured, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult } from "../ai.js";
 import { userFromRequest } from "../accounts.js";
 import { store } from "../store.js";
+import { prepareImage } from "../images.js";
 import { promptSection, publishedByDisease } from "../knowledge.js";
 import { aiInfo, clip, logEntry, newId, normalizePhone, PHONE_RE, upload } from "../http/common.js";
 
@@ -18,15 +19,17 @@ router.post("/api/water/diagnose", upload.single("image"), async (req, res) => {
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
   if (!req.file) return res.status(400).json({ error: "Vui lòng chụp hoặc chọn ảnh nước ao / que test." });
 
+  const pic = await prepareImage(req.file.buffer);
+  if (pic.error) return res.status(400).json({ error: pic.error });
   const id = newId();
-  const imageFile = `${id}.${req.file.mimetype.split("/")[1].replace("jpeg", "jpg")}`;
-  await store.saveImage(imageFile, req.file.buffer, req.file.mimetype);
+  const imageFile = `${id}.${pic.ext}`;
+  await store.saveImage(imageFile, pic.buffer, pic.mime);
 
   let result;
   try {
     result = aiConfigured()
       ? await diagnoseWater({
-          image: { mediaType: req.file.mimetype, base64: req.file.buffer.toString("base64") },
+          image: pic.ai,
           species,
           params: String(params).slice(0, 500),
           region,
@@ -73,12 +76,13 @@ router.post("/api/diagnose", upload.single("image"), async (req, res) => {
   if (!req.file && description.trim().length < 10)
     return res.status(400).json({ error: "Vui lòng tải ảnh hoặc mô tả tình trạng (ít nhất 10 ký tự)." });
 
+  const pic = req.file ? await prepareImage(req.file.buffer) : null;
+  if (pic?.error) return res.status(400).json({ error: pic.error });
   const id = newId();
   let imageFile = null;
-  if (req.file) {
-    const ext = req.file.mimetype.split("/")[1].replace("jpeg", "jpg");
-    imageFile = `${id}.${ext}`;
-    await store.saveImage(imageFile, req.file.buffer, req.file.mimetype);
+  if (pic) {
+    imageFile = `${id}.${pic.ext}`;
+    await store.saveImage(imageFile, pic.buffer, pic.mime);
   }
 
   const user = await userFromRequest(req);
@@ -88,7 +92,7 @@ router.post("/api/diagnose", upload.single("image"), async (req, res) => {
   try {
     result = aiConfigured()
       ? await diagnose({
-          image: req.file && { mediaType: req.file.mimetype, base64: req.file.buffer.toString("base64") },
+          image: pic?.ai,
           description: description.slice(0, 2000),
           species,
           pondInfo: pondInfo.slice(0, 500),

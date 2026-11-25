@@ -8,8 +8,18 @@ import { EXTRA_LABELS, logEntry } from "../http/common.js";
 
 const router = express.Router();
 
-router.get("/api/admin/leads", requireAdmin, async (_req, res) => res.json(await store.list("leads")));
-router.get("/api/admin/orders", requireAdmin, async (_req, res) => res.json(await store.list("orders")));
+/**
+ * Danh sách ca / đơn, mới nhất trước, chia trang: ?limit= (mặc định 200, tối đa 1000) &skip=.
+ * Tổng số bản ghi trả trong header X-Total-Count để trang quản trị hiện nút "Tải thêm".
+ */
+async function page(kind, req, res) {
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 1000);
+  const skip = Math.max(parseInt(req.query.skip, 10) || 0, 0);
+  const [rows, total] = await Promise.all([store.find(kind, {}, { limit, skip }), store.count(kind, {})]);
+  res.set("X-Total-Count", String(total)).json(rows);
+}
+router.get("/api/admin/leads", requireAdmin, (req, res) => page("leads", req, res));
+router.get("/api/admin/orders", requireAdmin, (req, res) => page("orders", req, res));
 
 // Kết quả xét nghiệm của chuyên gia cho một ca. Có thể đưa ảnh vào kho dữ liệu đã gắn nhãn (để huấn luyện AI sau này).
 router.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
@@ -46,8 +56,8 @@ router.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
 
 /** Kho dữ liệu: các ảnh đã được xét nghiệm xác nhận, kèm nhãn đúng và dự đoán ban đầu của AI. */
 async function datasetRows() {
-  return (await store.list("leads"))
-    .filter((l) => l.dataset && l.image && l.lab)
+  return (await store.find("leads", { dataset: true }))
+    .filter((l) => l.image && l.lab)
     .map((l) => ({
       caseId: l.id,
       image: l.image,

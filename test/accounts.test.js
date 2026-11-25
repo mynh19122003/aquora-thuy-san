@@ -7,8 +7,7 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-test-"));
 process.env.AQUORA_DATA_DIR = dir;
-delete process.env.UPSTASH_REDIS_REST_URL;
-delete process.env.KV_REST_API_URL;
+delete process.env.MONGODB_URI;
 const { register, login, logout, userFromRequest } = await import("../src/accounts.js");
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 

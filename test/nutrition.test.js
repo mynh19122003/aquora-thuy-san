@@ -7,7 +7,7 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-nutri-"));
 process.env.AQUORA_DATA_DIR = dir;
-for (const k of ["UPSTASH_REDIS_REST_URL", "KV_REST_API_URL", "REDIS_URL"]) delete process.env[k];
+delete process.env.MONGODB_URI;
 const { BASE_FEEDING, getNutrition, nutritionContext, parseStages, publicNutrition, saveFeeding, saveGuide } = await import(
   "../src/nutrition.js"
 );

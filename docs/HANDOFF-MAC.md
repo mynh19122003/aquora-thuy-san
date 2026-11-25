@@ -151,3 +151,10 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - App: màn `NutritionScreen` (Trang chủ → thẻ "Hôm nay cho ăn bao nhiêu?" hoặc ô "Dinh dưỡng") có 4 mục: Tính lượng ăn (tự giảm theo nhiệt độ, oxy, bệnh, lột xác, mưa; tối đa giảm 70%, oxy < 3 mg/L thì ngưng), Ao của tôi (nhật ký cho ăn, cân mẫu, thu hoạch, FCR; lưu trên máy), Cẩm nang, Hỏi AI (có micro).
 - Số liệu bảng gốc là mức tham khảo phổ biến; khách / chuyên gia nên rà lại cho đúng thức ăn họ dùng. Ốc chưa có bảng.
 - Test: `test/nutrition.test.js` (máy chủ), `app/test/nutrition_test.dart` (22 bài, gồm bố cục 5 cỡ màn × 2 cỡ chữ).
+
+## Bỏ Vercel, chạy máy chủ Node.js trên máy (2026-11-25)
+
+- Khách không cần thử trên Vercel nữa. Máy chủ chạy trên máy bằng `npm run db` (MongoDB, dữ liệu trong `data/mongo`) và `npm run dev`; sau này đưa lên VPS ở Việt Nam. Xem `docs/API.md`.
+- Bỏ mọi phần dành riêng cho Vercel (biến `VERCEL`, Upstash, lưu tạm `/tmp`). Redis chỉ còn làm nguồn cho `scripts/migrate-to-mongo.js` nếu cần lấy dữ liệu cũ trên Vercel về.
+- Ảnh tải lên qua `src/images.js` (sharp): kiểm tra đúng là ảnh, xoay đúng chiều, bỏ EXIF/GPS, tối đa 1600 px JPEG; bản 1024 px chỉ để gửi Gemini (tiết kiệm hạn mức). Ảnh lưu trên ổ đĩa, chia thư mục con theo 2 ký tự đầu tên file.
+- Bản trên Vercel vẫn đang chạy mã cũ (chưa xoá dự án). App vẫn mặc định trỏ tới địa chỉ Vercel cho tới khi có tên miền riêng.

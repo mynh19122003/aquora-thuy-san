@@ -27,7 +27,7 @@ router.get("/api/me", requireUser, (req, res) => res.json({ user: req.user }));
 
 /** Các ca người dùng đã gửi KHI ĐĂNG NHẬP, kèm kết quả AI và kết quả xét nghiệm (nếu có). */
 router.get("/api/me/cases", requireUser, async (req, res) => {
-  const mine = (await store.list("leads")).filter((l) => l.userId === req.user.id && l.type !== "tu-van");
+  const mine = (await store.find("leads", { userId: req.user.id }, { limit: 500 })).filter((l) => l.type !== "tu-van");
   res.json(
     mine.map((l) => ({
       id: l.id,
@@ -45,7 +45,7 @@ router.get("/api/me/cases", requireUser, async (req, res) => {
 /** Ảnh của chính người dùng; ảnh của người khác trả 404 (không tiết lộ là có tồn tại). */
 router.get("/api/me/uploads/:file", requireUser, async (req, res) => {
   const file = path.basename(req.params.file);
-  const owns = (await store.list("leads")).some((l) => l.image === file && l.userId === req.user.id);
+  const owns = await store.findOne("leads", { image: file, userId: req.user.id });
   const img = owns ? await store.getImage(file) : null;
   if (!img) return res.status(404).end();
   res.set("Cache-Control", "private, max-age=3600").type(img.mime).send(img.buffer);

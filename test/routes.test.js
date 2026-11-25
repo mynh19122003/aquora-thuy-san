@@ -8,9 +8,11 @@ import path from "node:path";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-routes-"));
 process.env.AQUORA_DATA_DIR = dir;
 process.env.ADMIN_PASSWORD = "mat-khau-chung-routes";
-process.env.VERCEL = "1";
-// Đặt rỗng (không xoá): dotenv không ghi đè biến đã có, nên test không dùng khoá AI / Redis thật trong .env.
-for (const k of ["UPSTASH_REDIS_REST_URL", "KV_REST_API_URL", "REDIS_URL", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "AI_PROVIDER"])
+// Đặt rỗng (không xoá): dotenv không ghi đè biến đã có, nên test không dùng khoá AI thật trong .env.
+// MONGODB_URI: giữ nếu test/mongo/* đã đặt (chạy với MongoDB thử), không thì để trống để KHÔNG ghi vào
+// cơ sở dữ liệu chạy trên máy ghi trong .env.
+process.env.MONGODB_URI ??= "";
+for (const k of ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "AI_PROVIDER"])
   process.env[k] = "";
 const { default: app } = await import("../server.js");
 const { store } = await import("../src/store.js");
@@ -72,7 +74,7 @@ test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh c�
   const img = cases.d.find((x) => x.image).image;
   const mine = await call("GET", img, { token: user });
   assert.equal(mine.status, 200);
-  assert.match(mine.type, /image\/png/);
+  assert.match(mine.type, /image\/jpeg/, "ảnh được chuẩn hoá về JPEG");
   assert.equal((await call("GET", img)).status, 401, "chưa đăng nhập");
 });
 

@@ -1,5 +1,16 @@
 # API máy chủ Aquora
 
+## Chạy trên máy (không cần Docker)
+
+```bash
+npm install
+npm run db      # cửa sổ 1: MongoDB trên máy, dữ liệu lưu trong data/mongo
+npm run dev     # cửa sổ 2: máy chủ http://localhost:3000 (tự chạy lại khi sửa mã)
+```
+
+`.env` cần có `MONGODB_URI=mongodb://127.0.0.1:27017` và `ADMIN_PASSWORD`, `GEMINI_API_KEY`. Trang quản trị: http://localhost:3000/admin.html.
+App trên iOS Simulator nối máy chủ trên máy: `flutter run --dart-define=API_BASE=http://localhost:3000`.
+
 Máy chủ Node.js + Express. Điểm khởi động `server.js`, dựng app ở `src/app.js`, route theo nhóm trong `src/routes/`.
 
 - Dữ liệu gửi lên dạng JSON, trừ các API có ảnh (gửi `multipart/form-data`, trường ảnh tên `image`, tối đa 4 MB, JPG/PNG/WebP/GIF).
@@ -76,8 +87,8 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn 
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/api/admin/leads` | 🛠 | Tất cả ca (chẩn đoán, nước ao, yêu cầu tư vấn), kèm nhật ký và thông tin AI |
-| GET | `/api/admin/orders` | 🛠 | Đơn hàng |
+| GET | `/api/admin/leads` | 🛠 | Ca (chẩn đoán, nước ao, yêu cầu tư vấn) mới nhất trước, kèm nhật ký và thông tin AI. Chia trang `?limit=` (mặc định 200, tối đa 1000) `&skip=`; tổng số ở header `X-Total-Count` |
+| GET | `/api/admin/orders` | 🛠 | Đơn hàng, chia trang như trên |
 | PATCH | `/api/admin/:kind/:id` | 🛠 | `kind` = `leads` hoặc `orders`; `status`, `note`. Ghi nhật ký theo người đăng nhập |
 | POST | `/api/admin/leads/:id/lab` | 🛠 | `label` (mã bệnh hoặc `healthy`/`moi-truong`/`khac`), `labelText`, `method`, `note`, `addToDataset` |
 | GET | `/api/admin/dataset` | 🛠 | Ảnh đã xét nghiệm xác nhận (kho dữ liệu AI) |
@@ -110,8 +121,22 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn 
 | `ADMIN_PASSWORD` | Mật khẩu chung để thiết lập quản trị chính |
 | `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | AI (mặc định Gemini Flash, dự phòng Flash Lite) |
 | `ANTHROPIC_API_KEY` | AI dự phòng (Claude) |
-| `REDIS_URL` hoặc `UPSTASH_REDIS_REST_URL`/`_TOKEN` | Lưu trữ; không có thì lưu file trong `data/` (hoặc `AQUORA_DATA_DIR`) |
+| `MONGODB_URI`, `MONGODB_DB` (mặc định `aquora`), `MONGODB_POOL` (mặc định 20) | Lưu trữ MongoDB (máy chủ riêng), ưu tiên cao nhất |
+| `AQUORA_UPLOAD_DIR` | Thư mục lưu ảnh khi dùng MongoDB (mặc định `data/uploads`) |
+| (không đặt `MONGODB_URI`) | Lưu file JSON trong `data/` (hoặc `AQUORA_DATA_DIR`), chỉ để thử nhanh và chạy test |
 | `FEATURE_SHOP` | `true` để bật cửa hàng |
 | `CONTACT_HOTLINE`, `CONTACT_ZALO`, `LAB_ADDRESS`, `LAB_NOTE`, `LAB_THRESHOLD` | Thông tin liên hệ, gửi mẫu xét nghiệm |
 
-Test: `npm test` (test HTTP cho từng nhóm route trong `test/routes.test.js`, `test/admin.test.js`).
+## Lưu trữ
+
+`src/store.js` có cùng một giao diện cho MongoDB, Redis và file: `add`, `get`, `findOne`, `find` (chia trang), `count`, `list`, `update`, `saveImage`, `getImage`. Bộ lọc chỉ nhận giá trị đơn (chặn chèn toán tử MongoDB). Với MongoDB:
+
+- Mỗi bản ghi có `_id = id`; chỉ mục: `users.phone` (duy nhất), `users.role`, `sessions.userId`, `leads.createdAt`, `leads.userId + createdAt`, `leads.image`, `leads.dataset`, `orders.createdAt`, `nutrition-questions.createdAt`.
+- Phiên đăng nhập hết hạn được MongoDB tự xoá (chỉ mục TTL trên trường `_expire`).
+- Ảnh lưu ra ổ đĩa (`AQUORA_UPLOAD_DIR`), không nằm trong cơ sở dữ liệu.
+
+Chuyển dữ liệu từ Redis của bản chạy trên Vercel trước đây sang MongoDB: `scripts/migrate-to-mongo.js` (xem hướng dẫn ở đầu file; chạy lại được, không tạo trùng).
+
+## Test
+
+`npm test`: bật một MongoDB chạy trong bộ nhớ (`test/global-setup.mjs`), chạy test với kiểu lưu file rồi chạy lại các test HTTP với MongoDB (`test/mongo/`). Lần đầu tải bản MongoDB về máy (khoảng 100 MB).

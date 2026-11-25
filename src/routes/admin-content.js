@@ -29,7 +29,7 @@ router.put("/api/admin/library/:id", requireAdmin, async (req, res) => {
 
 router.post("/api/admin/media", requireAdmin, upload.single("image"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Chọn ảnh JPG, PNG hoặc WebP (tối đa 4 MB)." });
-  const r = await saveMedia(req.file.buffer, req.file.mimetype);
+  const r = await saveMedia(req.file.buffer);
   r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true, file: r.file });
 });
 
@@ -60,7 +60,7 @@ router.put("/api/admin/nutrition/guides/:id", requireAdmin, async (req, res) => 
 });
 
 router.get("/api/admin/nutrition/questions", requireAdmin, async (_req, res) =>
-  res.json((await store.list("nutrition-questions")).slice(0, 300))
+  res.json(await store.find("nutrition-questions", {}, { limit: 300 }))
 );
 
 // Kiến thức kỹ thuật viên: nhập nháp, sửa, xuất bản / gỡ. Phải khai báo trước route PATCH chung bên dưới.

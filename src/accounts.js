@@ -51,14 +51,12 @@ function adminPasswordError(password) {
 async function applyPassword(u, password, patch = {}) {
   const passHash = await hashPassword(password);
   await store.update("users", u.id, (x) => Object.assign(x, { passHash, passChangedAt: new Date().toISOString() }, patch));
-  for (const s of await store.list("sessions")) if (s.userId === u.id && !s.revoked) await store.update("sessions", s.id, (x) => (x.revoked = true));
+  for (const s of await store.find("sessions", { userId: u.id, revoked: false })) await store.update("sessions", s.id, (x) => (x.revoked = true));
   fails.delete(u.phone);
   return newSession(u.id);
 }
 
-async function findUserByPhone(phone) {
-  return (await store.list("users")).find((u) => u.phone === phone) || null;
-}
+const findUserByPhone = (phone) => store.findOne("users", { phone: String(phone) });
 
 async function newSession(userId) {
   const token = crypto.randomBytes(32).toString("hex");
@@ -113,9 +111,9 @@ export async function login({ phone: rawPhone, password }) {
 export async function userFromRequest(req) {
   const m = /^Bearer ([a-f0-9]{64})$/.exec(req.get("authorization") || "");
   if (!m) return null;
-  const s = (await store.list("sessions")).find((x) => x.id === sha256(m[1]));
+  const s = await store.get("sessions", sha256(m[1]));
   if (!s || s.revoked || s.expiresAt < new Date().toISOString()) return null;
-  const u = (await store.list("users")).find((x) => x.id === s.userId);
+  const u = await store.get("users", s.userId);
   return u ? publicUser(u) : null;
 }
 
@@ -137,7 +135,7 @@ export async function setPassword({ phone: rawPhone, password, name }) {
   return { token, user: publicUser({ ...u, ...patch }) };
 }
 
-const findUserById = async (id) => (await store.list("users")).find((u) => u.id === id) || null;
+const findUserById = (id) => store.get("users", String(id));
 
 /** Tự đổi họ tên. */
 export async function updateName(userId, name) {
@@ -180,13 +178,13 @@ export async function resetStaffPassword(rawPhone, tempPassword, by = "") {
 
 /** Nhân sự quản trị (có vai trò), chủ đứng đầu. */
 export async function listStaff() {
-  const users = (await store.list("users")).filter((u) => ROLES[u.role]);
+  const users = [...(await store.find("users", { role: "owner" })), ...(await store.find("users", { role: "admin" }))];
   return users
     .map((u) => ({ ...publicUser(u), roleBy: u.roleBy || "", roleAt: u.roleAt || "" }))
     .sort((a, b) => (a.role === "owner" ? -1 : b.role === "owner" ? 1 : 0));
 }
 
-export const hasOwner = async () => (await store.list("users")).some((u) => u.role === "owner");
+export const hasOwner = async () => Boolean(await store.findOne("users", { role: "owner" }));
 
 /** Đặt vai trò cho tài khoản theo số điện thoại: "owner", "admin" hoặc null (thu hồi). */
 export async function setRole(rawPhone, role, by = "") {

@@ -7,8 +7,7 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-lib-"));
 process.env.AQUORA_DATA_DIR = dir;
-delete process.env.UPSTASH_REDIS_REST_URL;
-delete process.env.KV_REST_API_URL;
+delete process.env.MONGODB_URI;
 const { getLibrary, saveDisease, saveGallery, validateDisease, isMediaFile } = await import("../src/library.js");
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 

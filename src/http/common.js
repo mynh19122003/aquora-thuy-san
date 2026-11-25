@@ -34,7 +34,7 @@ export const logEntry = (by, action, detail) => ({
   detail: String(detail || "").slice(0, 500),
 });
 
-/** Nhận ảnh tải lên trong bộ nhớ, tối đa 4 MB (Vercel giới hạn request 4,5 MB). */
+/** Nhận ảnh tải lên trong bộ nhớ, tối đa 4 MB (app đã thu nhỏ ảnh về khoảng 300–500 KB trước khi gửi). */
 export const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 4 * 1024 * 1024 },
