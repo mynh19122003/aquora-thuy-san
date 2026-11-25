@@ -15,3 +15,5 @@ app/dist/
 .claude/settings.local.json
 .DS_Store
 data/mongo/
+!.env.example
+deploy/backups/

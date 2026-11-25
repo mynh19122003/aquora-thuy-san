@@ -1,0 +1,64 @@
+# Bộ chạy Aquora trên VPS: máy chủ Node.js + MongoDB + Caddy (HTTPS tự động).
+#   cd deploy && cp .env.example .env && (điền .env) && docker compose up -d --build
+# Chỉ Caddy mở cổng ra ngoài (80, 443). MongoDB và máy chủ Node chỉ nằm trong mạng nội bộ của Docker.
+name: aquora
+
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGODB_DB:-aquora}?authSource=${MONGODB_DB:-aquora}
+      AQUORA_UPLOAD_DIR: /data/uploads
+      TRUST_PROXY: "1"
+      PORT: "3000"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  mongo:
+    image: mongo:7.0.14
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGODB_DB:-aquora}
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    # Giới hạn bộ nhớ đệm của MongoDB để chừa RAM cho máy chủ Node trên VPS nhỏ.
+    command: ["--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-0.5}"]
+    volumes:
+      - mongo:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - uploads:/srv/uploads:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+volumes:
+  mongo:
+  uploads:
+  caddy_data:
+  caddy_config:

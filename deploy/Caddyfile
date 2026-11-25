@@ -1,0 +1,33 @@
+# Caddy: HTTPS tự động (Let's Encrypt) cho tên miền trong .env, nén dữ liệu, trả thẳng ảnh minh hoạ công khai.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Ảnh minh hoạ của chuyên gia (m-<16 hex>.jpg) là công khai: Caddy đọc thẳng từ ổ đĩa, không qua Node.
+	# Ảnh nằm trong thư mục con theo 2 ký tự sau "m-" (xem src/store.js); ảnh cũ lưu phẳng vẫn tìm được.
+	@media path_regexp media ^/api/media/(m-([0-9a-f]{2})[0-9a-f]{14}\.(jpg|png|webp))$
+	handle @media {
+		root * /srv/uploads
+		try_files /{re.media.2}/{re.media.1} /{re.media.1}
+		header Cache-Control "public, max-age=2592000, immutable"
+		file_server
+	}
+
+	# Mọi thứ khác (API, trang web, trang quản trị, ảnh khách gửi có kiểm tra quyền) do máy chủ Node xử lý.
+	handle {
+		reverse_proxy app:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	request_body {
+		max_size 6MB
+	}
+}

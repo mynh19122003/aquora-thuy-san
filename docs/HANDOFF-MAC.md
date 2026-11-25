@@ -166,3 +166,10 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - Hỏi dinh dưỡng có bộ đệm 30 ngày (kind `ai-cache`, MongoDB tự xoá khi hết hạn); chuyên gia sửa cẩm nang hay bảng khẩu phần thì bộ đệm tự bỏ câu cũ. Thử thật: lần đầu 5,9 giây, lần sau 0,008 giây.
 - Thống kê lượt dùng theo ngày (kind `ai-usage`), xem ở tab "Kho dữ liệu AI" trong trang quản trị và `GET /api/admin/ai-usage`.
 - Lưu ý: gói Gemini miễn phí có thể dùng dữ liệu gửi lên (kể cả ảnh) để cải thiện sản phẩm của Google; nên báo khách và cân nhắc gói trả phí khi đông người dùng.
+
+## Bộ cài VPS (2026-11-25)
+
+- `Dockerfile` + `deploy/docker-compose.yml`: máy chủ Node (2 tiến trình qua `cluster.js`, module cluster có sẵn của Node), MongoDB 7 (tài khoản riêng cho app, chỉ đọc/ghi CSDL của app), Caddy (HTTPS tự động, nén, trả thẳng ảnh minh hoạ công khai từ ổ đĩa). Chỉ Caddy mở cổng 80/443.
+- `deploy/.env.example`, `deploy/backup.sh` (sao lưu MongoDB + ảnh mỗi đêm, giữ 14 bản), hướng dẫn từng lệnh ở `docs/DEPLOY-VPS.md`.
+- Đã chạy thử cả bộ trong Docker trên máy (Colima): HTTPS, chuyển http→https, nén catalog 30,7 KB → 9,5 KB, chẩn đoán có ảnh, Caddy trả ảnh minh hoạ, ảnh khách bị chặn khi chưa đăng nhập, sao lưu, khởi động lại giữ dữ liệu, khôi phục từ bản sao.
+- Sửa: giới hạn hỏi AI theo IP dùng `req.ip` (TRUST_PROXY=1 sau Caddy) thay vì đọc thẳng header X-Forwarded-For (người dùng tự gửi được để lách).

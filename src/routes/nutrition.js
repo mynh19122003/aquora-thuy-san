@@ -16,7 +16,8 @@ const router = express.Router();
 const askLog = new Map();
 const ASK_LIMIT = 20, ASK_WINDOW_MS = 60 * 60 * 1000;
 function askAllowed(req) {
-  const ip = String(req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim();
+  // req.ip: Express tự lấy IP thật từ proxy tin cậy (Caddy) theo TRUST_PROXY; không đọc thẳng header vì người dùng tự gửi được.
+  const ip = req.ip || "";
   const now = Date.now();
   const recent = (askLog.get(ip) || []).filter((t) => t > now - ASK_WINDOW_MS);
   if (recent.length >= ASK_LIMIT) return false;

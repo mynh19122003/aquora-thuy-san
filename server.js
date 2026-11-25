@@ -6,16 +6,26 @@ import { aiConfigured, aiProvider } from "./src/ai.js";
 import { storageKind } from "./src/store.js";
 
 const app = createApp();
-const PORT = process.env.PORT || 3000;
 
-// Export để test dựng máy chủ trên cổng riêng; chạy trực tiếp (node server.js) thì tự lắng nghe.
-export default app;
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  app.listen(PORT, () => {
+/** Lắng nghe cổng PORT. Gọi trực tiếp (node server.js) hoặc từ từng tiến trình con của cluster.js. */
+export function start({ quiet = false } = {}) {
+  const PORT = process.env.PORT || 3000;
+  const server = app.listen(PORT, () => {
+    if (quiet) return;
     console.log(`Máy chủ đang chạy: http://localhost:${PORT}`);
     console.log(aiConfigured() ? `AI: đã kết nối ${aiProvider()}` : "AI: chế độ DEMO (chưa có GEMINI_API_KEY / ANTHROPIC_API_KEY)");
     console.log(`Lưu trữ: ${storageKind}`);
     if (!process.env.ADMIN_PASSWORD) console.warn("Cảnh báo: đang dùng mật khẩu quản trị mặc định 'admin123'.");
   });
+  // Tắt êm khi Docker dừng container: không nhận yêu cầu mới, chờ yêu cầu đang chạy (tối đa 10 giây).
+  process.once("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+  return server;
 }
+
+// Export để test dựng máy chủ trên cổng riêng.
+export default app;
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();
