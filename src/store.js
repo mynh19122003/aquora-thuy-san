@@ -11,7 +11,8 @@
 //   count(kind, filter)              số bản ghi khớp
 //   list(kind)                       tất cả, mới nhất trước (chỉ dùng cho danh sách nhỏ)
 //   update(kind, id, fn)             sửa bản ghi bằng hàm fn(item); trả false nếu không có
-//   saveImage(name, buffer, mime) / getImage(name)
+//   remove(kind, id)                 xoá hẳn một bản ghi; trả false nếu không có
+//   saveImage(name, buffer, mime) / getImage(name) / removeImage(name)
 //
 // Với MongoDB, get/findOne/find/count dùng chỉ mục nên luôn nhanh dù dữ liệu lớn. Với file (và Redis nguồn), chúng
 // đọc cả danh sách rồi lọc, chỉ để mã chạy giống nhau ở mọi nơi.
@@ -68,6 +69,11 @@ function diskImages(dir) {
       const file = path.basename(name);
       await fs.mkdir(path.join(dir, shardOf(file)), { recursive: true });
       await fs.writeFile(path.join(dir, shardOf(file), file), buffer);
+    },
+    async removeImage(name) {
+      const file = path.basename(name);
+      if (!file || file.startsWith(".")) return;
+      for (const p of [path.join(dir, shardOf(file), file), path.join(dir, file)]) await fs.rm(p, { force: true });
     },
     async getImage(name) {
       const file = path.basename(name);
@@ -144,6 +150,9 @@ export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", u
     },
     async list(kind) {
       return this.find(kind, {});
+    },
+    async remove(kind, id) {
+      return (await (await col(kind)).deleteOne({ _id: String(id) })).deletedCount > 0;
     },
     async update(kind, id, fn) {
       const c = await col(kind);
@@ -233,6 +242,12 @@ function fileStore(dataDir) {
     list,
     ...scanQueries(list),
     add: (kind, item) => withList(kind, (l) => l.unshift(item)),
+    remove: (kind, id) =>
+      withList(kind, (l) => {
+        const i = l.findIndex((x) => x.id === id);
+        if (i >= 0) l.splice(i, 1);
+        return i >= 0;
+      }),
     update: (kind, id, fn) =>
       withList(kind, (l) => {
         const item = l.find((x) => x.id === id);

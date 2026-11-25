@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api_client.dart';
 import '../data/models.dart';
@@ -53,6 +54,17 @@ class _AuthScreenState extends State<AuthScreen> {
         await auth.register(phone, _password.text, name: _name.text.trim());
       } else {
         await auth.login(phone, _password.text);
+      }
+      if (!mounted) return;
+      // Đăng nhập bằng mật khẩu tạm (chuyên gia đặt khi quên mật khẩu): bắt buộc đổi mật khẩu mới.
+      if (auth.user?.mustChangePassword ?? false) {
+        final changed = await Navigator.of(context)
+            .push<bool>(MaterialPageRoute(builder: (_) => const ChangePasswordScreen(forced: true)));
+        if (!mounted) return;
+        if (changed != true) {
+          await auth.logout();
+          return;
+        }
       }
       if (!mounted) return;
       final profile = context.read<ProfileModel>();
@@ -128,11 +140,229 @@ class _AuthScreenState extends State<AuthScreen> {
               'Ảnh gửi khi chưa đăng nhập chỉ chuyên gia xem được.',
               icon: Icons.lock_outline,
             ),
-            if (!_register)
-              const Text('Quên mật khẩu? Bấm "Liên hệ chuyên gia" ở màn Tài khoản để được hỗ trợ đặt lại.',
-                  style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+            if (_register)
+              const LegalNote(prefix: 'Bằng việc đăng ký, bạn đồng ý với ')
+            else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => ContactExpertSheet.show(context,
+                      topic: 'Quên mật khẩu tài khoản ${normalizePhone(_phone.text)}. '
+                          'Nhờ chuyên gia gọi lại xác minh và đặt mật khẩu tạm.'),
+                  icon: const Icon(Icons.help_outline, size: 18),
+                  label: const Text('Quên mật khẩu?'),
+                ),
+              ),
           ]),
         ),
+      );
+}
+
+/// Mở trang Chính sách quyền riêng tư / Điều khoản sử dụng trên trình duyệt.
+Future<void> openLegal(BuildContext context, String path) async {
+  final url = Uri.parse(context.read<ApiClient>().absoluteUrl(path));
+  final ok = await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!ok && context.mounted) showSnack(context, 'Không mở được trình duyệt. Địa chỉ: $url');
+}
+
+const privacyPath = '/chinh-sach-rieng-tu.html', termsPath = '/dieu-khoan.html';
+
+/// Dòng "Bằng việc …, bạn đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư", hai cụm cuối bấm được.
+class LegalNote extends StatelessWidget {
+  const LegalNote({super.key, required this.prefix});
+
+  final String prefix;
+
+  @override
+  Widget build(BuildContext context) {
+    const link = TextStyle(color: AppColors.brand, fontWeight: FontWeight.w600, decoration: TextDecoration.underline);
+    Widget a(String text, String path) => InkWell(
+          onTap: () => openLegal(context, path),
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(text, style: link)),
+        );
+    return DefaultTextStyle.merge(
+      style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.4),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(prefix),
+        a('Điều khoản sử dụng', termsPath),
+        const Text(' và '),
+        a('Chính sách quyền riêng tư', privacyPath),
+        const Text('.'),
+      ]),
+    );
+  }
+}
+
+/// Đổi mật khẩu. [forced]: vừa đăng nhập bằng mật khẩu tạm, phải đổi mới dùng tiếp (quay lại = đăng xuất).
+class ChangePasswordScreen extends StatefulWidget {
+  const ChangePasswordScreen({super.key, this.forced = false});
+
+  final bool forced;
+
+  @override
+  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
+}
+
+class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
+  final _form = GlobalKey<FormState>();
+  final _current = TextEditingController(), _next = TextEditingController(), _again = TextEditingController();
+  bool _busy = false, _show = false;
+
+  @override
+  void dispose() {
+    for (final c in [_current, _next, _again]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthModel>().changePassword(_current.text, _next.text);
+      if (!mounted) return;
+      showSnack(context, 'Đã đổi mật khẩu');
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    InputDecoration deco(String label, {String? helper}) => InputDecoration(
+          labelText: label,
+          helperText: helper,
+          suffixIcon: IconButton(
+            tooltip: _show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
+            icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            onPressed: () => setState(() => _show = !_show),
+          ),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Đổi mật khẩu')),
+      body: Form(
+        key: _form,
+        child: PageList(maxWidth: 520, children: [
+          if (widget.forced)
+            const Notice(
+              'Bạn đang dùng mật khẩu tạm do chuyên gia đặt. Hãy đặt mật khẩu mới của riêng bạn để tiếp tục.',
+              tone: NoticeTone.warn,
+              icon: Icons.key_outlined,
+            ),
+          SectionCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextFormField(
+                key: const Key('pw-current'),
+                controller: _current,
+                obscureText: !_show,
+                autofillHints: const [AutofillHints.password],
+                decoration: deco(widget.forced ? 'Mật khẩu tạm *' : 'Mật khẩu hiện tại *'),
+                validator: (v) => (v ?? '').isEmpty ? 'Nhập mật khẩu hiện tại' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('pw-new'),
+                controller: _next,
+                obscureText: !_show,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: deco('Mật khẩu mới *', helper: 'Ít nhất 6 ký tự'),
+                validator: (v) => (v ?? '').length < 6 ? 'Mật khẩu cần ít nhất 6 ký tự' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('pw-again'),
+                controller: _again,
+                obscureText: !_show,
+                decoration: deco('Nhập lại mật khẩu mới *'),
+                validator: (v) => v != _next.text ? 'Hai lần nhập không khớp' : null,
+                onFieldSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Đang lưu…' : 'Đổi mật khẩu')),
+            ]),
+          ),
+          const Text('Đổi xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Hộp thoại xoá tài khoản: giải thích hậu quả, cần nhập mật khẩu. Trả true khi đã xoá.
+class DeleteAccountDialog extends StatefulWidget {
+  const DeleteAccountDialog({super.key});
+
+  static Future<bool?> show(BuildContext context) =>
+      showDialog<bool>(context: context, builder: (_) => const DeleteAccountDialog());
+
+  @override
+  State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_password.text.isEmpty) {
+      setState(() => _error = 'Nhập mật khẩu để xác nhận');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await context.read<AuthModel>().deleteAccount(_password.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Xoá tài khoản?'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text(
+              'Tài khoản, các ca chẩn đoán đã gửi khi đăng nhập và ảnh của các ca đó sẽ bị xoá vĩnh viễn, '
+              'không khôi phục được. Ao nuôi, nhật ký, lịch sử lưu trên điện thoại này vẫn giữ nguyên.',
+              style: TextStyle(height: 1.45),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('delete-password'),
+              controller: _password,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(labelText: 'Mật khẩu', errorText: _error, errorMaxLines: 3),
+              onSubmitted: (_) => _delete(),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: _busy ? null : _delete,
+            style: TextButton.styleFrom(foregroundColor: AppColors.bad),
+            child: Text(_busy ? 'Đang xoá…' : 'Xoá tài khoản'),
+          ),
+        ],
       );
 }
 
@@ -270,7 +500,8 @@ class _CaseCard extends StatelessWidget {
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               if (c.aiConfidence != null)
                 Text('Độ tin cậy ${c.aiConfidence}%', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
-              Text('${_date(c.createdAt)} · Mã ca ${c.id}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text('${_date(c.createdAt)} · Mã ca ${c.id}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
         ]),
@@ -292,7 +523,8 @@ class _CaseCard extends StatelessWidget {
           )
         else
           Row(children: [
-            const Expanded(child: Align(alignment: Alignment.centerLeft, child: StatusTag('Chưa có kết quả xét nghiệm'))),
+            const Expanded(
+                child: Align(alignment: Alignment.centerLeft, child: StatusTag('Chưa có kết quả xét nghiệm'))),
             ContactExpertButton(caseId: c.id, topic: 'Hỏi về ca ${c.id}'),
           ]),
       ]),

@@ -4,7 +4,8 @@ List<String> _strings(Object? v) => v is List ? v.map((e) => '$e').toList() : co
 String _str(Object? v) => v == null ? '' : '$v';
 int _int(Object? v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
 Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
-List<Map<String, dynamic>> _maps(Object? v) => v is List ? v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : const [];
+List<Map<String, dynamic>> _maps(Object? v) =>
+    v is List ? v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : const [];
 
 class Subgroup {
   const Subgroup({required this.id, required this.name, required this.species});
@@ -183,14 +184,12 @@ class Catalog {
   }
 
   /// Sản phẩm dùng cho các bệnh của nhóm loài, để lọc cửa hàng theo nhóm.
-  Set<String> productIdsFor(Iterable<String> speciesIds) =>
-      {for (final d in diseasesFor(speciesIds)) ...d.productIds};
+  Set<String> productIdsFor(Iterable<String> speciesIds) => {for (final d in diseasesFor(speciesIds)) ...d.productIds};
 
   factory Catalog.fromJson(Map<String, dynamic> j) {
     final species = _map(j['species']).map((k, v) => MapEntry(k, '$v'));
-    final groups = j['groups'] is List
-        ? _maps(j['groups']).map(SpeciesGroup.fromJson).toList()
-        : _fallbackGroups(species.keys);
+    final groups =
+        j['groups'] is List ? _maps(j['groups']).map(SpeciesGroup.fromJson).toList() : _fallbackGroups(species.keys);
     return Catalog(
       species: species,
       groups: groups,
@@ -373,9 +372,8 @@ class DiagnosisResult {
         confidence: _int(j['confidence']).clamp(0, 100).toInt(),
         summary: _str(j['summary']),
         observedSigns: _strings(j['observed_signs']),
-        differentials: _maps(j['differentials'])
-            .map((d) => Differential(_str(d['disease_id']), _int(d['probability'])))
-            .toList(),
+        differentials:
+            _maps(j['differentials']).map((d) => Differential(_str(d['disease_id']), _int(d['probability']))).toList(),
         imageQuality: _str(j['image_quality']),
         needsLabTest: j['needs_lab_test'] == true,
         immediateActions: _strings(j['immediate_actions']),
@@ -386,7 +384,8 @@ class DiagnosisResult {
 }
 
 class DiagnoseResponse {
-  const DiagnoseResponse({required this.id, required this.result, required this.disease, required this.products, required this.raw});
+  const DiagnoseResponse(
+      {required this.id, required this.result, required this.disease, required this.products, required this.raw});
 
   final String id;
   final DiagnosisResult result;
@@ -486,13 +485,22 @@ class HistoryEntry {
 // ---------- Tài khoản và ảnh đã gửi ----------
 
 class AppUser {
-  const AppUser({required this.id, required this.phone, this.name = ''});
+  const AppUser({required this.id, required this.phone, this.name = '', this.mustChangePassword = false});
 
   final String id, phone, name;
 
-  factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(id: _str(j['id']), phone: _str(j['phone']), name: _str(j['name']));
+  /// Đang dùng mật khẩu tạm do chuyên gia đặt (khi quên mật khẩu): phải đổi mật khẩu mới trước khi dùng tiếp.
+  final bool mustChangePassword;
 
-  Map<String, dynamic> toJson() => {'id': id, 'phone': phone, 'name': name};
+  factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
+        id: _str(j['id']),
+        phone: _str(j['phone']),
+        name: _str(j['name']),
+        mustChangePassword: j['mustChangePassword'] == true,
+      );
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'phone': phone, 'name': name, if (mustChangePassword) 'mustChangePassword': true};
 }
 
 /// Kết quả xét nghiệm do chuyên gia nhập cho một ca.

@@ -66,8 +66,11 @@ const publicUser = (u) => ({
 const cleanName = (n) => String(n || "").trim().slice(0, 100);
 
 /** Mật khẩu quản trị: ít nhất 8 ký tự. Trả câu báo lỗi hoặc null. */
-function adminPasswordError(password) {
-  if (typeof password !== "string" || password.length < 8) return "Mật khẩu quản trị cần ít nhất 8 ký tự.";
+/** Mật khẩu người dùng app ít nhất 6 ký tự, quản trị ít nhất 8. */
+const USER_MIN = 6, ADMIN_MIN = 8;
+function adminPasswordError(password, min = ADMIN_MIN) {
+  if (typeof password !== "string" || password.length < min)
+    return min === ADMIN_MIN ? "Mật khẩu quản trị cần ít nhất 8 ký tự." : `Mật khẩu cần ít nhất ${min} ký tự.`;
   if (password.length > 200) return "Mật khẩu quá dài.";
   return null;
 }
@@ -174,8 +177,12 @@ export async function updateName(userId, name) {
 
 /** Tự đổi mật khẩu: phải đúng mật khẩu hiện tại (sai nhiều lần bị khoá như đăng nhập). Các máy khác bị đăng xuất. */
 export async function changePassword(userId, current, next) {
-  const u = await findUserById(userId);
-  if (!u) return { error: "Không tìm thấy tài khoản." };
+  const u0 = await findUserById(userId);
+  return changePasswordWith(u0, current, next, ROLES[u0?.role] ? ADMIN_MIN : USER_MIN);
+}
+
+/** Kiểm tra mật khẩu hiện tại (sai nhiều lần bị khoá như đăng nhập). Trả true nếu đúng. */
+async function checkCurrent(u, current) {
   const f = await fails.get(u.phone);
   if (f && f.until > Date.now()) return { error: "Sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
   if (!(typeof current === "string" && (await verifyPassword(current, u.passHash)))) {
@@ -183,11 +190,49 @@ export async function changePassword(userId, current, next) {
     await fails.set(u.phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
     return { error: "Mật khẩu hiện tại không đúng." };
   }
-  const bad = adminPasswordError(next);
+  return {};
+}
+
+async function changePasswordWith(u, current, next, min) {
+  if (!u) return { error: "Không tìm thấy tài khoản." };
+  const chk = await checkCurrent(u, current);
+  if (chk.error) return chk;
+  const bad = adminPasswordError(next, min);
   if (bad) return { error: bad };
   if (next === current) return { error: "Mật khẩu mới phải khác mật khẩu hiện tại." };
   const token = await applyPassword(u, next, { mustChangePassword: false });
   return { token, user: publicUser({ ...u, mustChangePassword: false }) };
+}
+
+/**
+ * Chuyên gia / nhân viên đặt mật khẩu tạm cho NGƯỜI NUÔI quên mật khẩu (sau khi đã xác minh qua điện thoại).
+ * Không áp cho tài khoản quản trị (quản trị viên do quản trị chính đặt lại). Người nuôi phải đổi mật khẩu khi đăng nhập.
+ */
+export async function resetUserPassword(rawPhone, tempPassword, by = "") {
+  const phone = normalizePhone(rawPhone);
+  const u = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
+  if (!u) return { error: "Số này chưa có tài khoản." };
+  if (ROLES[u.role]) return { error: "Đây là tài khoản quản trị. Quản trị chính đặt lại ở tab Quản trị viên." };
+  const bad = adminPasswordError(tempPassword, USER_MIN);
+  if (bad) return { error: bad };
+  await applyPassword(u, tempPassword, { mustChangePassword: true, passResetBy: String(by).slice(0, 80), passResetAt: new Date().toISOString() });
+  return { user: publicUser({ ...u, mustChangePassword: true }) };
+}
+
+/**
+ * Người dùng tự xoá tài khoản (cần đúng mật khẩu). Xoá tài khoản và mọi phiên đăng nhập; dữ liệu đi kèm (ca, ảnh)
+ * do route xoá. Quản trị chính không tự xoá được (phải còn người quản trị hệ thống).
+ */
+export async function deleteAccount(userId, password) {
+  const u = await findUserById(userId);
+  if (!u) return { error: "Không tìm thấy tài khoản." };
+  if (u.role === "owner") return { error: "Tài khoản quản trị chính không xoá được trong app." };
+  const chk = await checkCurrent(u, password);
+  if (chk.error) return chk;
+  for (const s of await store.find("sessions", { userId: u.id })) await store.remove("sessions", s.id);
+  await store.remove("users", u.id);
+  await fails.delete(u.phone);
+  return { ok: true };
 }
 
 /** Quản trị chính đặt mật khẩu tạm cho quản trị viên quên mật khẩu; người đó phải tự đổi sau khi đăng nhập. */

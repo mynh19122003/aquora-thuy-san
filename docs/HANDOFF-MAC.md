@@ -180,3 +180,9 @@ Lỗi tìm được và đã sửa trong đợt này: khoá đăng nhập sai kh
 - Khoá đăng nhập sai (5 lần → 10 phút) lưu trong kho (kind `login-fails`, id là mã băm số điện thoại, tự xoá sau 1 giờ) nên mọi tiến trình dùng chung.
 - App lưu bản catalog tải được gần nhất (`catalog.cache` trong SharedPreferences): mất mạng vẫn mở được thư viện, bảng khẩu phần, cẩm nang; có dải báo "đang dùng dữ liệu đã lưu" và nút Thử lại.
 - Lưu ý khi chạy máy chủ thử trên máy: đặt `AQUORA_UPLOAD_DIR` riêng, nếu không ảnh thử ghi vào `data/uploads` của máy chủ chính.
+
+## Đợt 1 trước khi phát hành (2026-11-25)
+
+- **Xoá tài khoản trong app** (Tài khoản → Xoá tài khoản, cần mật khẩu): xoá tài khoản, phiên, ca gửi khi đăng nhập và ảnh; câu hỏi dinh dưỡng bỏ liên kết. `POST /api/me/delete`.
+- **Chính sách quyền riêng tư** (`/chinh-sach-rieng-tu.html`) và **Điều khoản sử dụng** (`/dieu-khoan.html`), link ở chân trang web, màn Tài khoản và màn Đăng ký. Nội dung viết đúng theo những gì hệ thống làm (kể cả gửi ảnh tới Google Gemini gói miễn phí) nhưng **cần khách / người có chuyên môn pháp lý duyệt**, và bổ sung tên doanh nghiệp, địa chỉ, liên hệ chính thức.
+- **Quên mật khẩu (người nuôi)**: nút "Quên mật khẩu?" mở yêu cầu chuyên gia gọi lại; chuyên gia xác minh qua điện thoại rồi đặt mật khẩu tạm ở trang quản trị (tab Khách hàng → "Người nuôi quên mật khẩu"); người nuôi đăng nhập bằng mật khẩu tạm thì bắt buộc đổi mật khẩu mới. Có thêm "Đổi mật khẩu" trong màn Tài khoản.

@@ -116,7 +116,9 @@ class ApiClient {
                 'phone': phone,
                 'address': address,
                 'note': note,
-                'items': [for (final e in items.entries) {'id': e.key, 'qty': e.value}],
+                'items': [
+                  for (final e in items.entries) {'id': e.key, 'qty': e.value}
+                ],
               }),
             )
             .timeout(const Duration(seconds: 30));
@@ -143,11 +145,22 @@ class ApiClient {
         return NutritionAnswer.fromJson(_decode(res));
       });
 
-  Future<({String token, AppUser user})> register({required String phone, required String password, String name = ''}) =>
-      _guard(() async => _session(_decode(await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name}))));
+  Future<({String token, AppUser user})> register(
+          {required String phone, required String password, String name = ''}) =>
+      _guard(() async => _session(
+          _decode(await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name}))));
 
   Future<({String token, AppUser user})> login({required String phone, required String password}) =>
       _guard(() async => _session(_decode(await _postJson('/api/auth/login', {'phone': phone, 'password': password}))));
+
+  /// Đổi mật khẩu (cần mật khẩu hiện tại). Máy chủ đăng xuất các máy khác và trả phiên mới.
+  Future<({String token, AppUser user})> changePassword({required String current, required String password}) => _guard(
+      () async => _session(_decode(await _postJson('/api/me/password', {'current': current, 'password': password}))));
+
+  /// Xoá tài khoản cùng các ca và ảnh đã gửi khi đăng nhập (không khôi phục được).
+  Future<void> deleteAccount(String password) => _guard(() async {
+        _decode(await _postJson('/api/me/delete', {'password': password}));
+      });
 
   /// Đăng xuất phía máy chủ; lỗi mạng bỏ qua (app vẫn xoá phiên trên máy).
   Future<void> logout() async {

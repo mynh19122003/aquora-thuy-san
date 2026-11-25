@@ -63,6 +63,8 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | POST | `/api/auth/login` | — | `phone`, `password` → `{ token, user }`. Sai 5 lần khoá 10 phút (429) |
 | POST | `/api/auth/logout` | 👤 | Huỷ token hiện tại |
 | GET | `/api/me` | 👤 | `{ user }` |
+| POST | `/api/me/password` | 👤 | `current`, `password` (≥ 6): đổi mật khẩu, đăng xuất máy khác, trả `{ token, user }` mới |
+| POST | `/api/me/delete` | 👤 | `password`: xoá tài khoản, phiên, mọi ca gửi khi đăng nhập và ảnh của chúng (App Store / Google Play bắt buộc). Quản trị chính không tự xoá được |
 | GET | `/api/me/cases` | 👤 | Ca đã gửi khi đăng nhập, kèm kết quả AI và xét nghiệm |
 | GET | `/api/me/uploads/:file` | 👤 | Ảnh của chính mình (ảnh người khác trả 404) |
 
@@ -77,6 +79,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | GET | `/api/admin/me` | 🛠 | Người đang đăng nhập |
 | PATCH | `/api/admin/account` | 🛠 | `name`: đổi họ tên |
 | POST | `/api/admin/account/password` | 🛠 | `current`, `password`: đổi mật khẩu, đăng xuất máy khác, trả token mới |
+| POST | `/api/admin/users/reset` | 🛠 | `phone`, `password` (≥ 6): đặt mật khẩu tạm cho NGƯỜI NUÔI quên mật khẩu (không áp cho tài khoản quản trị). Người nuôi phải đổi mật khẩu trước khi dùng tiếp (các API 👤 khác trả 403 `mustChangePassword`) |
 | GET | `/api/admin/staff` | 👑 | Danh sách quản trị viên |
 | POST | `/api/admin/staff` | 👑 | `phone`, `role` (`"admin"` hoặc `null` để thu hồi) |
 | POST | `/api/admin/staff/reset` | 👑 | `phone`, `password`: đặt mật khẩu tạm; người đó phải đổi trước khi làm việc khác |

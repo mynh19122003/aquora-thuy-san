@@ -215,6 +215,15 @@ class AuthModel extends ChangeNotifier {
   Future<void> register(String phone, String password, {String name = ''}) async =>
       _save(await _api.register(phone: phone, password: password, name: name));
 
+  Future<void> changePassword(String current, String next) async =>
+      _save(await _api.changePassword(current: current, password: next));
+
+  /// Xoá tài khoản trên máy chủ rồi xoá phiên trên máy.
+  Future<void> deleteAccount(String password) async {
+    await _api.deleteAccount(password);
+    await expire();
+  }
+
   Future<void> logout() async {
     await _api.logout();
     _api.token = null;

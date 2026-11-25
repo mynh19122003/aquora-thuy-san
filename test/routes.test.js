@@ -180,3 +180,51 @@ test("hỏi dinh dưỡng: câu đã có trong bộ đệm trả lời ngay kể
   assert.equal(usage.d.provider, "demo");
   assert.ok(Object.values(usage.d.days[0].counts).length, "có đếm lượt dùng bộ đệm");
 });
+
+test("người nuôi tự đổi mật khẩu: cần đúng mật khẩu hiện tại, phiên cũ hết hiệu lực", async () => {
+  assert.equal((await call("POST", "/api/me/password", { token: user, body: { current: "sai-roi", password: "moi-123456" } })).status, 400);
+  assert.equal((await call("POST", "/api/me/password", { token: user, body: { current: "nguoinuoi1", password: "123" } })).status, 400, "mật khẩu mới quá ngắn");
+  const r = await call("POST", "/api/me/password", { token: user, body: { current: "nguoinuoi1", password: "nguoinuoi2" } });
+  assert.equal(r.status, 200, JSON.stringify(r.d));
+  assert.equal((await call("GET", "/api/me", { token: user })).status, 401, "phiên cũ hết hiệu lực");
+  user = r.d.token;
+  assert.equal((await call("GET", "/api/me", { token: user })).status, 200);
+});
+
+test("quên mật khẩu: chuyên gia đặt mật khẩu tạm, người nuôi phải đổi trước khi dùng tiếp", async () => {
+  assert.equal((await call("POST", "/api/admin/users/reset", { body: { phone: "0977000111", password: "tam123" } })).status, 401, "cần đăng nhập quản trị");
+  assert.equal((await call("POST", "/api/admin/users/reset", { token: admin, body: { phone: "0909000999", password: "tam123456" } })).status, 400, "không đặt lại tài khoản quản trị ở đây");
+  assert.equal((await call("POST", "/api/admin/users/reset", { token: admin, body: { phone: "0977999999", password: "tam123" } })).status, 400, "số chưa có tài khoản");
+  const r = await call("POST", "/api/admin/users/reset", { token: admin, body: { phone: "0977000111", password: "tam123" } });
+  assert.equal(r.status, 200, JSON.stringify(r.d));
+  assert.equal((await call("GET", "/api/me", { token: user })).status, 401, "phiên đang mở bị đăng xuất");
+  const login = await call("POST", "/api/auth/login", { body: { phone: "0977000111", password: "tam123" } });
+  assert.equal(login.d.user.mustChangePassword, true);
+  const t = login.d.token;
+  const blocked = await call("GET", "/api/me/cases", { token: t });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.d.mustChangePassword, true);
+  const ch = await call("POST", "/api/me/password", { token: t, body: { current: "tam123", password: "cuatoi123" } });
+  assert.equal(ch.status, 200);
+  user = ch.d.token;
+  assert.equal((await call("GET", "/api/me/cases", { token: user })).status, 200);
+  assert.equal((await store.findOne("users", { phone: "0977000111" })).passResetBy, "Kỹ sư Hà (0909000999)");
+});
+
+test("xoá tài khoản: cần đúng mật khẩu; xoá tài khoản, ca và ảnh; quản trị chính không tự xoá được", async () => {
+  const cases = (await call("GET", "/api/me/cases", { token: user })).d;
+  const imgs = cases.filter((c) => c.image).map((c) => c.image.split("/").pop());
+  assert.ok(imgs.length > 0);
+  assert.equal((await call("POST", "/api/me/delete", { token: user, body: { password: "sai" } })).status, 400);
+  const del = await call("POST", "/api/me/delete", { token: user, body: { password: "cuatoi123" } });
+  assert.equal(del.status, 200, JSON.stringify(del.d));
+  assert.equal(del.d.deletedCases, cases.length);
+  assert.equal((await call("GET", "/api/me", { token: user })).status, 401);
+  assert.equal((await call("POST", "/api/auth/login", { body: { phone: "0977000111", password: "cuatoi123" } })).status, 401);
+  assert.equal(await store.findOne("users", { phone: "0977000111" }), null);
+  for (const f of imgs) assert.equal((await call("GET", `/api/admin/uploads/${f}`, { token: admin })).status, 404, "ảnh đã bị xoá");
+  assert.equal((await store.find("leads", {})).filter((l) => cases.some((c) => c.id === l.id)).length, 0);
+  const own = await call("POST", "/api/me/delete", { token: admin, body: { password: "quantri-123" } });
+  assert.equal(own.status, 400);
+  assert.match(own.d.error, /quản trị chính/);
+});

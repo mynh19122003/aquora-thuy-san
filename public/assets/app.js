@@ -49,7 +49,7 @@ function renderChrome() {
         <div><h4>Hỗ trợ</h4><a href="/gio-hang.html">Giỏ hàng</a><a href="/#tu-van">Yêu cầu tư vấn</a><a href="/#faq">Câu hỏi thường gặp</a></div>
         <div><h4>Liên hệ</h4><a href="tel:${HOTLINE.replace(/\s/g, "")}">Hotline ${HOTLINE}</a><a href="mailto:hotro@aquora.vn">hotro@aquora.vn</a><span class="muted small">7:00 – 21:00, tất cả các ngày</span></div>
       </div>
-      <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${BRAND}. Kết quả chẩn đoán AI mang tính tham khảo.</span><span>Điều khoản · Chính sách bảo mật</span></div>
+      <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${BRAND}. Kết quả chẩn đoán AI mang tính tham khảo.</span><span><a href="/dieu-khoan.html">Điều khoản sử dụng</a> · <a href="/chinh-sach-rieng-tu.html">Chính sách quyền riêng tư</a></span></div>
     </div>`;
   }
   updateCartCount();

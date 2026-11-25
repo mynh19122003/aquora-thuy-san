@@ -38,7 +38,8 @@ class ProfileScreen extends StatelessWidget {
     final shop = catalog?.shopEnabled ?? false;
     final hotline = catalog?.contact.hotline ?? '';
     final name = profile.name.trim();
-    final contact = [if (profile.phone.isNotEmpty) profile.phone, if (profile.region.isNotEmpty) profile.region].join(' · ');
+    final contact =
+        [if (profile.phone.isNotEmpty) profile.phone, if (profile.region.isNotEmpty) profile.region].join(' · ');
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tài khoản')),
@@ -56,10 +57,14 @@ class ProfileScreen extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name.isEmpty ? 'Chưa nhập tên' : name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(contact.isEmpty ? 'Chưa có số điện thoại' : contact,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -74,6 +79,16 @@ class ProfileScreen extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 18),
+        if (auth.user?.mustChangePassword ?? false)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: FilledButton.icon(
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen(forced: true))),
+              icon: const Icon(Icons.key_outlined, size: 18),
+              label: const Text('Đặt mật khẩu mới (đang dùng mật khẩu tạm)'),
+            ),
+          ),
         // Tài khoản: để lưu và xem lại ảnh đã gửi cùng kết quả xét nghiệm.
         SectionCard(
           padding: EdgeInsets.zero,
@@ -84,6 +99,13 @@ class ProfileScreen extends StatelessWidget {
                     title: 'Ảnh của tôi',
                     subtitle: 'Ảnh đã gửi và kết quả xét nghiệm',
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCasesScreen())),
+                  ),
+                  const Divider(),
+                  _NavRow(
+                    icon: Icons.key_outlined,
+                    title: 'Đổi mật khẩu',
+                    onTap: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
                   ),
                   const Divider(),
                   _NavRow(
@@ -104,6 +126,17 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       );
                       if (ok == true) await auth.logout();
+                    },
+                  ),
+                  const Divider(),
+                  _NavRow(
+                    icon: Icons.delete_outline,
+                    title: 'Xoá tài khoản',
+                    subtitle: 'Xoá tài khoản cùng các ca và ảnh đã gửi',
+                    trailing: const SizedBox.shrink(),
+                    onTap: () async {
+                      final deleted = await DeleteAccountDialog.show(context);
+                      if (deleted == true && context.mounted) showSnack(context, 'Đã xoá tài khoản');
                     },
                   ),
                 ])
@@ -145,7 +178,8 @@ class ProfileScreen extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            secondary: const _IconBox(child: Text('Aa', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand))),
+            secondary: const _IconBox(
+                child: Text('Aa', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand))),
             title: const Text('Chữ to, dễ đọc', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
             value: settings.largeText,
             onChanged: settings.setLargeText,
@@ -160,10 +194,27 @@ class ProfileScreen extends StatelessWidget {
             onTap: () => ContactExpertSheet.show(context),
           ),
         ),
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            _NavRow(
+              icon: Icons.privacy_tip_outlined,
+              title: 'Chính sách quyền riêng tư',
+              trailing: const Icon(Icons.open_in_new, size: 18, color: AppColors.muted),
+              onTap: () => openLegal(context, privacyPath),
+            ),
+            const Divider(),
+            _NavRow(
+              icon: Icons.description_outlined,
+              title: 'Điều khoản sử dụng',
+              trailing: const Icon(Icons.open_in_new, size: 18, color: AppColors.muted),
+              onTap: () => openLegal(context, termsPath),
+            ),
+          ]),
+        ),
         const SizedBox(height: 4),
         const Center(
-          child: Text('$appName · thông tin lưu trên máy này',
-              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          child: Text('$appName · thông tin lưu trên máy này', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ),
       ]),
     );
@@ -201,7 +252,10 @@ class _NavRow extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
         subtitle: subtitle == null
             ? null
-            : Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+            : Text(subtitle!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
         trailing: trailing ?? const Icon(Icons.chevron_right, color: AppColors.muted),
         onTap: onTap,
       );

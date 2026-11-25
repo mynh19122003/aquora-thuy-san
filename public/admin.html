@@ -58,6 +58,15 @@
       <button class="btn" id="dscsv" type="button">Tải danh sách nhãn (CSV)</button>
       <span class="small muted">Ảnh đã được xét nghiệm xác nhận, kèm nhãn đúng và dự đoán ban đầu của AI, dùng để huấn luyện / đánh giá AI.</span>
     </div>
+    <details id="pwreset" hidden style="margin:0 0 12px;padding:10px 12px;border:1px solid #e5e2db;border-radius:12px">
+      <summary class="small"><b>Người nuôi quên mật khẩu</b></summary>
+      <form id="pwform" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+        <input id="pwphone" type="tel" inputmode="tel" required placeholder="Số điện thoại tài khoản" style="max-width:220px">
+        <input id="pwtemp" type="password" required minlength="6" autocomplete="new-password" placeholder="Mật khẩu tạm (ít nhất 6 ký tự)" style="max-width:240px">
+        <button class="btn">Đặt mật khẩu tạm</button>
+      </form>
+      <p class="small muted" style="margin:8px 0 0">Gọi lại đúng số điện thoại đó để xác minh là chủ tài khoản, rồi mới đặt và đọc mật khẩu tạm cho họ. Người nuôi đăng nhập bằng mật khẩu tạm và phải đổi mật khẩu mới ngay. Nhật ký ghi tên người đặt.</p>
+    </details>
     <div id="aiusage" class="small" hidden style="margin:0 0 12px;padding:10px 12px;border:1px solid #e5e2db;border-radius:12px"></div>
     <form id="kform" hidden style="margin:16px 0;padding:16px;border:1px solid var(--line,#e5e2db);border-radius:16px;display:grid;gap:10px;max-width:760px">
       <strong>Thêm kinh nghiệm điều trị mới</strong>
@@ -421,6 +430,14 @@
     URL.revokeObjectURL(url);
   });
 
+  document.getElementById("pwform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/users/reset", { method: "POST", body: JSON.stringify({ phone: pwphone.value, password: pwtemp.value }) });
+    const d = await r.json().catch(() => ({}));
+    pwtemp.value = "";
+    toast(r.ok ? `Đã đặt mật khẩu tạm cho ${d.user.phone}. Báo trực tiếp cho người nuôi.` : d.error || "Không đặt lại được");
+  });
+
   // Lượt dùng AI hôm nay (Gemini miễn phí có hạn mức theo phút và theo ngày).
   async function renderAiUsage() {
     const r = await api("/api/admin/ai-usage");
@@ -658,6 +675,7 @@
     document.getElementById("tablewrap").hidden = tab in PANES;
     document.getElementById("more").hidden = true;
     document.getElementById("aiusage").hidden = true;
+    document.getElementById("pwreset").hidden = tab !== "leads";
     for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
     if (tab in PANES) {
       document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;

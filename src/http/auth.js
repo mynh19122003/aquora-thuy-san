@@ -5,7 +5,11 @@ import { ADMIN_PASSWORD } from "./common.js";
 
 export async function requireUser(req, res, next) {
   req.user = await userFromRequest(req);
-  req.user ? next() : res.status(401).json({ error: "Vui lòng đăng nhập." });
+  if (!req.user) return res.status(401).json({ error: "Vui lòng đăng nhập." });
+  // Mật khẩu tạm do chuyên gia đặt: chỉ được xem tài khoản, đổi mật khẩu hoặc xoá tài khoản.
+  if (req.user.mustChangePassword && !/^\/api\/me(\/password|\/delete)?$/.test(req.path))
+    return res.status(403).json({ error: "Vui lòng đổi mật khẩu tạm trước khi tiếp tục.", mustChangePassword: true });
+  next();
 }
 
 // ---------- API quản trị (nhân viên chăm sóc khách hàng) ----------

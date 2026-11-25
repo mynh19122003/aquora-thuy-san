@@ -1,6 +1,6 @@
 // Quản trị: đăng nhập bằng số điện thoại, thiết lập quản trị chính, cấp quyền, tài khoản của tôi.
 import express from "express";
-import { changePassword, findUser, hasOwner, listStaff, login, logout, resetStaffPassword, ROLES, setPassword, setRole, updateName } from "../accounts.js";
+import { changePassword, findUser, resetUserPassword, hasOwner, listStaff, login, logout, resetStaffPassword, ROLES, setPassword, setRole, updateName } from "../accounts.js";
 import { requireAccount, requireAdmin, requireOwner, sharedKeyOk } from "../http/auth.js";
 import { LIMITS, limitByIp } from "../http/rate-limit.js";
 
@@ -61,6 +61,15 @@ router.patch("/api/admin/account", requireAdmin, requireAccount, async (req, res
 router.post("/api/admin/account/password", requireAdmin, requireAccount, async (req, res) => {
   const r = await changePassword(req.admin.id, req.body?.current, req.body?.password);
   r.error ? res.status(r.locked ? 429 : 400).json({ error: r.error }) : res.json(r);
+});
+
+/**
+ * Chuyên gia / nhân viên đặt mật khẩu tạm cho NGƯỜI NUÔI quên mật khẩu (sau khi gọi lại xác minh đúng chủ số điện thoại).
+ * Người nuôi đăng nhập bằng mật khẩu tạm rồi phải tự đổi.
+ */
+router.post("/api/admin/users/reset", requireAdmin, async (req, res) => {
+  const r = await resetUserPassword(req.body?.phone, req.body?.password, req.actor);
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
 });
 
 /** Quản trị chính đặt mật khẩu tạm cho quản trị viên quên mật khẩu. */

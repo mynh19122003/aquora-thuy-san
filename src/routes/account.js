@@ -1,7 +1,7 @@
 // Tài khoản người dùng app: đăng ký, đăng nhập, ca và ảnh của chính mình.
 import express from "express";
 import path from "node:path";
-import { login, logout, register } from "../accounts.js";
+import { changePassword, deleteAccount, login, logout, register } from "../accounts.js";
 import { store } from "../store.js";
 import { requireUser } from "../http/auth.js";
 import { LIMITS, limitByIp } from "../http/rate-limit.js";
@@ -25,6 +25,30 @@ router.post("/api/auth/logout", async (req, res) => {
 });
 
 router.get("/api/me", requireUser, (req, res) => res.json({ user: req.user }));
+
+/** Tự đổi mật khẩu (cần mật khẩu hiện tại; sai nhiều lần bị khoá như đăng nhập). Các máy khác bị đăng xuất. */
+router.post("/api/me/password", requireUser, async (req, res) => {
+  const r = await changePassword(req.user.id, req.body?.current, req.body?.password);
+  r.error ? res.status(r.locked ? 429 : 400).json({ error: r.error }) : res.json(r);
+});
+
+/**
+ * Xoá tài khoản (App Store / Google Play bắt buộc có trong app). Cần đúng mật khẩu. Xoá tài khoản, phiên đăng nhập,
+ * mọi ca đã gửi khi đăng nhập cùng ảnh của các ca đó; câu hỏi dinh dưỡng được bỏ liên kết với tài khoản.
+ */
+router.post("/api/me/delete", requireUser, async (req, res) => {
+  const userId = req.user.id;
+  const r = await deleteAccount(userId, req.body?.password);
+  if (r.error) return res.status(r.locked ? 429 : 400).json({ error: r.error });
+  let cases = 0;
+  for (const lead of await store.find("leads", { userId })) {
+    if (lead.image) await store.removeImage(lead.image);
+    await store.remove("leads", lead.id);
+    cases++;
+  }
+  for (const q of await store.find("nutrition-questions", { userId })) await store.update("nutrition-questions", q.id, (x) => (x.userId = null));
+  res.json({ ok: true, deletedCases: cases });
+});
 
 /** Các ca người dùng đã gửi KHI ĐĂNG NHẬP, kèm kết quả AI và kết quả xét nghiệm (nếu có). */
 router.get("/api/me/cases", requireUser, async (req, res) => {
