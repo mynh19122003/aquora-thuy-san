@@ -1,0 +1,37 @@
+// Dựng ứng dụng Express: middleware chung + các nhóm route. server.js chỉ khởi động máy chủ.
+import express from "express";
+import multer from "multer";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import publicRoutes from "./routes/public.js";
+import nutritionRoutes from "./routes/nutrition.js";
+import caseRoutes from "./routes/cases.js";
+import orderRoutes from "./routes/orders.js";
+import accountRoutes from "./routes/account.js";
+import adminAccountRoutes from "./routes/admin-accounts.js";
+import adminContentRoutes from "./routes/admin-content.js";
+import adminCaseRoutes from "./routes/admin-cases.js";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+export function createApp() {
+  const app = express();
+  app.use(express.json({ limit: "200kb" }));
+  app.use(express.static(path.join(root, "public")));
+
+  app.use(publicRoutes); // /api/health, /api/catalog, /api/media/:file
+  app.use(nutritionRoutes); // /api/nutrition/ask
+  app.use(caseRoutes); // /api/diagnose, /api/water/diagnose, /api/contact
+  app.use(orderRoutes); // /api/orders
+  app.use(accountRoutes); // /api/auth/*, /api/me/*
+  app.use(adminAccountRoutes); // /api/admin/login, setup, staff, account…
+  app.use(adminContentRoutes); // /api/admin/library, media, galleries, nutrition, knowledge (trước admin-cases)
+  app.use(adminCaseRoutes); // /api/admin/leads, orders, lab, dataset, PATCH chung, uploads
+
+  app.use((err, _req, res, _next) => {
+    if (err instanceof multer.MulterError) return res.status(400).json({ error: "Ảnh vượt quá 4 MB." });
+    console.error(err);
+    res.status(500).json({ error: "Lỗi máy chủ." });
+  });
+  return app;
+}

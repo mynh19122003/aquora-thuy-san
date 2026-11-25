@@ -1,0 +1,117 @@
+# API máy chủ Aquora
+
+Máy chủ Node.js + Express. Điểm khởi động `server.js`, dựng app ở `src/app.js`, route theo nhóm trong `src/routes/`.
+
+- Dữ liệu gửi lên dạng JSON, trừ các API có ảnh (gửi `multipart/form-data`, trường ảnh tên `image`, tối đa 4 MB, JPG/PNG/WebP/GIF).
+- Lỗi luôn trả `{ "error": "câu báo tiếng Việt" }` với mã HTTP 4xx/5xx.
+- **Đăng nhập:** header `Authorization: Bearer <token>` (token 64 ký tự hex, hạn 90 ngày). Cùng một kiểu token cho người dùng app và nhân sự quản trị; quyền quản trị lấy theo `role` của tài khoản.
+- Số điện thoại Việt Nam: `0` hoặc `+84` + đầu số 3/5/7/8/9 + 8 số; khoảng trắng, dấu chấm, gạch được bỏ qua.
+
+Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 🛠 quản trị viên · 👑 quản trị chính.
+
+## Cấu trúc thư mục
+
+| File | Nội dung |
+|---|---|
+| `src/app.js` | Middleware chung, gắn các nhóm route theo thứ tự, xử lý lỗi |
+| `src/http/common.js` | Hằng số, kiểm tra số điện thoại, nhật ký can thiệp, nhận ảnh tải lên |
+| `src/http/auth.js` | `requireUser`, `requireAdmin`, `requireOwner`, `requireAccount` |
+| `src/routes/public.js` | health, catalog, ảnh minh hoạ |
+| `src/routes/cases.js` | chẩn đoán bệnh, chẩn đoán nước ao, yêu cầu chuyên gia |
+| `src/routes/nutrition.js` | hỏi AI về dinh dưỡng |
+| `src/routes/orders.js` | đặt hàng |
+| `src/routes/account.js` | đăng ký, đăng nhập, ca và ảnh của tôi |
+| `src/routes/admin-accounts.js` | đăng nhập quản trị, thiết lập, cấp quyền, tài khoản của tôi |
+| `src/routes/admin-content.js` | thư viện bệnh, ảnh, bộ ảnh, dinh dưỡng, kiến thức (phải gắn **trước** `admin-cases`) |
+| `src/routes/admin-cases.js` | ca, đơn, xét nghiệm, kho dữ liệu AI, ảnh khách gửi |
+| `src/accounts.js`, `library.js`, `nutrition.js`, `knowledge.js`, `ai.js`, `store.js` | Nghiệp vụ, AI, lưu trữ (route chỉ gọi vào đây) |
+
+## Công khai
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/health` | — | `{ ok, storage, ai }`: kiểm tra máy chủ còn sống |
+| GET | `/api/catalog` | — | Loài, nhóm loài, bệnh (kèm `advisorNotes`), sản phẩm, `aiEnabled`, `features.shop`, `contact`, `labThreshold`, `galleries`, `nutrition` (`feeding`, `guides`) |
+| GET | `/api/media/:file` | — | Ảnh minh hoạ do chuyên gia tải lên (chỉ file `m-…`). Không bao giờ trả ảnh khách gửi |
+
+## Ca của người nuôi
+
+| Phương thức | Đường dẫn | Quyền | Gửi lên | Trả về |
+|---|---|---|---|---|
+| POST | `/api/diagnose` | — (có token thì ca gắn với tài khoản) | form: `phone`*, `name`, `species`, `speciesOther`, `description`, `pondInfo`, `region`, `image` (cần ảnh hoặc mô tả ≥ 10 ký tự) | `{ id, result, disease, products }` |
+| POST | `/api/water/diagnose` | — (như trên) | form: `phone`*, `name`, `species`, `params`, `region`, `image`* | `{ id, result, products }` |
+| POST | `/api/contact` | — | `phone`*, `name`, `message`, `caseId`, `region` | `{ ok }` |
+| POST | `/api/nutrition/ask` | — (20 câu/giờ mỗi IP) | `question`* (5–500 ký tự), `species`, `region` | `{ id, answer, tips[], askExpert }`. 503 khi AI tắt, 429 khi hỏi quá nhiều |
+| POST | `/api/orders` | — | `name`*, `phone`*, `address`*, `note`, `items: [{id, qty}]`* | `{ ok, order }` (giá tính lại ở máy chủ) |
+
+## Tài khoản người dùng
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| POST | `/api/auth/register` | — | `phone`, `password` (≥ 6), `name` → `{ token, user }` |
+| POST | `/api/auth/login` | — | `phone`, `password` → `{ token, user }`. Sai 5 lần khoá 10 phút (429) |
+| POST | `/api/auth/logout` | 👤 | Huỷ token hiện tại |
+| GET | `/api/me` | 👤 | `{ user }` |
+| GET | `/api/me/cases` | 👤 | Ca đã gửi khi đăng nhập, kèm kết quả AI và xét nghiệm |
+| GET | `/api/me/uploads/:file` | 👤 | Ảnh của chính mình (ảnh người khác trả 404) |
+
+## Quản trị: tài khoản và quyền
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/admin/status` | — | `{ ownerExists }` |
+| POST | `/api/admin/login` | — | `phone`, `password` → `{ token, user }`; 403 nếu tài khoản chưa có quyền quản trị |
+| POST | `/api/admin/logout` | 🛠 | Huỷ token |
+| POST | `/api/admin/setup` | mật khẩu chung | `key` (ADMIN_PASSWORD), `phone`, `password` (≥ 8), `name`: tạo quản trị chính lần đầu, hoặc quản trị chính đặt lại mật khẩu. Sai 5 lần khoá 15 phút |
+| GET | `/api/admin/me` | 🛠 | Người đang đăng nhập |
+| PATCH | `/api/admin/account` | 🛠 | `name`: đổi họ tên |
+| POST | `/api/admin/account/password` | 🛠 | `current`, `password`: đổi mật khẩu, đăng xuất máy khác, trả token mới |
+| GET | `/api/admin/staff` | 👑 | Danh sách quản trị viên |
+| POST | `/api/admin/staff` | 👑 | `phone`, `role` (`"admin"` hoặc `null` để thu hồi) |
+| POST | `/api/admin/staff/reset` | 👑 | `phone`, `password`: đặt mật khẩu tạm; người đó phải đổi trước khi làm việc khác |
+
+Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn mở được các API 🛠 (giai đoạn chuyển tiếp, dùng cho test tích hợp của app).
+
+## Quản trị: ca và đơn
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/admin/leads` | 🛠 | Tất cả ca (chẩn đoán, nước ao, yêu cầu tư vấn), kèm nhật ký và thông tin AI |
+| GET | `/api/admin/orders` | 🛠 | Đơn hàng |
+| PATCH | `/api/admin/:kind/:id` | 🛠 | `kind` = `leads` hoặc `orders`; `status`, `note`. Ghi nhật ký theo người đăng nhập |
+| POST | `/api/admin/leads/:id/lab` | 🛠 | `label` (mã bệnh hoặc `healthy`/`moi-truong`/`khac`), `labelText`, `method`, `note`, `addToDataset` |
+| GET | `/api/admin/dataset` | 🛠 | Ảnh đã xét nghiệm xác nhận (kho dữ liệu AI) |
+| GET | `/api/admin/dataset.csv` | 🛠 | Như trên, dạng CSV |
+| GET | `/api/admin/uploads/:file` | 🛠 | Ảnh khách gửi |
+
+## Quản trị: nội dung
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/admin/library` | 🛠 | Thư viện bệnh (cả bệnh ẩn), bộ ảnh, danh mục loài, mức độ |
+| POST | `/api/admin/library` | 🛠 | Thêm bệnh |
+| PUT | `/api/admin/library/:id` | 🛠 | Sửa bệnh |
+| POST | `/api/admin/media` | 🛠 | form `image` → `{ file }` (ảnh minh hoạ `m-…`) |
+| PUT | `/api/admin/galleries/:id` | 🛠 | `id` = `home`/`diagnose`/`water`; `items: [{file, caption}]` |
+| GET | `/api/admin/nutrition` | 🛠 | Bảng khẩu phần, cẩm nang (cả bài ẩn) |
+| PUT | `/api/admin/nutrition/feeding/:species` | 🛠 | `temp: [min, max]`, `molt`, `check`, `note`, `stages` (mỗi dòng `cỡ tới g \| %/ngày \| số cữ \| cỡ thức ăn \| đạm`) |
+| POST | `/api/admin/nutrition/guides` | 🛠 | Thêm bài cẩm nang |
+| PUT | `/api/admin/nutrition/guides/:id` | 🛠 | Sửa bài |
+| GET | `/api/admin/nutrition/questions` | 🛠 | 300 câu hỏi AI gần nhất |
+| GET | `/api/admin/knowledge` | 🛠 | Kinh nghiệm kỹ thuật viên |
+| POST | `/api/admin/knowledge` | 🛠 | `diseaseId`, `title`, `content` (lưu nháp) |
+| PATCH | `/api/admin/knowledge/:id` | 🛠 | `title`, `content`, `status` (`draft`/`published`/`archived`) |
+
+## Biến môi trường
+
+| Biến | Ý nghĩa |
+|---|---|
+| `PORT` | Cổng (mặc định 3000) |
+| `ADMIN_PASSWORD` | Mật khẩu chung để thiết lập quản trị chính |
+| `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | AI (mặc định Gemini Flash, dự phòng Flash Lite) |
+| `ANTHROPIC_API_KEY` | AI dự phòng (Claude) |
+| `REDIS_URL` hoặc `UPSTASH_REDIS_REST_URL`/`_TOKEN` | Lưu trữ; không có thì lưu file trong `data/` (hoặc `AQUORA_DATA_DIR`) |
+| `FEATURE_SHOP` | `true` để bật cửa hàng |
+| `CONTACT_HOTLINE`, `CONTACT_ZALO`, `LAB_ADDRESS`, `LAB_NOTE`, `LAB_THRESHOLD` | Thông tin liên hệ, gửi mẫu xét nghiệm |
+
+Test: `npm test` (test HTTP cho từng nhóm route trong `test/routes.test.js`, `test/admin.test.js`).

@@ -1,0 +1,147 @@
+// Gọi qua HTTP từng nhóm route (AI ở chế độ demo, dữ liệu ở thư mục tạm), để chắc tách route không làm đổi hành vi.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-routes-"));
+process.env.AQUORA_DATA_DIR = dir;
+process.env.ADMIN_PASSWORD = "mat-khau-chung-routes";
+process.env.VERCEL = "1";
+// Đặt rỗng (không xoá): dotenv không ghi đè biến đã có, nên test không dùng khoá AI / Redis thật trong .env.
+for (const k of ["UPSTASH_REDIS_REST_URL", "KV_REST_API_URL", "REDIS_URL", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "AI_PROVIDER"])
+  process.env[k] = "";
+const { default: app } = await import("../server.js");
+const { store } = await import("../src/store.js");
+
+let server, base, admin, user;
+before(async () => {
+  server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => {
+  server.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const call = async (method, url, { body, token, form } = {}) => {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body) headers["Content-Type"] = "application/json";
+  const r = await fetch(base + url, { method, headers, body: form || (body ? JSON.stringify(body) : undefined) });
+  const type = r.headers.get("content-type") || "";
+  return { status: r.status, type, d: type.includes("json") ? await r.json() : await r.arrayBuffer() };
+};
+// Ảnh PNG 1×1 hợp lệ.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const imageForm = (fields) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.append(k, v);
+  f.append("image", new Blob([png], { type: "image/png" }), "a.png");
+  return f;
+};
+
+test("công khai: health, catalog, trang tĩnh", async () => {
+  const h = await call("GET", "/api/health");
+  assert.equal(h.status, 200);
+  assert.equal(h.d.ok, true);
+  const c = await call("GET", "/api/catalog");
+  assert.ok(c.d.diseases.length > 5 && c.d.species["tom-the"] && c.d.nutrition.guides.length);
+  assert.equal(c.d.features.shop, false);
+  assert.equal((await fetch(`${base}/admin.html`)).status, 200);
+  assert.equal((await call("GET", "/api/media/khong-co.jpg")).status, 404);
+});
+
+test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh của mình", async () => {
+  const reg = await call("POST", "/api/auth/register", { body: { phone: "0977000111", password: "nguoinuoi1", name: "Anh Ba" } });
+  assert.equal(reg.status, 200);
+  user = reg.d.token;
+  assert.equal((await call("POST", "/api/diagnose", { form: imageForm({ phone: "123" }) })).status, 400, "số điện thoại sai");
+  const dg = await call("POST", "/api/diagnose", {
+    token: user,
+    form: imageForm({ phone: "0977000111", species: "tom-the", description: "Tôm bỏ ăn, gan tuỵ nhạt màu", region: "Cà Mau" }),
+  });
+  assert.equal(dg.status, 200, JSON.stringify(dg.d));
+  assert.ok(dg.d.id && dg.d.result.disease_id);
+  const water = await call("POST", "/api/water/diagnose", { token: user, form: imageForm({ phone: "0977000111", species: "tom-the" }) });
+  assert.equal(water.status, 200);
+  const cases = await call("GET", "/api/me/cases", { token: user });
+  assert.equal(cases.d.length, 2);
+  const img = cases.d.find((x) => x.image).image;
+  const mine = await call("GET", img, { token: user });
+  assert.equal(mine.status, 200);
+  assert.match(mine.type, /image\/png/);
+  assert.equal((await call("GET", img)).status, 401, "chưa đăng nhập");
+});
+
+test("yêu cầu chuyên gia và đặt hàng (giá tính lại ở máy chủ)", async () => {
+  assert.equal((await call("POST", "/api/contact", { body: { phone: "0977000222", message: "Gọi giúp", caseId: "abc" } })).status, 200);
+  const cat = await call("GET", "/api/catalog");
+  const p = cat.d.products[0];
+  const o = await call("POST", "/api/orders", {
+    body: { name: "Chị Tư", phone: "0977000333", address: "Bến Tre", items: [{ id: p.id, qty: 2, price: 1 }] },
+  });
+  assert.equal(o.status, 200);
+  assert.equal(o.d.order.subtotal, p.price * 2);
+  assert.equal((await call("POST", "/api/orders", { body: { name: "A", phone: "0977000333", address: "B", items: [] } })).status, 400);
+});
+
+test("quản trị: danh sách ca, đổi trạng thái, xét nghiệm, kho dữ liệu, CSV, ảnh khách", async () => {
+  const setup = await call("POST", "/api/admin/setup", {
+    body: { key: "mat-khau-chung-routes", phone: "0909000999", password: "quantri-123", name: "Kỹ sư Hà" },
+  });
+  assert.equal(setup.status, 200);
+  admin = setup.d.token;
+  assert.equal((await call("GET", "/api/admin/leads")).status, 401);
+  const leads = await call("GET", "/api/admin/leads", { token: admin });
+  assert.equal(leads.d.length, 3);
+  const dg = leads.d.find((l) => l.type === "chan-doan");
+  assert.equal((await call("PATCH", `/api/admin/leads/${dg.id}`, { token: admin, body: { status: "da-lien-he", note: "Đã gọi" } })).status, 200);
+  assert.equal((await call("PATCH", `/api/admin/khac/${dg.id}`, { token: admin, body: { status: "x" } })).status, 404);
+  const lab = await call("POST", `/api/admin/leads/${dg.id}/lab`, {
+    token: admin,
+    body: { label: "khac", labelText: "Thiếu khoáng", method: "Soi tươi", addToDataset: true },
+  });
+  assert.equal(lab.status, 200, JSON.stringify(lab.d));
+  const ds = await call("GET", "/api/admin/dataset", { token: admin });
+  assert.equal(ds.d.length, 1);
+  assert.equal(ds.d[0].confirmedBy, "Kỹ sư Hà (0909000999)");
+  const csv = await fetch(`${base}/api/admin/dataset.csv`, { headers: { Authorization: `Bearer ${admin}` } });
+  assert.match(await csv.text(), /Thiếu khoáng/);
+  const up = await call("GET", `/api/admin/uploads/${dg.image}`, { token: admin });
+  assert.equal(up.status, 200);
+  const lead = (await store.list("leads")).find((l) => l.id === dg.id);
+  assert.deepEqual(
+    lead.log.map((e) => e.action),
+    ["ket-qua-ai", "trang-thai", "ghi-chu", "ket-qua-xet-nghiem", "vao-kho-du-lieu"]
+  );
+  assert.equal((await call("GET", "/api/admin/orders", { token: admin })).d.length, 1);
+  const myCases = await call("GET", "/api/me/cases", { token: user });
+  assert.equal(myCases.d.find((c) => c.id === dg.id).lab.labelName, "Khác: Thiếu khoáng", "người nuôi thấy kết quả xét nghiệm");
+});
+
+test("quản trị nội dung: thư viện, ảnh minh hoạ, bộ ảnh, kiến thức", async () => {
+  const lib = await call("GET", "/api/admin/library", { token: admin });
+  assert.ok(lib.d.diseases.length && lib.d.severities.length);
+  const media = await call("POST", "/api/admin/media", { token: admin, form: imageForm({}) });
+  assert.equal(media.status, 200, JSON.stringify(media.d));
+  assert.equal((await call("GET", `/api/media/${media.d.file}`)).status, 200, "ảnh minh hoạ công khai");
+  const g = await call("PUT", "/api/admin/galleries/home", { token: admin, body: { items: [{ file: media.d.file, caption: "Ao tôm" }] } });
+  assert.equal(g.status, 200);
+  assert.equal((await call("GET", "/api/catalog")).d.galleries.home[0].caption, "Ao tôm");
+  const d = lib.d.diseases[0];
+  const put = await call("PUT", `/api/admin/library/${d.id}`, { token: admin, body: { ...d, images: [{ file: media.d.file, caption: "" }] } });
+  assert.equal(put.status, 200, JSON.stringify(put.d));
+  const note = await call("POST", "/api/admin/knowledge", {
+    token: admin,
+    body: { diseaseId: d.id, title: "Kinh nghiệm thử", content: "Nội dung kinh nghiệm đủ dài để lưu." },
+  });
+  assert.equal(note.status, 200, JSON.stringify(note.d));
+  assert.equal(note.d.note.author, "Kỹ sư Hà (0909000999)");
+  const pub = await call("PATCH", `/api/admin/knowledge/${note.d.note.id}`, { token: admin, body: { status: "published" } });
+  assert.equal(pub.status, 200, "PATCH kiến thức không bị route PATCH chung bắt nhầm");
+  const cat = await call("GET", "/api/catalog");
+  assert.equal(cat.d.diseases.find((x) => x.id === d.id).advisorNotes[0].title, "Kinh nghiệm thử");
+});
