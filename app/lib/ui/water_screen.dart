@@ -29,7 +29,7 @@ class _WaterScreenState extends State<WaterScreen> {
   String _species = 'tom-the';
   String _photoSpecies = '';
   PickedImage? _image;
-  bool _sending = false;
+  bool _sending = false, _trainConsent = false;
 
   @override
   void dispose() {
@@ -63,6 +63,7 @@ class _WaterScreenState extends State<WaterScreen> {
             species: _photoSpecies,
             params: _paramsText,
             image: image,
+            trainConsent: _trainConsent,
           );
       if (!mounted) return;
       context.read<HistoryModel>().add(HistoryKind.water, res.raw);
@@ -184,6 +185,8 @@ class _WaterScreenState extends State<WaterScreen> {
               ContactFields(name: _name, phone: _phone, region: _region),
             ]),
           ),
+          if (_image != null)
+            TrainConsentTile(value: _trainConsent, onChanged: (v) => setState(() => _trainConsent = v)),
           const Notice(
               'Màu nước chỉ cho biết tình trạng tảo, độ đục và nguy cơ — không thay được việc đo pH, oxy, khí độc. Độ tin cậy của mỗi kết quả được ghi rõ.'),
           FilledButton.icon(

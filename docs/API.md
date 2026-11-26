@@ -49,7 +49,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 
 | Phương thức | Đường dẫn | Quyền | Gửi lên | Trả về |
 |---|---|---|---|---|
-| POST | `/api/diagnose` | — (có token thì ca gắn với tài khoản) | form: `phone`*, `name`, `species`, `speciesOther`, `description`, `pondInfo` (≤ 1500), `region`, `images` (1–4 ảnh; bản cũ gửi `image`), `clientRef` (mã yêu cầu do app tạo: gửi lặp cùng mã + số điện thoại thì trả lại ca cũ, không tạo ca mới). Cần ảnh hoặc mô tả ≥ 10 ký tự | `{ id, result, disease, products }` |
+| POST | `/api/diagnose` | — (có token thì ca gắn với tài khoản) | form: `phone`*, `name`, `species`, `speciesOther`, `description`, `pondInfo` (≤ 1500), `region`, `images` (1–4 ảnh; bản cũ gửi `image`), `clientRef` (mã yêu cầu do app tạo: gửi lặp cùng mã + số điện thoại thì trả lại ca cũ, không tạo ca mới), `trainConsent=1` (người nuôi cho phép dùng ảnh để cải thiện AI; mặc định không; cũng nhận ở `/api/water/diagnose`). Cần ảnh hoặc mô tả ≥ 10 ký tự | `{ id, result, disease, products }` |
 | POST | `/api/water/diagnose` | — (như trên) | form: `phone`*, `name`, `species`, `params`, `region`, `image`* | `{ id, result, products }` |
 | POST | `/api/contact` | — | `phone`*, `name`, `message`, `caseId`, `region` | `{ ok }` |
 | POST | `/api/nutrition/ask` | — (20 câu mới/giờ mỗi IP) | `question`* (5–500 ký tự), `species`, `region` | `{ id, answer, tips[], askExpert }`. Câu đã hỏi (cùng loài, không phân biệt hoa thường/dấu câu) lấy từ bộ đệm 30 ngày, trả ngay kể cả khi AI tắt. 503 khi AI tắt/bận, 429 khi hỏi quá nhiều |
@@ -88,7 +88,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | POST | `/api/admin/staff` | 👑 | `phone`, `role` (`"admin"` hoặc `null` để thu hồi) |
 | POST | `/api/admin/staff/reset` | 👑 | `phone`, `password`: đặt mật khẩu tạm; người đó phải đổi trước khi làm việc khác |
 
-Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn mở được các API 🛠 (giai đoạn chuyển tiếp, dùng cho test tích hợp của app).
+Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` (chỉ nhận qua header, không nhận `?key=` trên đường dẫn) vẫn mở được các API 🛠 (giai đoạn chuyển tiếp, dùng cho test tích hợp của app).
 
 ## Quản trị: ca và đơn
 
@@ -99,8 +99,10 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` vẫn 
 | PATCH | `/api/admin/:kind/:id` | 🛠 | `kind` = `leads` hoặc `orders`; `status`, `note` (nội bộ), `reply` (nhắn người nuôi, hiện trong app). Ghi nhật ký theo người đăng nhập |
 | POST | `/api/admin/leads/:id/lab` | 🛠 | `label` (mã bệnh hoặc `healthy`/`moi-truong`/`khac`), `labelText`, `method`, `note`, `addToDataset` |
 | GET | `/api/admin/ai-usage` | 🛠 | Lượt dùng AI: đang chạy, xếp hàng, tạm ngưng vì hết lượt; thống kê 14 ngày (gọi, thành công, bộ đệm, hết lượt, bận, lỗi) |
-| GET | `/api/admin/dataset` | 🛠 | Ảnh đã xét nghiệm xác nhận (kho dữ liệu AI) |
+| GET | `/api/admin/dataset` | 🛠 | Kho dữ liệu AI: ảnh đã xét nghiệm xác nhận, chỉ ca người nuôi đồng ý (`trainConsent`). Mỗi ảnh một dòng, `file` = đường dẫn trong zip |
 | GET | `/api/admin/dataset.csv` | 🛠 | Như trên, dạng CSV |
+| GET | `/api/admin/dataset.zip` | 🛠 | Cả bộ: `images/<nhãn>/<mã ca>-<số>.jpg` + `labels.csv` |
+| GET | `/api/admin/ai-accuracy` | 🛠 | Độ chính xác AI so với xét nghiệm: tổng, theo bệnh (hay nhầm sang bệnh nào), theo mức tin cậy, theo model |
 | GET | `/api/admin/uploads/:file` | 🛠 | Ảnh khách gửi |
 
 ## Quản trị: nội dung
@@ -153,3 +155,12 @@ Chuyển dữ liệu từ Redis của bản chạy trên Vercel trước đây s
 ## Giới hạn số lần gọi (`src/http/rate-limit.js`)
 
 Theo IP (IP thật sau Caddy nhờ `TRUST_PROXY`), mỗi tiến trình máy chủ: chẩn đoán + nước ao 120/giờ, liên hệ 30/giờ, đặt hàng 30/giờ, đăng ký 20/giờ, đăng nhập 60/10 phút, đăng nhập và thiết lập quản trị 30/10 phút, hỏi AI dinh dưỡng 20 câu mới/giờ. Thêm theo số điện thoại: chẩn đoán + nước ao 20/giờ. Vượt mức trả 429 kèm `Retry-After`. Mức theo IP đặt rộng vì nhà mạng di động cho nhiều thuê bao dùng chung IP. `RATE_LIMIT_SCALE` nhân mọi mức (ví dụ `2` để nới gấp đôi).
+
+## Phiên đăng nhập và tiêu đề bảo mật
+
+- Phiên người nuôi hết hạn khi 60 ngày không dùng; còn dùng thì tự gia hạn.
+- Phiên quản trị hết hạn khi 12 giờ không dùng, và tối đa 7 ngày kể từ lúc đăng nhập.
+- App giữ mã phiên trong kho bảo mật của máy (Keychain / Keystore), không sao lưu theo dữ liệu app.
+- Mọi phản hồi có `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`. Trang
+  quản trị chỉ chạy mã từ file của máy chủ (`script-src 'self'`); API `/api/admin/*`, `/api/me*`, `/api/auth/*`
+  trả `Cache-Control: no-store`.

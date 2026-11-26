@@ -34,7 +34,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
   List<PickedImage> _images = [];
   String _species = '';
   String? _pondId;
-  bool _sending = false;
+  bool _sending = false, _trainConsent = false;
 
   @override
   void dispose() {
@@ -65,6 +65,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
       'pondInfo': _pond.text.trim(),
       'region': _region.text.trim(),
       'speciesOther': _species.isEmpty ? _speciesOther.text.trim() : '',
+      'trainConsent': _trainConsent ? '1' : '0',
     };
     try {
       final work = context.read<ApiClient>().diagnose(
@@ -76,6 +77,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
             region: fields['region']!,
             speciesOther: fields['speciesOther']!,
             images: shots,
+            trainConsent: _trainConsent,
             clientRef: fields['clientRef']!,
           );
       // Màn chờ trả về kết quả, lỗi, hoặc null nếu người dùng bấm quay lại (huỷ).
@@ -220,6 +222,8 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
               ContactFields(name: _name, phone: _phone, region: _region),
             ]),
           ),
+          if (_images.isNotEmpty)
+            TrainConsentTile(value: _trainConsent, onChanged: (v) => setState(() => _trainConsent = v)),
           Notice(
             aiEnabled
                 ? 'Kết quả do AI phân tích, mang tính tham khảo với độ chính xác mục tiêu 80–90%. Mỗi kết quả đều kèm độ tin cậy; bệnh do virus cần xét nghiệm PCR để khẳng định.'

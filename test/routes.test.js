@@ -69,7 +69,7 @@ test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh c�
   assert.equal((await call("POST", "/api/diagnose", { form: imageForm({ phone: "123" }) })).status, 400, "số điện thoại sai");
   const dg = await call("POST", "/api/diagnose", {
     token: user,
-    form: imageForm({ phone: "0977000111", species: "tom-the", description: "Tôm bỏ ăn, gan tuỵ nhạt màu", region: "Cà Mau" }),
+    form: imageForm({ phone: "0977000111", species: "tom-the", description: "Tôm bỏ ăn, gan tuỵ nhạt màu", region: "Cà Mau", trainConsent: "1" }),
   });
   assert.equal(dg.status, 200, JSON.stringify(dg.d));
   assert.ok(dg.d.id && dg.d.result.disease_id);
@@ -126,8 +126,27 @@ test("quản trị: danh sách ca, đổi trạng thái, xét nghiệm, kho dữ
   const ds = await call("GET", "/api/admin/dataset", { token: admin });
   assert.equal(ds.d.length, 1);
   assert.equal(ds.d[0].confirmedBy, "Kỹ sư Hà (0909000999)");
+  assert.equal(ds.d[0].file, `images/khac/${dg.id}-1.jpg`, "ảnh xếp theo thư mục nhãn");
   const csv = await fetch(`${base}/api/admin/dataset.csv`, { headers: { Authorization: `Bearer ${admin}` } });
-  assert.match(await csv.text(), /Thiếu khoáng/);
+  const csvText = await csv.text();
+  assert.match(csvText, /Thiếu khoáng/);
+  assert.ok(!csvText.includes("0977000111"), "kho dữ liệu không có số điện thoại");
+  // Tải cả bộ (zip): ảnh + labels.csv, mở được bằng công cụ giải nén thường.
+  const zipRes = await fetch(`${base}/api/admin/dataset.zip`, { headers: { Authorization: `Bearer ${admin}` } });
+  assert.equal(zipRes.status, 200);
+  assert.equal(zipRes.headers.get("content-type"), "application/zip");
+  const zipBuf = Buffer.from(await zipRes.arrayBuffer());
+  const zipFile = path.join(dir, "ds.zip");
+  fs.writeFileSync(zipFile, zipBuf);
+  const { execFileSync } = await import("node:child_process");
+  const listing = execFileSync("unzip", ["-l", zipFile]).toString();
+  assert.match(listing, new RegExp(`images/khac/${dg.id}-1\\.jpg`));
+  assert.match(listing, /labels\.csv/);
+  assert.match(execFileSync("unzip", ["-t", zipFile]).toString(), /No errors detected/);
+  assert.equal((await fetch(`${base}/api/admin/dataset.zip`)).status, 401);
+  const acc = await call("GET", "/api/admin/ai-accuracy", { token: admin });
+  assert.equal(acc.d.total.n, 1);
+  assert.equal(acc.d.byLabel[0].label, "khac");
   const up = await call("GET", `/api/admin/uploads/${dg.image}`, { token: admin });
   assert.equal(up.status, 200);
   const lead = (await store.list("leads")).find((l) => l.id === dg.id);
@@ -135,6 +154,17 @@ test("quản trị: danh sách ca, đổi trạng thái, xét nghiệm, kho dữ
     lead.log.map((e) => e.action),
     ["ket-qua-ai", "trang-thai", "ghi-chu", "ket-qua-xet-nghiem", "vao-kho-du-lieu"]
   );
+  // Người nuôi không đánh dấu đồng ý: lưu kết quả xét nghiệm nhưng ảnh không vào kho, có cảnh báo.
+  const nc = await call("POST", "/api/diagnose", {
+    form: imageForm({ phone: "0977000555", species: "tom-the", description: "Tôm đỏ thân, bơi lờ đờ" }),
+  });
+  const noConsent = await call("POST", `/api/admin/leads/${nc.d.id}/lab`, {
+    token: admin,
+    body: { label: "khac", labelText: "Môi trường", addToDataset: true },
+  });
+  assert.equal(noConsent.status, 200);
+  assert.match(noConsent.d.warning, /chưa đồng ý/);
+  assert.equal((await call("GET", "/api/admin/dataset", { token: admin })).d.length, 1, "ca không đồng ý không vào kho");
   assert.equal((await call("GET", "/api/admin/orders", { token: admin })).d.length, 1);
   const myCases = await call("GET", "/api/me/cases", { token: user });
   assert.equal(myCases.d.find((c) => c.id === dg.id).lab.labelName, "Khác: Thiếu khoáng", "người nuôi thấy kết quả xét nghiệm");

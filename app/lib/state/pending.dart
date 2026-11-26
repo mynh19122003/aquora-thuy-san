@@ -116,6 +116,7 @@ class PendingModel extends ChangeNotifier {
             speciesOther: c.fields['speciesOther'] ?? '',
             images: images,
             clientRef: c.ref,
+            trainConsent: c.fields['trainConsent'] == '1',
           );
           _history.add(HistoryKind.disease, res.raw);
           await _drop(c);

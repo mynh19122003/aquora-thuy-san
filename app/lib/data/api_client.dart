@@ -70,6 +70,7 @@ class ApiClient {
     PickedImage? image,
     List<PickedImage> images = const [],
     String clientRef = '',
+    bool trainConsent = false,
   }) =>
       _guard(() async {
         final req = http.MultipartRequest('POST', _uri('/api/diagnose'))
@@ -83,6 +84,7 @@ class ApiClient {
             'region': region,
             'speciesOther': speciesOther,
             if (clientRef.isNotEmpty) 'clientRef': clientRef,
+            if (trainConsent) 'trainConsent': '1',
           });
         // Nhiều ảnh (tối đa 4) gửi trong trường "images"; một ảnh lẻ giữ trường "image" như bản cũ.
         for (final img in [if (image != null) image, ...images].take(4)) {
@@ -98,11 +100,19 @@ class ApiClient {
     String species = '',
     String params = '',
     String region = '',
+    bool trainConsent = false,
   }) =>
       _guard(() async {
         final req = http.MultipartRequest('POST', _uri('/api/water/diagnose'))
           ..headers.addAll(authHeaders)
-          ..fields.addAll({'phone': phone, 'name': name, 'species': species, 'params': params, 'region': region})
+          ..fields.addAll({
+            'phone': phone,
+            'name': name,
+            'species': species,
+            'params': params,
+            'region': region,
+            if (trainConsent) 'trainConsent': '1',
+          })
           ..files.add(image.toMultipart());
         return WaterDiagnoseResponse.fromJson(await _send(req));
       });

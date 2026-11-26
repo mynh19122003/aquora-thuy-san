@@ -842,3 +842,26 @@ class AdvisorNotesCard extends StatelessWidget {
     );
   }
 }
+
+/// Ô "Cho phép dùng ảnh để cải thiện AI" khi gửi ảnh. Mặc định KHÔNG chọn: chỉ ảnh người nuôi đồng ý mới được
+/// chuyên gia đưa vào kho dữ liệu huấn luyện AI (sau khi xét nghiệm xác nhận).
+class TrainConsentTile extends StatelessWidget {
+  const TrainConsentTile({super.key, required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => CheckboxListTile(
+        key: const Key('train-consent'),
+        value: value,
+        onChanged: (v) => onChanged(v ?? false),
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: const Text('Cho phép dùng ảnh để cải thiện AI', style: TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: const Text(
+            'Sau khi chuyên gia xét nghiệm xác nhận, ảnh (không kèm tên, số điện thoại) được dùng để AI chẩn đoán '
+            'đúng hơn. Không chọn thì ảnh chỉ dùng cho ca này.',
+            style: TextStyle(fontSize: 12.5)),
+      );
+}

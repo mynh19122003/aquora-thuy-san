@@ -245,7 +245,7 @@ const ACTION = { "tra-loi": "Nhắn người nuôi", "ket-qua-ai": "AI trả k�
 const logHtml = (x) => (x.log && x.log.length)
   ? `<details class="small" style="margin-top:6px"><summary>Nhật ký (${x.log.length})</summary>${x.log.map((e) => `<div>${new Date(e.at).toLocaleString("vi-VN")} · <b>${esc(e.by)}</b> · ${esc(ACTION[e.action] || e.action)}${e.detail ? ` · ${esc(e.detail)}` : ""}</div>`).join("")}${x.ai ? `<div class="muted">AI: ${esc(x.ai.provider)} / ${esc(x.ai.model)} · lời nhắc ${esc(x.ai.promptVersion || "")}</div>` : ""}</details>`
   : "";
-const labHtml = (x) => x.type === "tu-van" && !x.caseId ? "" : `<div style="margin-top:6px">${x.lab ? `<span class="small"><b>Xét nghiệm:</b> ${esc(x.lab.labelName)}${x.lab.method ? ` (${esc(x.lab.method)})` : ""}${x.dataset ? " · <b>trong kho dữ liệu</b>" : ""}</span><br>` : ""}<button class="chip" type="button" data-lab="${x.id}">${x.lab ? "Sửa kết quả xét nghiệm" : "Nhập kết quả xét nghiệm"}</button></div>`;
+const labHtml = (x) => x.type === "tu-van" && !x.caseId ? "" : `<div style="margin-top:6px">${x.image || (x.images && x.images.length) ? `<span class="small muted">${x.trainConsent ? "Đồng ý dùng ảnh cho AI" : "Không đồng ý dùng ảnh cho AI"}</span><br>` : ""}${x.lab ? `<span class="small"><b>Xét nghiệm:</b> ${esc(x.lab.labelName)}${x.lab.method ? ` (${esc(x.lab.method)})` : ""}${x.dataset ? " · <b>trong kho dữ liệu</b>" : ""}</span><br>` : ""}<button class="chip" type="button" data-lab="${x.id}" data-consent="${x.trainConsent ? 1 : 0}">${x.lab ? "Sửa kết quả xét nghiệm" : "Nhập kết quả xét nghiệm"}</button></div>`;
 
 let labCase = null;
 const labdlg = document.getElementById("labdlg");
@@ -257,6 +257,10 @@ document.getElementById("table").addEventListener("click", async (e) => {
   await loadDiseases();
   labCase = id;
   document.getElementById("labcase").textContent = id;
+  const consent = e.target.dataset.consent === "1";
+  labds.checked = consent;
+  labds.disabled = !consent;
+  document.getElementById("labnoconsent").hidden = consent;
   document.getElementById("lablabel").innerHTML = Object.entries(diseaseNames).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("") + Object.entries(EXTRA).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   labdlg.showModal();
 });
@@ -271,6 +275,33 @@ document.getElementById("labform").addEventListener("submit", async (e) => {
   labtext.value = labmethod.value = labnote.value = "";
   load();
 });
+
+document.getElementById("dszip").addEventListener("click", async () => {
+  toast("Đang đóng gói ảnh…");
+  const r = await api("/api/admin/dataset.zip");
+  if (!r.ok) { toast("Không tải được"); return; }
+  const name = (r.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "aquora-dataset.zip";
+  const url = URL.createObjectURL(await r.blob());
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  URL.revokeObjectURL(url);
+});
+
+// Độ chính xác của AI so với kết quả xét nghiệm (mọi ca chẩn đoán đã có kết quả).
+async function renderAiAccuracy() {
+  const box = document.getElementById("aiacc");
+  const r = await api("/api/admin/ai-accuracy");
+  if (!r.ok) { box.innerHTML = ""; return; }
+  const a = await r.json();
+  if (!a.total.n) { box.innerHTML = "<b>Độ chính xác của AI</b>: chưa có ca nào được xét nghiệm để so sánh."; return; }
+  const pct = (x) => (x.pct == null ? "—" : `${x.pct}%`);
+  const name = (id) => esc(diseaseNames[id] || EXTRA[id] || (id === "unknown" ? "Không xác định được" : id));
+  box.innerHTML = `<b>Độ chính xác của AI</b> so với kết quả xét nghiệm: <b>${pct(a.total)}</b> (${a.total.correct}/${a.total.n} ca đúng)
+    <table style="margin-top:8px"><thead><tr><th>Bệnh (xét nghiệm)</th><th>Số ca</th><th>AI đúng</th><th>AI hay nhầm sang</th></tr></thead><tbody>
+    ${a.byLabel.map((x) => `<tr><td>${esc(x.labelName)}</td><td>${x.n}</td><td>${pct(x)}</td><td>${x.confusedWith.map((w) => `${name(w.id)} (${w.n})`).join(", ") || "—"}</td></tr>`).join("")}
+    </tbody></table>
+    <div style="margin-top:6px">Theo mức tin cậy AI báo: ${a.byConfidence.map((b) => `${esc(b.band)}: ${pct(b)} (${b.n} ca)`).join(" · ")}</div>
+    <div class="muted">Theo model: ${a.byModel.map((m) => `${esc(m.model)}: ${pct(m)} (${m.n} ca)`).join(" · ")}</div>`;
+}
 
 document.getElementById("dscsv").addEventListener("click", async () => {
   const r = await api("/api/admin/dataset.csv");
@@ -306,9 +337,9 @@ async function renderAiUsage() {
 function renderDataset(t, rows, time) {
   t.innerHTML = `<thead><tr><th>Ca</th><th>Ảnh</th><th>Nhãn đúng (xét nghiệm)</th><th>AI dự đoán ban đầu</th><th>Xác nhận</th></tr></thead><tbody>${rows.length ? rows.map((x) => `<tr>
     <td class="small"><strong>${esc(x.caseId)}</strong><br>${esc(x.species)}</td>
-    <td><a href="#" data-img="${esc(x.image)}">Xem ảnh</a></td>
+    <td><a href="#" data-img="${esc(x.image)}">Ảnh ${x.imageIndex}/${x.imageCount}</a></td>
     <td><strong>${esc(x.labelName)}</strong>${x.method ? `<br><span class="small muted">${esc(x.method)}</span>` : ""}</td>
-    <td class="small">${esc(diseaseNames[x.aiPredicted] || x.aiPredicted)} · ${esc(x.aiConfidence)}%<br><span class="muted">${esc(x.aiModel)}</span></td>
+    <td class="small">${esc(diseaseNames[x.aiPredicted] || EXTRA[x.aiPredicted] || (x.aiPredicted === "unknown" ? "Không xác định được" : x.aiPredicted))} · ${esc(x.aiConfidence)}%<br><span class="muted">${esc(x.aiModel)}</span></td>
     <td class="small">${esc(x.confirmedBy || "—")}<br>${time(x.confirmedAt)}</td>
   </tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có ảnh nào được xét nghiệm và đưa vào kho.</td></tr>'}</tbody>`;
 }
@@ -524,7 +555,7 @@ document.getElementById("more").addEventListener("click", () => { pageLimit += 2
 async function load() {
   document.getElementById("tablewrap").hidden = tab in PANES;
   document.getElementById("more").hidden = true;
-  document.getElementById("aiusage").hidden = true;
+  document.getElementById("aiusage").hidden = document.getElementById("aiacc").hidden = true;
   document.getElementById("pwreset").hidden = tab !== "leads";
   for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
   if (tab in PANES) {
@@ -534,7 +565,7 @@ async function load() {
   }
   document.getElementById("kform").hidden = tab !== "knowledge";
   document.getElementById("dsbar").hidden = tab !== "dataset";
-  document.getElementById("aiusage").hidden = tab !== "dataset";
+  document.getElementById("aiusage").hidden = document.getElementById("aiacc").hidden = tab !== "dataset";
   if (tab === "dataset") renderAiUsage();
   if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
   const paged = tab === "leads" || tab === "orders";
@@ -550,7 +581,7 @@ async function load() {
   const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
   const time = (s) => new Date(s).toLocaleString("vi-VN");
   if (tab === "knowledge") { renderKnowledge(t, rows, time); return; }
-  if (tab === "dataset") { renderDataset(t, rows, time); return; }
+  if (tab === "dataset") { renderDataset(t, rows, time); renderAiAccuracy(); return; }
   if (tab === "leads") {
     t.innerHTML = `<thead><tr><th>Thời gian</th><th>Khách hàng</th><th>Nội dung</th><th>Kết quả AI</th><th>Ảnh</th><th>Trạng thái / ghi chú</th></tr></thead><tbody>${rows.map((x) => `<tr>
       <td class="small">${time(x.createdAt)}<br><span class="muted">Mã ca: <b>${esc(x.id)}</b></span>${x.caseId ? `<br><span class="muted">Về ca: ${esc(x.caseId)}</span>` : ""}${x.userId ? '<br><span class="muted">Có tài khoản</span>' : ""}</td>

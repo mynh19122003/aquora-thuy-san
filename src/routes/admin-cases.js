@@ -7,6 +7,7 @@ import { requireAdmin } from "../http/auth.js";
 import { EXTRA_LABELS, logEntry } from "../http/common.js";
 import { aiGate } from "../ai-gate.js";
 import { aiConfigured, aiModelName, aiProvider } from "../ai.js";
+import { zipWriter } from "../zip.js";
 
 const router = express.Router();
 
@@ -32,7 +33,7 @@ router.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
   const text = String(labelText).trim().slice(0, 200);
   if ((label === "moi-truong" || label === "khac") && text.length < 3)
     return res.status(400).json({ error: "Ghi rõ nguyên nhân (môi trường / khác)." });
-  let noImage = false;
+  let noImage = false, noConsent = false;
   const found = await store.update("leads", req.params.id, (item) => {
     const labelName = disease ? disease.name : text ? `${EXTRA_LABELS[label]}: ${text}` : EXTRA_LABELS[label];
     item.lab = {
@@ -44,8 +45,10 @@ router.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
       by: String(actor).slice(0, 60),
       at: new Date().toISOString(),
     };
-    noImage = !item.image;
-    const inDataset = Boolean(addToDataset) && !noImage;
+    noImage = !imagesOf(item).length;
+    // Chỉ ca người nuôi đã đồng ý cho dùng ảnh để cải thiện AI mới được vào kho (Nghị định 13/2023: đồng ý rõ ràng).
+    noConsent = !item.trainConsent;
+    const inDataset = Boolean(addToDataset) && !noImage && !noConsent;
     item.log = item.log || [];
     item.log.push(logEntry(actor, "ket-qua-xet-nghiem", `${labelName}${method ? ` (${method})` : ""}`));
     if (inDataset !== Boolean(item.dataset)) item.log.push(logEntry(actor, inDataset ? "vao-kho-du-lieu" : "ra-kho-du-lieu", labelName));
@@ -53,28 +56,91 @@ router.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {
     item.updatedAt = item.lab.at;
   });
   if (!found) return res.status(404).json({ error: "Không tìm thấy." });
-  res.json({ ok: true, warning: noImage && addToDataset ? "Ca này không có ảnh nên không đưa vào kho dữ liệu." : undefined });
+  const warning = !addToDataset
+    ? undefined
+    : noImage
+      ? "Ca này không có ảnh nên không đưa vào kho dữ liệu."
+      : noConsent
+        ? "Đã lưu kết quả. Người nuôi chưa đồng ý cho dùng ảnh để cải thiện AI nên ảnh không vào kho dữ liệu."
+        : undefined;
+  res.json({ ok: true, warning });
 });
 
-/** Kho dữ liệu: các ảnh đã được xét nghiệm xác nhận, kèm nhãn đúng và dự đoán ban đầu của AI. */
+/** Mọi ảnh của một ca (ca cũ chỉ có trường image, ca mới có images). */
+const imagesOf = (l) => [...new Set([...(l.images || []), l.image].filter(Boolean))];
+/** Tên an toàn cho thư mục / file trong file zip. */
+const safe = (s) => String(s || "khac").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60);
+
+/**
+ * Kho dữ liệu: ảnh đã được xét nghiệm xác nhận (người nuôi đồng ý), MỖI ẢNH MỘT DÒNG (ca gửi tới 4 ảnh: toàn thân,
+ * mang, gan tuỵ, phân…), kèm nhãn đúng và dự đoán ban đầu của AI. Không có số điện thoại, tên khách.
+ * file: đường dẫn của ảnh trong file zip tải về (images/<nhãn>/<mã ca>-<số thứ tự>.jpg).
+ */
 async function datasetRows() {
   return (await store.find("leads", { dataset: true }))
-    .filter((l) => l.image && l.lab)
-    .map((l) => ({
-      caseId: l.id,
-      image: l.image,
-      type: l.type,
-      species: l.species || "",
-      label: l.lab.label,
-      labelName: l.lab.labelName,
-      method: l.lab.method || "",
-      aiPredicted: l.diagnosis?.disease_id || l.diagnosis?.name || "",
-      aiConfidence: l.diagnosis?.confidence ?? "",
-      aiModel: l.ai?.model || "",
-      promptVersion: l.ai?.promptVersion || "",
-      confirmedBy: l.lab.by || "",
-      confirmedAt: l.lab.at,
-    }));
+    .filter((l) => l.lab && l.trainConsent && imagesOf(l).length)
+    .flatMap((l) =>
+      imagesOf(l).map((image, i) => ({
+        caseId: l.id,
+        imageIndex: i + 1,
+        imageCount: imagesOf(l).length,
+        image,
+        file: `images/${safe(l.lab.label)}/${safe(l.id)}-${i + 1}${path.extname(image) || ".jpg"}`,
+        type: l.type,
+        species: l.species || "",
+        label: l.lab.label,
+        labelName: l.lab.labelName,
+        method: l.lab.method || "",
+        aiPredicted: l.diagnosis?.disease_id || l.diagnosis?.name || "",
+        aiConfidence: l.diagnosis?.confidence ?? "",
+        aiModel: l.ai?.model || "",
+        promptVersion: l.ai?.promptVersion || "",
+        confirmedBy: l.lab.by || "",
+        confirmedAt: l.lab.at,
+      }))
+    );
+}
+
+const CSV_COLS = ["file", "caseId", "imageIndex", "imageCount", "type", "species", "label", "labelName", "method", "aiPredicted", "aiConfidence", "aiModel", "promptVersion", "confirmedBy", "confirmedAt"];
+function datasetCsv(rows) {
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return "\uFEFF" + [CSV_COLS.join(","), ...rows.map((r) => CSV_COLS.map((c) => cell(r[c])).join(","))].join("\n");
+}
+
+/**
+ * Độ chính xác của AI so với kết quả xét nghiệm (mọi ca chẩn đoán đã có kết quả, không cần ở trong kho vì chỉ là
+ * số đếm): tổng, theo từng bệnh (AI hay nhầm sang bệnh nào), theo mức tin cậy AI báo, theo model / lời nhắc.
+ */
+export function aiAccuracy(leads) {
+  const cases = leads.filter((l) => l.type === "chan-doan" && l.lab?.label && l.diagnosis?.disease_id);
+  const ok = (l) => l.diagnosis.disease_id === l.lab.label;
+  const rate = (list) => ({ n: list.length, correct: list.filter(ok).length, pct: list.length ? Math.round((100 * list.filter(ok).length) / list.length) : null });
+  const group = (key) => {
+    const m = new Map();
+    for (const l of cases) {
+      const k = key(l);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(l);
+    }
+    return m;
+  };
+  const byLabel = [...group((l) => l.lab.label)].map(([label, list]) => {
+    const wrong = new Map();
+    for (const l of list.filter((x) => !ok(x))) wrong.set(l.diagnosis.disease_id, (wrong.get(l.diagnosis.disease_id) || 0) + 1);
+    return {
+      label,
+      labelName: list[0].lab.labelName,
+      ...rate(list),
+      confusedWith: [...wrong].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ id, n })),
+    };
+  });
+  const band = (c) => (c >= 80 ? "≥ 80%" : c >= 50 ? "50–79%" : "< 50%");
+  return {
+    total: rate(cases),
+    byLabel: byLabel.sort((a, b) => b.n - a.n),
+    byConfidence: ["≥ 80%", "50–79%", "< 50%"].map((b) => ({ band: b, ...rate(cases.filter((l) => band(Number(l.diagnosis.confidence) || 0) === b)) })),
+    byModel: [...group((l) => `${l.ai?.model || "?"} · lời nhắc ${l.ai?.promptVersion || "?"}`)].map(([model, list]) => ({ model, ...rate(list) })),
+  };
 }
 
 /** Lượt dùng AI: trạng thái hiện tại (đang chạy, xếp hàng, tạm ngưng vì hết lượt) và thống kê 14 ngày. */
@@ -91,14 +157,31 @@ router.get("/api/admin/ai-usage", requireAdmin, async (_req, res) => {
 router.get("/api/admin/dataset", requireAdmin, async (_req, res) => res.json(await datasetRows()));
 
 router.get("/api/admin/dataset.csv", requireAdmin, async (_req, res) => {
-  const cols = ["caseId", "image", "type", "species", "label", "labelName", "method", "aiPredicted", "aiConfidence", "aiModel", "promptVersion", "confirmedBy", "confirmedAt"];
-  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const rows = (await datasetRows()).map((r) => cols.map((c) => cell(r[c])).join(","));
   res
     .type("text/csv; charset=utf-8")
     .set("Content-Disposition", 'attachment; filename="aquora-dataset.csv"')
-    .send("\uFEFF" + [cols.join(","), ...rows].join("\n"));
+    .send(datasetCsv(await datasetRows()));
 });
+
+/** Tải cả bộ dữ liệu: ảnh xếp theo thư mục nhãn + labels.csv, dùng thẳng để huấn luyện / đánh giá AI. */
+router.get("/api/admin/dataset.zip", requireAdmin, async (_req, res) => {
+  const rows = await datasetRows();
+  const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  res.type("application/zip").set("Content-Disposition", `attachment; filename="aquora-dataset-${day}.zip"`);
+  const zip = zipWriter(res);
+  const present = [];
+  for (const r of rows) {
+    const img = await store.getImage(r.image);
+    if (!img) continue; // ảnh đã mất trên ổ đĩa: bỏ dòng này khỏi labels.csv
+    await zip.add(r.file, img.buffer, new Date(r.confirmedAt));
+    present.push(r);
+  }
+  await zip.add("labels.csv", Buffer.from(datasetCsv(present), "utf8"));
+  await zip.finish();
+});
+
+router.get("/api/admin/ai-accuracy", requireAdmin, async (_req, res) =>
+  res.json(aiAccuracy(await store.find("leads", { type: "chan-doan" }, { limit: 20000 }))));
 
 router.patch("/api/admin/:kind/:id", requireAdmin, async (req, res) => {
   const { kind, id } = req.params;

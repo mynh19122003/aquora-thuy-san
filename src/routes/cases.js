@@ -22,6 +22,12 @@ function phoneAllowed(phone, res) {
   return !wait;
 }
 
+/**
+ * Người nuôi đánh dấu "Cho phép dùng ảnh để cải thiện AI" khi gửi (mặc định KHÔNG). Chỉ ca có đồng ý mới được chuyên
+ * gia đưa vào kho dữ liệu AI.
+ */
+const consentOf = (body) => ["1", "true", "on", "yes"].includes(String(body?.trainConsent || "").toLowerCase());
+
 router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (req, res) => {
   const phone = normalizePhone(req.body.phone);
   const { name = "", species = "", params = "" } = req.body;
@@ -66,6 +72,7 @@ router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (re
     description: `Ảnh nước ao. Số đo: ${String(params).slice(0, 500) || "không có"}`,
     region,
     image: imageFile,
+    trainConsent: consentOf(req.body),
     diagnosis: { name: notWater ? "Ảnh không phải nước ao" : `Ảnh nước ao: ${{ ok: "tốt", warn: "cần theo dõi", bad: "cần xử lý" }[result.status] || "chưa rõ"}`, confidence: result.confidence },
     status: "moi",
     note: "",
@@ -171,6 +178,7 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
     image: imageFiles[0] || null, // ảnh đầu (kho dữ liệu, app bản cũ dùng)
     images: imageFiles,
     clientRef,
+    trainConsent: consentOf(req.body),
     diagnosis: { disease_id: result.disease_id, name: response.disease?.name || null, confidence: result.confidence },
     status: "moi",
     note: "",
