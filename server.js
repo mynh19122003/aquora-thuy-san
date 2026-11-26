@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "./src/app.js";
 import { aiConfigured, aiProvider } from "./src/ai.js";
 import { storageKind } from "./src/store.js";
+import { otpProvider } from "./src/otp.js";
 
 const app = createApp();
 
@@ -15,6 +16,9 @@ export function start({ quiet = false } = {}) {
     console.log(`Máy chủ đang chạy: http://localhost:${PORT}`);
     console.log(aiConfigured() ? `AI: đã kết nối ${aiProvider()}` : "AI: chế độ DEMO (chưa có GEMINI_API_KEY / ANTHROPIC_API_KEY)");
     console.log(`Lưu trữ: ${storageKind}`);
+    console.log(otpProvider() === "log" ? "Mã OTP: CHẾ ĐỘ THỬ, in mã ra nhật ký này (OTP_PROVIDER=log)" : `Mã OTP: gửi qua ${otpProvider()}`);
+    if (otpProvider() === "log" && process.env.NODE_ENV === "production")
+      console.warn("CẢNH BÁO: máy chủ thật đang để OTP chế độ thử, người dùng không nhận được mã. Đặt OTP_PROVIDER khi có dịch vụ gửi tin.");
     if (!process.env.ADMIN_PASSWORD) console.warn("Cảnh báo: đang dùng mật khẩu quản trị mặc định 'admin123'.");
   });
   // Tắt êm khi Docker dừng container: không nhận yêu cầu mới, chờ yêu cầu đang chạy (tối đa 10 giây).

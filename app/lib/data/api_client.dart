@@ -154,10 +154,24 @@ class ApiClient {
         return NutritionAnswer.fromJson(_decode(res));
       });
 
+  /// Gửi mã OTP tới số điện thoại. [purpose]: 'register' (đăng ký) hoặc 'reset' (quên mật khẩu).
+  /// Trả số giây phải chờ trước khi được gửi lại.
+  Future<int> requestOtp({required String phone, required String purpose}) => _guard(() async {
+        final body = _decode(await _postJson('/api/auth/otp', {'phone': phone, 'purpose': purpose}));
+        return body['resendIn'] is num ? (body['resendIn'] as num).round() : 60;
+      });
+
+  /// Đăng ký, cần mã OTP vừa gửi tới số điện thoại.
   Future<({String token, AppUser user})> register(
-          {required String phone, required String password, String name = ''}) =>
-      _guard(() async => _session(
-          _decode(await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name}))));
+          {required String phone, required String password, required String otp, String name = ''}) =>
+      _guard(() async => _session(_decode(
+          await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name, 'otp': otp}))));
+
+  /// Quên mật khẩu: đặt mật khẩu mới bằng mã OTP. Máy chủ đăng xuất các máy khác và trả phiên mới.
+  Future<({String token, AppUser user})> resetPassword(
+          {required String phone, required String otp, required String password}) =>
+      _guard(() async =>
+          _session(_decode(await _postJson('/api/auth/reset', {'phone': phone, 'otp': otp, 'password': password}))));
 
   Future<({String token, AppUser user})> login({required String phone, required String password}) =>
       _guard(() async => _session(_decode(await _postJson('/api/auth/login', {'phone': phone, 'password': password}))));

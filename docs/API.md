@@ -59,7 +59,9 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| POST | `/api/auth/register` | — | `phone`, `password` (≥ 6), `name` → `{ token, user }` |
+| POST | `/api/auth/otp` | — | `phone`, `purpose` (`register` / `reset`) → `{ ok, resendIn, expiresIn }`. Gửi mã 6 số; gửi lại sau 60 giây, tối đa 5 mã/số/24 giờ (429). Đăng ký: số đã có tài khoản thì 400; quên mật khẩu: số chưa có thì 400 |
+| POST | `/api/auth/register` | — | `phone`, `password` (≥ 6), `name`, `otp` → `{ token, user }`. Mã sai/hết hạn: 400 kèm `otp: true`; sai 5 lần phải gửi lại mã |
+| POST | `/api/auth/reset` | — | Quên mật khẩu: `phone`, `otp`, `password` (≥ 6, quản trị ≥ 8) → `{ token, user }`. Đăng xuất mọi máy cũ |
 | POST | `/api/auth/login` | — | `phone`, `password` → `{ token, user }`. Sai 5 lần khoá 10 phút (429) |
 | POST | `/api/auth/logout` | 👤 | Huỷ token hiện tại |
 | GET | `/api/me` | 👤 | `{ user }` |

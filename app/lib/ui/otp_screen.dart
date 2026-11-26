@@ -1,0 +1,269 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../data/api_client.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+import 'expert.dart';
+import 'widgets.dart';
+
+/// Hiện số điện thoại dễ đọc: 0912 345 678.
+String prettyPhone(String p) => p.length == 10 ? '${p.substring(0, 4)} ${p.substring(4, 7)} ${p.substring(7)}' : p;
+
+/// Nhập mã OTP 6 số vừa gửi tới [phone]. [submit] gửi mã lên máy chủ (đăng ký / đặt lại mật khẩu); lỗi hiện ngay
+/// dưới ô nhập. Trả true khi xong, false khi người dùng bấm đổi số.
+class OtpScreen extends StatefulWidget {
+  const OtpScreen({
+    super.key,
+    required this.phone,
+    required this.purpose,
+    required this.submit,
+    this.resendIn = 60,
+  });
+
+  final String phone;
+
+  /// 'register' hoặc 'reset'.
+  final String purpose;
+  final Future<void> Function(String code) submit;
+  final int resendIn;
+
+  @override
+  State<OtpScreen> createState() => _OtpScreenState();
+}
+
+class _OtpScreenState extends State<OtpScreen> {
+  final _code = TextEditingController();
+  String? _error;
+  bool _busy = false;
+  late int _wait = widget.resendIn;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      setState(() => _wait = _wait > 0 ? _wait - 1 : 0);
+      if (_wait == 0) t.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    final code = _code.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = 'Nhập đủ 6 số');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.submit(code);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() => _busy = true);
+    try {
+      final wait = await context.read<ApiClient>().requestOtp(phone: widget.phone, purpose: widget.purpose);
+      if (!mounted) return;
+      _code.clear();
+      setState(() {
+        _error = null;
+        _wait = wait;
+      });
+      _startCountdown();
+      showSnack(context, 'Đã gửi mã mới tới ${prettyPhone(widget.phone)}');
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.purpose == 'reset' ? 'Lấy lại mật khẩu' : 'Xác minh số điện thoại')),
+        body: PageList(maxWidth: 520, children: [
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Mã 6 số đã gửi tới '),
+              TextSpan(text: prettyPhone(widget.phone), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const TextSpan(text: '. Mã dùng được 5 phút.'),
+            ]),
+            style: const TextStyle(fontSize: 15, height: 1.45),
+          ),
+          const SizedBox(height: 16),
+          SectionCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(
+                key: const Key('otp-code'),
+                controller: _code,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 28, letterSpacing: 10, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(labelText: 'Mã xác minh', errorText: _error, errorMaxLines: 3),
+                onChanged: (v) {
+                  if (_error != null) setState(() => _error = null);
+                  if (v.length == 6 && !_busy) _confirm(); // đủ 6 số thì tự gửi, đỡ một lần bấm
+                },
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _busy ? null : _confirm, child: Text(_busy ? 'Đang kiểm tra…' : 'Xác nhận')),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _busy || _wait > 0 ? null : _resend,
+                child: Text(_wait > 0 ? 'Gửi lại mã sau ${_wait}s' : 'Gửi lại mã'),
+              ),
+            ]),
+          ),
+          Wrap(spacing: 4, runSpacing: 0, children: [
+            TextButton.icon(
+              onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Đổi số điện thoại'),
+            ),
+            TextButton.icon(
+              onPressed: () => ContactExpertSheet.show(context,
+                  topic: 'Không nhận được mã xác minh gửi tới số ${widget.phone}. Nhờ chuyên gia hỗ trợ.'),
+              icon: const Icon(Icons.support_agent, size: 18),
+              label: const Text('Không nhận được mã?'),
+            ),
+          ]),
+        ]),
+      );
+}
+
+/// Quên mật khẩu: nhập số điện thoại và mật khẩu mới, nhận mã OTP rồi đặt lại. Trả true khi đã đăng nhập lại.
+class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen({super.key, this.phone = ''});
+
+  final String phone;
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _form = GlobalKey<FormState>();
+  late final _phone = TextEditingController(text: widget.phone);
+  final _next = TextEditingController(), _again = TextEditingController();
+  bool _busy = false, _show = false;
+
+  @override
+  void dispose() {
+    for (final c in [_phone, _next, _again]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final phone = normalizePhone(_phone.text);
+    try {
+      final wait = await context.read<ApiClient>().requestOtp(phone: phone, purpose: 'reset');
+      if (!mounted) return;
+      final auth = context.read<AuthModel>();
+      final password = _next.text;
+      final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => OtpScreen(
+          phone: phone,
+          purpose: 'reset',
+          resendIn: wait,
+          submit: (code) => auth.resetPassword(phone, code, password),
+        ),
+      ));
+      if (!mounted || done != true) return;
+      showSnack(context, 'Đã đặt mật khẩu mới');
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    InputDecoration deco(String label, {String? helper}) => InputDecoration(
+          labelText: label,
+          helperText: helper,
+          suffixIcon: IconButton(
+            tooltip: _show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
+            icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            onPressed: () => setState(() => _show = !_show),
+          ),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Lấy lại mật khẩu')),
+      body: Form(
+        key: _form,
+        child: PageList(maxWidth: 520, children: [
+          const Text('Nhập số điện thoại của tài khoản và mật khẩu mới. App gửi mã xác minh tới số này.',
+              style: TextStyle(color: AppColors.muted, height: 1.45)),
+          const SizedBox(height: 12),
+          SectionCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumber],
+                decoration: const InputDecoration(labelText: 'Số điện thoại *'),
+                validator: validatePhone,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('reset-new'),
+                controller: _next,
+                obscureText: !_show,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: deco('Mật khẩu mới *', helper: 'Ít nhất 6 ký tự'),
+                validator: (v) => (v ?? '').length < 6 ? 'Mật khẩu cần ít nhất 6 ký tự' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('reset-again'),
+                controller: _again,
+                obscureText: !_show,
+                decoration: deco('Nhập lại mật khẩu mới *'),
+                validator: (v) => v != _next.text ? 'Hai lần nhập không khớp' : null,
+                onFieldSubmitted: (_) => _send(),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Đang gửi mã…' : 'Gửi mã xác minh')),
+            ]),
+          ),
+          const Text('Đặt xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+        ]),
+      ),
+    );
+  }
+}

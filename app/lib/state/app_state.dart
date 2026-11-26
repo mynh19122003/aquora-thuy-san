@@ -240,8 +240,12 @@ class AuthModel extends ChangeNotifier {
 
   Future<void> login(String phone, String password) async => _save(await _api.login(phone: phone, password: password));
 
-  Future<void> register(String phone, String password, {String name = ''}) async =>
-      _save(await _api.register(phone: phone, password: password, name: name));
+  Future<void> register(String phone, String password, {required String otp, String name = ''}) async =>
+      _save(await _api.register(phone: phone, password: password, otp: otp, name: name));
+
+  /// Quên mật khẩu: đặt mật khẩu mới bằng mã OTP rồi đăng nhập luôn.
+  Future<void> resetPassword(String phone, String otp, String password) async =>
+      _save(await _api.resetPassword(phone: phone, otp: otp, password: password));
 
   Future<void> changePassword(String current, String next) async =>
       _save(await _api.changePassword(current: current, password: next));

@@ -26,6 +26,7 @@
       <input id="lpass" type="password" autocomplete="current-password" required placeholder="Mật khẩu">
       <button class="btn">Đăng nhập</button>
       <span class="small muted">Chưa có tài khoản? <a href="#" data-show="register">Đăng ký</a> rồi nhờ quản trị chính cấp quyền.</span>
+      <span class="small muted">Quên mật khẩu? <a href="#" data-show="forgot">Lấy lại bằng mã gửi tới điện thoại</a></span>
       <span class="small muted" id="forgotlink" hidden>Quản trị chính quên mật khẩu? <a href="#" data-show="setup">Đặt lại bằng mật khẩu chung</a></span>
     </form>
     <form id="register" class="authbox" hidden>
@@ -33,7 +34,17 @@
       <input id="rname" maxlength="100" autocomplete="name" required placeholder="Họ tên (hiện trong nhật ký)">
       <input id="rphone" type="tel" inputmode="tel" autocomplete="username" required placeholder="Số điện thoại">
       <input id="rpass" type="password" autocomplete="new-password" required minlength="6" placeholder="Mật khẩu (ít nhất 6 ký tự)">
+      <div style="display:flex;gap:8px"><input id="rotp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="Mã 6 số gửi tới điện thoại" style="flex:1;min-width:0"><button type="button" class="btn ghost" data-otp="register">Gửi mã</button></div>
       <button class="btn">Đăng ký</button>
+      <span class="small muted"><a href="#" data-show="login">Quay lại đăng nhập</a></span>
+    </form>
+    <form id="forgot" class="authbox" hidden>
+      <strong>Lấy lại mật khẩu</strong>
+      <span class="small muted">Mã xác minh gửi tới số điện thoại của tài khoản. Đổi xong, mọi máy đang đăng nhập bị đăng xuất.</span>
+      <input id="fphone" type="tel" inputmode="tel" autocomplete="username" required placeholder="Số điện thoại">
+      <div style="display:flex;gap:8px"><input id="fotp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="Mã 6 số" style="flex:1;min-width:0"><button type="button" class="btn ghost" data-otp="reset">Gửi mã</button></div>
+      <input id="fpass" type="password" autocomplete="new-password" required minlength="8" placeholder="Mật khẩu mới (ít nhất 8 ký tự)">
+      <button class="btn">Đặt mật khẩu mới</button>
       <span class="small muted"><a href="#" data-show="login">Quay lại đăng nhập</a></span>
     </form>
     <form id="setup" class="authbox" hidden>
@@ -194,7 +205,7 @@
     return r;
   };
 
-  const forms = ["login", "register", "setup"];
+  const forms = ["login", "register", "forgot", "setup"];
   function showForm(name) { forms.forEach((f) => (document.getElementById(f).hidden = f !== name)); }
   async function showAuth() {
     me = null; setToken("");
@@ -275,10 +286,34 @@
   });
   document.getElementById("register").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const { ok, d } = await post("/api/auth/register", { name: rname.value, phone: rphone.value, password: rpass.value });
+    const { ok, d } = await post("/api/auth/register", { name: rname.value, phone: rphone.value, password: rpass.value, otp: rotp.value });
     if (!ok) { toast(d.error || "Đăng ký thất bại"); return; }
-    rpass.value = ""; lphone.value = d.user.phone; showForm("login");
+    rpass.value = rotp.value = ""; lphone.value = d.user.phone; showForm("login");
     toast(`Đã tạo tài khoản ${d.user.phone}. Nhờ quản trị chính cấp quyền rồi đăng nhập.`);
+  });
+  // Gửi mã OTP (đăng ký / quên mật khẩu); nút đếm ngược 60 giây trước khi gửi lại được.
+  document.querySelectorAll("button[data-otp]").forEach((btn) => btn.addEventListener("click", async () => {
+    const purpose = btn.dataset.otp;
+    const phone = (purpose === "register" ? rphone : fphone).value;
+    btn.disabled = true;
+    const { ok, d } = await post("/api/auth/otp", { phone, purpose });
+    if (!ok) { btn.disabled = false; toast(d.error || "Không gửi được mã"); return; }
+    toast("Đã gửi mã tới " + phone + ". Mã dùng được 5 phút.");
+    let left = d.resendIn || 60;
+    const tick = () => {
+      if (left <= 0) { btn.disabled = false; btn.textContent = "Gửi lại mã"; return; }
+      btn.textContent = `Gửi lại (${left--}s)`;
+      setTimeout(tick, 1000);
+    };
+    tick();
+  }));
+  document.getElementById("forgot").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { ok, d } = await post("/api/auth/reset", { phone: fphone.value, otp: fotp.value, password: fpass.value });
+    fpass.value = fotp.value = "";
+    if (!ok) { toast(d.error || "Không đặt lại được"); return; }
+    lphone.value = d.user.phone; showForm("login");
+    toast("Đã đặt mật khẩu mới. Đăng nhập bằng mật khẩu này.");
   });
   document.getElementById("setup").addEventListener("submit", async (e) => {
     e.preventDefault();

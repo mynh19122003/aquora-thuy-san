@@ -56,6 +56,8 @@ export const LIMITS = {
   contact: { limit: 30, windowMs: 60 * MIN },
   orders: { limit: 30, windowMs: 60 * MIN },
   register: { limit: 20, windowMs: 60 * MIN },
+  otp: { limit: 20, windowMs: 60 * MIN }, // gửi mã OTP theo IP (ngoài giới hạn theo từng số trong src/otp.js)
+  reset: { limit: 30, windowMs: 60 * MIN },
   login: { limit: 60, windowMs: 10 * MIN }, // ngoài khoá 10 phút sau 5 lần sai của từng số điện thoại
   adminAuth: { limit: 30, windowMs: 10 * MIN },
   nutritionAsk: { limit: 20, windowMs: 60 * MIN }, // chỉ tính câu hỏi phải gọi AI (không tính câu có trong bộ đệm)

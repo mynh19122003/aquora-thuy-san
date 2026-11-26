@@ -1,7 +1,8 @@
 // Tài khoản người dùng app: đăng ký, đăng nhập, ca và ảnh của chính mình.
 import express from "express";
 import path from "node:path";
-import { changePassword, deleteAccount, login, logout, register } from "../accounts.js";
+import { changePassword, deleteAccount, login, logout, normalizePhone, PHONE_RE, phoneRegistered, register, resetPasswordByPhone } from "../accounts.js";
+import { PURPOSES, sendOtp, verifyOtp } from "../otp.js";
 import { store } from "../store.js";
 import { requireUser } from "../http/auth.js";
 import { LIMITS, limitByIp } from "../http/rate-limit.js";
@@ -13,8 +14,48 @@ const router = express.Router();
 const imagesOf = (l) => [...new Set([...(l.images || []), l.image].filter(Boolean))];
 
 // ---------- Tài khoản người dùng ----------
+/**
+ * Gửi mã OTP tới số điện thoại. purpose "register": số chưa có tài khoản; "reset" (quên mật khẩu): số đã có.
+ * Trả { ok, resendIn, expiresIn } (giây).
+ */
+router.post("/api/auth/otp", limitByIp("otp", LIMITS.otp), async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const purpose = String(req.body?.purpose || "");
+  if (!PURPOSES.has(purpose)) return res.status(400).json({ error: "Yêu cầu không hợp lệ." });
+  if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
+  const has = await phoneRegistered(phone);
+  if (purpose === "register" && has) return res.status(400).json({ error: "Số điện thoại này đã có tài khoản. Vui lòng đăng nhập." });
+  if (purpose === "reset" && !has) return res.status(400).json({ error: "Số này chưa có tài khoản. Vui lòng đăng ký." });
+  const r = await sendOtp(phone, purpose);
+  if (r.error) {
+    if (r.retryAfter) res.set("Retry-After", String(r.retryAfter));
+    return res.status(r.status || 400).json({ error: r.error });
+  }
+  res.json({ ok: true, ...r });
+});
+
+/** Đăng ký: cần mã OTP đã gửi tới số điện thoại (trường otp). */
 router.post("/api/auth/register", limitByIp("register", LIMITS.register), async (req, res) => {
-  const r = await register(req.body || {});
+  const body = req.body || {};
+  const phone = normalizePhone(body.phone);
+  // Kiểm tra mật khẩu trước để không làm mất mã OTP vì lỗi nhập mật khẩu.
+  if (typeof body.password !== "string" || body.password.length < 6) return res.status(400).json({ error: "Mật khẩu cần ít nhất 6 ký tự." });
+  if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
+  const v = await verifyOtp(phone, "register", body.otp);
+  if (v.error) return res.status(400).json({ error: v.error, otp: true });
+  const r = await register({ ...body, phone });
+  r.error ? res.status(400).json({ error: r.error }) : res.json(r);
+});
+
+/** Quên mật khẩu: đặt mật khẩu mới bằng mã OTP; đăng xuất mọi máy cũ, trả phiên mới. */
+router.post("/api/auth/reset", limitByIp("reset", LIMITS.reset), async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const password = req.body?.password;
+  if (typeof password !== "string" || password.length < 6) return res.status(400).json({ error: "Mật khẩu cần ít nhất 6 ký tự." });
+  if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
+  const v = await verifyOtp(phone, "reset", req.body?.otp);
+  if (v.error) return res.status(400).json({ error: v.error, otp: true });
+  const r = await resetPasswordByPhone(phone, password);
   r.error ? res.status(400).json({ error: r.error }) : res.json(r);
 });
 

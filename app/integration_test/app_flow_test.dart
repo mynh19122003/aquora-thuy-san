@@ -1,8 +1,9 @@
 // Test tích hợp: chạy app thật trên simulator/thiết bị, nối với máy chủ chạy cục bộ (AI thật).
 //
-//   (cd .. && ADMIN_PASSWORD=<mật-khẩu-thử> npm start)     # máy chủ ở http://localhost:3000, cần .env có GEMINI_API_KEY
+//   (cd .. && ADMIN_PASSWORD=<mật-khẩu-thử> OTP_FIXED_CODE=246810 npm start)   # máy chủ ở http://localhost:3000,
+//                                                   # cần .env có GEMINI_API_KEY; OTP chế độ thử với mã cố định
 //   flutter test integration_test -d <thiết bị> \
-//     --dart-define=API_BASE=http://localhost:3000 --dart-define=ADMIN_KEY=<mật-khẩu-thử>
+//     --dart-define=API_BASE=http://localhost:3000 --dart-define=ADMIN_KEY=<mật-khẩu-thử> --dart-define=OTP_CODE=246810
 //
 // Các test chạy THEO THỨ TỰ và dùng chung dữ liệu lưu trên máy như người dùng thật.
 // KHÔNG chạy với máy chủ thật: có gửi chẩn đoán, yêu cầu chuyên gia, tạo tài khoản, nhập kết quả xét nghiệm.
@@ -24,6 +25,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const adminKey = String.fromEnvironment('ADMIN_KEY');
+// Mã OTP cố định máy chủ thử dùng (OTP_FIXED_CODE).
+const otpCode = String.fromEnvironment('OTP_CODE', defaultValue: '246810');
 
 /// Chờ tới khi [finder] xuất hiện (bơm khung hình từng đoạn, không dùng pumpAndSettle vì có hiệu ứng lặp vô hạn).
 Future<void> pumpUntil(WidgetTester t, Finder finder, {int seconds = 30}) async {
@@ -330,6 +333,10 @@ void main() {
     expect(find.text('Mật khẩu cần ít nhất 6 ký tự'), findsOneWidget);
     await enter(t, password, 'matkhau-thu-nghiem');
     await tap(t, find.widgetWithText(FilledButton, 'Đăng ký'));
+    // Đăng ký cần mã OTP gửi tới số điện thoại; máy chủ thử dùng mã cố định.
+    await pumpUntil(t, find.byKey(const Key('otp-code')), seconds: 20);
+    expect(find.textContaining('Mã 6 số đã gửi tới'), findsOneWidget);
+    await enter(t, find.byKey(const Key('otp-code')), otpCode);
     await pumpUntil(t, find.text('Đăng xuất'), seconds: 20);
     expect(read<AuthModel>(t).user!.phone, testPhone);
     expect(find.text('Ảnh của tôi'), findsOneWidget);

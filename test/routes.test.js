@@ -16,6 +16,7 @@ for (const k of ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", 
   process.env[k] = "";
 const { default: app } = await import("../server.js");
 const { store } = await import("../src/store.js");
+const { lastTestCode } = await import("../src/otp.js");
 
 let server, base, admin, user;
 before(async () => {
@@ -28,6 +29,11 @@ after(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+/** Đăng ký qua HTTP: xin mã OTP (chế độ thử, đọc mã trong bộ nhớ) rồi đăng ký. */
+const registerUser = async (body) => {
+  await call("POST", "/api/auth/otp", { body: { phone: body.phone, purpose: "register" } });
+  return call("POST", "/api/auth/register", { body: { ...body, otp: lastTestCode("register", body.phone) } });
+};
 const call = async (method, url, { body, token, form } = {}) => {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -57,7 +63,7 @@ test("công khai: health, catalog, trang tĩnh", async () => {
 });
 
 test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh của mình", async () => {
-  const reg = await call("POST", "/api/auth/register", { body: { phone: "0977000111", password: "nguoinuoi1", name: "Anh Ba" } });
+  const reg = await registerUser({ phone: "0977000111", password: "nguoinuoi1", name: "Anh Ba" });
   assert.equal(reg.status, 200);
   user = reg.d.token;
   assert.equal((await call("POST", "/api/diagnose", { form: imageForm({ phone: "123" }) })).status, 400, "số điện thoại sai");
@@ -79,7 +85,7 @@ test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh c�
 });
 
 test("Ảnh của tôi: AI không xác định được bệnh thì hiện câu tiếng Việt, không hiện mã unknown", async () => {
-  const reg = await call("POST", "/api/auth/register", { body: { phone: "0977000999", password: "nguoinuoi9" } });
+  const reg = await registerUser({ phone: "0977000999", password: "nguoinuoi9" });
   const me = await store.findOne("users", { phone: "0977000999" });
   for (const id of ["unknown", "healthy"])
     await store.add("leads", { id: `t-${id}`, type: "benh", userId: me.id, phone: "0977000999", diagnosis: { disease_id: id, confidence: 0 } });

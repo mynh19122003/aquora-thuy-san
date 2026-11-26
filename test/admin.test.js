@@ -17,6 +17,7 @@ process.env.MONGODB_URI ??= "";
 for (const k of ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"]) process.env[k] = "";
 const { default: app } = await import("../server.js");
 const { store } = await import("../src/store.js");
+const { lastTestCode } = await import("../src/otp.js");
 
 let server, base;
 before(async () => {
@@ -62,7 +63,10 @@ test("đã có quản trị chính: mật khẩu chung không mở trang quản 
 });
 
 test("tài khoản thường không đăng nhập được trang quản trị cho đến khi được cấp quyền", async () => {
-  const reg = await call("POST", "/api/auth/register", { body: { phone: "0912345678", password: "nv-123456", name: "Kỹ sư Lan" } });
+  await call("POST", "/api/auth/otp", { body: { phone: "0912345678", purpose: "register" } });
+  const reg = await call("POST", "/api/auth/register", {
+    body: { phone: "0912345678", password: "nv-123456", name: "Kỹ sư Lan", otp: lastTestCode("register", "0912345678") },
+  });
   assert.equal(reg.status, 200);
   assert.equal((await call("GET", "/api/admin/leads", { token: reg.d.token })).status, 403, "token người dùng app không vào được");
   assert.equal((await call("POST", "/api/admin/login", { body: { phone: "0912345678", password: "nv-123456" } })).status, 403);

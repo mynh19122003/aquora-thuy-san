@@ -1,7 +1,9 @@
 // Tài khoản người dùng: đăng ký bằng số điện thoại + mật khẩu, đăng nhập nhận mã phiên (token).
 //
+// Đăng ký và quên mật khẩu cần mã OTP gửi tới số điện thoại (src/otp.js, route kiểm mã).
+//
 // Quy tắc riêng tư: ảnh chỉ gắn với tài khoản khi người dùng ĐANG ĐĂNG NHẬP lúc gửi ảnh, không gắn theo số
-// điện thoại. Chưa có xác thực OTP nên nếu gắn theo số, ai đăng ký bằng số người khác sẽ xem được ảnh của họ.
+// điện thoại (ca gửi trước khi có OTP, khi chưa đăng nhập, vẫn chỉ chuyên gia xem).
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 import { store } from "./store.js";
@@ -162,6 +164,24 @@ export async function setPassword({ phone: rawPhone, password, name }) {
   const token = await applyPassword(u, password, patch);
   return { token, user: publicUser({ ...u, ...patch }) };
 }
+
+/**
+ * Quên mật khẩu: tự đặt mật khẩu mới sau khi đã xác minh mã OTP gửi tới số điện thoại (route kiểm mã trước khi gọi).
+ * Huỷ mọi phiên cũ, bỏ cờ mật khẩu tạm. Tài khoản quản trị cần mật khẩu từ 8 ký tự.
+ */
+export async function resetPasswordByPhone(rawPhone, password) {
+  const phone = normalizePhone(rawPhone);
+  const u = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
+  if (!u) return { error: "Số này chưa có tài khoản." };
+  const bad = adminPasswordError(password, ROLES[u.role] ? ADMIN_MIN : USER_MIN);
+  if (bad) return { error: bad };
+  const patch = { mustChangePassword: false };
+  const token = await applyPassword(u, password, patch);
+  return { token, user: publicUser({ ...u, ...patch }) };
+}
+
+/** Số đã có tài khoản chưa (dùng trước khi gửi mã đăng ký / quên mật khẩu). */
+export const phoneRegistered = async (rawPhone) => Boolean(await findUserByPhone(normalizePhone(rawPhone)));
 
 const findUserById = (id) => store.get("users", String(id));
 

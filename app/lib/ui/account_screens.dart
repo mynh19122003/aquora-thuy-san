@@ -7,9 +7,10 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'expert.dart';
+import 'otp_screen.dart';
 import 'widgets.dart';
 
-/// Đăng nhập / đăng ký bằng số điện thoại và mật khẩu. Trả về true khi thành công.
+/// Đăng nhập / đăng ký bằng số điện thoại và mật khẩu (đăng ký cần mã OTP gửi tới số). Trả về true khi thành công.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, this.startWithRegister = false});
 
@@ -51,7 +52,19 @@ class _AuthScreenState extends State<AuthScreen> {
     final phone = normalizePhone(_phone.text);
     try {
       if (_register) {
-        await auth.register(phone, _password.text, name: _name.text.trim());
+        // Gửi mã OTP tới số điện thoại, nhập đúng mã mới tạo tài khoản.
+        final wait = await context.read<ApiClient>().requestOtp(phone: phone, purpose: 'register');
+        if (!mounted) return;
+        final password = _password.text, name = _name.text.trim();
+        final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+          builder: (_) => OtpScreen(
+            phone: phone,
+            purpose: 'register',
+            resendIn: wait,
+            submit: (code) => auth.register(phone, password, otp: code, name: name),
+          ),
+        ));
+        if (done != true) return;
       } else {
         await auth.login(phone, _password.text);
       }
@@ -67,15 +80,28 @@ class _AuthScreenState extends State<AuthScreen> {
         }
       }
       if (!mounted) return;
-      final profile = context.read<ProfileModel>();
-      if (profile.phone.isEmpty) profile.save(phone: phone);
-      if (profile.name.isEmpty && (auth.user?.name ?? '').isNotEmpty) profile.save(name: auth.user!.name);
-      Navigator.of(context).pop(true);
+      _signedIn(phone);
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Đã đăng nhập: lưu số / tên vào hồ sơ trên máy nếu chưa có, rồi đóng màn này.
+  void _signedIn(String phone) {
+    final user = context.read<AuthModel>().user;
+    final profile = context.read<ProfileModel>();
+    if (profile.phone.isEmpty) profile.save(phone: phone);
+    if (profile.name.isEmpty && (user?.name ?? '').isNotEmpty) profile.save(name: user!.name);
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _forgot() async {
+    final phone = normalizePhone(_phone.text);
+    final done =
+        await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(phone: phone)));
+    if (done == true && mounted) _signedIn(context.read<AuthModel>().user?.phone ?? phone);
   }
 
   @override
@@ -133,6 +159,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   onPressed: _busy ? null : _submit,
                   child: Text(_busy ? 'Đang xử lý…' : (_register ? 'Đăng ký' : 'Đăng nhập')),
                 ),
+                if (_register)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text('Bấm Đăng ký, app gửi mã 6 số tới số điện thoại để xác minh.',
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                  ),
               ]),
             ),
             const Notice(
@@ -146,9 +178,7 @@ class _AuthScreenState extends State<AuthScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: () => ContactExpertSheet.show(context,
-                      topic: 'Quên mật khẩu tài khoản ${normalizePhone(_phone.text)}. '
-                          'Nhờ chuyên gia gọi lại xác minh và đặt mật khẩu tạm.'),
+                  onPressed: _busy ? null : _forgot,
                   icon: const Icon(Icons.help_outline, size: 18),
                   label: const Text('Quên mật khẩu?'),
                 ),

@@ -12,6 +12,7 @@ process.env.MONGODB_URI = "";
 for (const k of ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "AI_PROVIDER"]) process.env[k] = "";
 const { default: app } = await import("../server.js");
 const { createLimiter } = await import("../src/http/rate-limit.js");
+const { lastTestCode } = await import("../src/otp.js");
 
 let server, base;
 before(async () => {
@@ -65,9 +66,13 @@ test("chẩn đoán: giới hạn chung theo IP chặn đổi số liên tục",
 });
 
 test("đăng ký và liên hệ cũng có giới hạn", async () => {
-  // register 20 × 0,1 = 2; contact 30 × 0,1 = 3
+  // register 20 × 0,1 = 2; otp 20 × 0,1 = 2; contact 30 × 0,1 = 3
+  const otp = [];
+  for (let i = 0; i < 3; i++) otp.push((await post("/api/auth/otp", { phone: `093300000${i}`, purpose: "register" })).status);
+  assert.deepEqual(otp, [200, 200, 429], "gửi mã OTP cũng giới hạn theo IP");
   const reg = [];
-  for (let i = 0; i < 3; i++) reg.push((await post("/api/auth/register", { phone: `093300000${i}`, password: "matkhau123" })).status);
+  for (let i = 0; i < 3; i++)
+    reg.push((await post("/api/auth/register", { phone: `093300000${i}`, password: "matkhau123", otp: lastTestCode("register", `093300000${i}`) })).status);
   assert.deepEqual(reg, [200, 200, 429]);
   const contact = [];
   for (let i = 0; i < 4; i++) contact.push((await post("/api/contact", { phone: "0933000009", message: "gọi giúp" })).status);
