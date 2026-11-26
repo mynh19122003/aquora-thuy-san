@@ -71,8 +71,9 @@ class CaseUpdatesModel extends ChangeNotifier with WidgetsBindingObserver {
         updates = next;
         notifyListeners();
       }
-    } on ApiException {
-      // Mất mạng / phiên hết hạn: giữ nguyên, lần sau hỏi lại.
+    } on ApiException catch (e) {
+      // Mất mạng: giữ nguyên, lần sau hỏi lại. Phiên không còn hợp lệ: đăng xuất trên máy.
+      if (e.expired) await _auth.expire();
     } finally {
       _loading = false;
     }

@@ -8,10 +8,15 @@ import 'package:http_parser/http_parser.dart';
 import '../config.dart';
 import 'models.dart';
 
+const sessionExpired = ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', expired: true);
+
 class ApiException implements Exception {
-  const ApiException(this.message, {this.network = false});
+  const ApiException(this.message, {this.network = false, this.expired = false});
 
   final String message;
+
+  /// Máy chủ không nhận phiên đăng nhập (hết hạn, đã đăng xuất ở nơi khác, tài khoản đã xoá): đăng xuất trên máy.
+  final bool expired;
 
   /// Lỗi do mất mạng / máy chủ không trả lời (khác lỗi dữ liệu): yêu cầu có thể lưu lại để gửi sau.
   final bool network;
@@ -196,7 +201,7 @@ class ApiClient {
             .post(_uri('/api/me/sync'),
                 headers: {'content-type': 'application/json', ...authHeaders}, body: jsonEncode(data))
             .timeout(const Duration(seconds: 45));
-        if (res.statusCode == 401) throw const ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        if (res.statusCode == 401) throw sessionExpired;
         return _decode(res);
       });
 
@@ -215,7 +220,7 @@ class ApiClient {
   /// Các ca đã gửi khi đăng nhập, kèm kết quả AI và kết quả xét nghiệm.
   Future<List<MyCase>> myCases() => _guard(() async {
         final res = await _http.get(_uri('/api/me/cases'), headers: authHeaders).timeout(const Duration(seconds: 20));
-        if (res.statusCode == 401) throw const ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        if (res.statusCode == 401) throw sessionExpired;
         final list = jsonDecode(utf8.decode(res.bodyBytes));
         if (res.statusCode != 200 || list is! List) throw ApiException('Lỗi máy chủ (${res.statusCode}).');
         return list.whereType<Map>().map((e) => MyCase.fromJson(e.cast<String, dynamic>())).toList();

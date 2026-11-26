@@ -499,6 +499,10 @@ class SyncModel extends ChangeNotifier {
       await _prefs.setString(_ownerKey, user.id);
     } on ApiException catch (e) {
       error = e.message;
+      if (e.expired) {
+        error = null;
+        await _auth.expire(); // phiên không còn hợp lệ: đăng xuất để người dùng đăng nhập lại
+      }
     } finally {
       _applying = false;
       syncing = false;

@@ -21,7 +21,7 @@ http.Response _json(Object body, [int status = 200]) =>
 class _Server {
   Map<String, dynamic> stored = {'ponds': <dynamic>[], 'history': <dynamic>[], 'historyDeleted': <dynamic>[]};
   final sent = <Map<String, dynamic>>[];
-  bool fail = false;
+  bool fail = false, expired = false;
   String loginId = 'u1';
 
   late final client = MockClient((req) async {
@@ -34,6 +34,7 @@ class _Server {
     if (req.url.path == '/api/me/delete') return _json({'ok': true});
     if (req.url.path == '/api/me/sync') {
       if (fail) throw http.ClientException('mất mạng');
+      if (expired) return _json({'error': 'Cần đăng nhập.'}, 401);
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       sent.add(body);
       final ponds = {for (final p in stored['ponds'] as List) (p as Map)['id']: p};
@@ -192,6 +193,18 @@ void main() {
       expect(((server.sent.single['ponds'] as List).single as Map)['name'], 'Ao của tôi',
           reason: 'đưa lên tài khoản mới');
       expect(s.prefs.getString('sync.owner'), 'u2');
+    });
+
+    test('máy chủ không nhận phiên (tài khoản đã xoá / đăng xuất nơi khác): app tự đăng xuất, giữ dữ liệu trên máy',
+        () async {
+      final server = _Server()..expired = true;
+      final s = await _setup(server, extra: {
+        'ponds': jsonEncode([_pondJson('a', 'Ao A')])
+      });
+      await _settle();
+      expect(s.auth.loggedIn, isFalse);
+      expect(s.sync.error, isNull);
+      expect(s.ponds.ponds.single.name, 'Ao A');
     });
 
     test('đang dùng mật khẩu tạm thì chưa đồng bộ', () async {

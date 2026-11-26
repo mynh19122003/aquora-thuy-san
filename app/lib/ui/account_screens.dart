@@ -427,7 +427,7 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
         updates?.markSeen();
         return cases;
       }).catchError((Object e) async {
-        if (e is ApiException && e.message.contains('hết hạn')) await auth.expire();
+        if (e is ApiException && e.expired) await auth.expire();
         throw e;
       });
     });
