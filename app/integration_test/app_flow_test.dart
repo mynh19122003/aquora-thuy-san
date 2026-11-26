@@ -105,8 +105,15 @@ Finder navItem(String label) => find.descendant(of: find.byType(NavigationBar), 
 
 Future<void> goTab(WidgetTester t, String label) async => tap(t, navItem(label));
 
+/// Bấm nút quay lại trên thanh tiêu đề. Không dùng t.pageBack(): hàm đó tìm nút theo chữ "Back" tiếng Anh, còn app
+/// hiện chữ tiếng Việt ("Quay lại").
 Future<void> back(WidgetTester t) async {
-  await t.pageBack();
+  final button = find.byType(BackButton).hitTestable();
+  if (button.evaluate().isNotEmpty) {
+    await t.tap(button.last);
+  } else {
+    await t.tap(find.byType(CloseButton).hitTestable().last);
+  }
   await settle(t);
 }
 
