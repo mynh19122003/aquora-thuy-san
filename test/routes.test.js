@@ -78,6 +78,16 @@ test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh c�
   assert.equal((await call("GET", img)).status, 401, "chưa đăng nhập");
 });
 
+test("Ảnh của tôi: AI không xác định được bệnh thì hiện câu tiếng Việt, không hiện mã unknown", async () => {
+  const reg = await call("POST", "/api/auth/register", { body: { phone: "0977000999", password: "nguoinuoi9" } });
+  const me = await store.findOne("users", { phone: "0977000999" });
+  for (const id of ["unknown", "healthy"])
+    await store.add("leads", { id: `t-${id}`, type: "benh", userId: me.id, phone: "0977000999", diagnosis: { disease_id: id, confidence: 0 } });
+  const names = (await call("GET", "/api/me/cases", { token: reg.d.token })).d.map((c) => c.ai?.name);
+  assert.deepEqual(names.sort(), ["Chưa thấy dấu hiệu bệnh", "Chưa xác định được bệnh"]);
+  for (const id of ["t-unknown", "t-healthy"]) await store.remove("leads", id);
+});
+
 test("yêu cầu chuyên gia và đặt hàng (giá tính lại ở máy chủ)", async () => {
   assert.equal((await call("POST", "/api/contact", { body: { phone: "0977000222", message: "Gọi giúp", caseId: "abc" } })).status, 200);
   const cat = await call("GET", "/api/catalog");

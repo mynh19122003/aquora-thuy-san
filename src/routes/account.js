@@ -93,6 +93,14 @@ router.post("/api/me/sync", requireUser, async (req, res) => {
  * Các ca và yêu cầu chuyên gia người dùng đã gửi KHI ĐĂNG NHẬP: kết quả AI, kết quả xét nghiệm, trạng thái xử lý và
  * lời nhắn của chuyên gia (trường reply; KHÔNG trả ghi chú nội bộ "note" của nhân viên).
  */
+/** Tên kết quả AI cho người nuôi: mã đặc biệt (unknown, healthy) đổi sang câu tiếng Việt, không hiện mã thô. */
+function aiNameOf(d) {
+  if (d.name) return d.name;
+  if (d.disease_id === "healthy") return "Chưa thấy dấu hiệu bệnh";
+  if (d.disease_id === "unknown") return "Chưa xác định được bệnh";
+  return d.disease_id || "";
+}
+
 router.get("/api/me/cases", requireUser, async (req, res) => {
   const mine = await store.find("leads", { userId: req.user.id }, { limit: 500 });
   res.json(
@@ -104,7 +112,7 @@ router.get("/api/me/cases", requireUser, async (req, res) => {
       description: l.description || "",
       image: l.image ? `/api/me/uploads/${l.image}` : null,
       images: imagesOf(l).map((f) => `/api/me/uploads/${f}`),
-      ai: l.diagnosis ? { name: l.diagnosis.name || l.diagnosis.disease_id || "", confidence: l.diagnosis.confidence ?? null } : null,
+      ai: l.diagnosis ? { name: aiNameOf(l.diagnosis), confidence: l.diagnosis.confidence ?? null } : null,
       lab: l.lab ? { labelName: l.lab.labelName, method: l.lab.method || "", note: l.lab.note || "", at: l.lab.at } : null,
       status: l.status || "moi",
       caseId: l.caseId || null,
