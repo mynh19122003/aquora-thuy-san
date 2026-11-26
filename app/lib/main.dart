@@ -8,16 +8,19 @@ import 'data/api_client.dart';
 import 'state/app_state.dart';
 import 'state/pending.dart';
 import 'state/reminders.dart';
+import 'state/token_vault.dart';
 import 'theme.dart';
 import 'ui/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(buildApp(await SharedPreferences.getInstance()));
+  final prefs = await SharedPreferences.getInstance();
+  final vault = SecureTokenVault();
+  runApp(buildApp(prefs, vault: vault, token: await loadToken(prefs, vault)));
 }
 
 /// Dựng toàn bộ app (các model dùng chung + MaterialApp). Tách riêng để test tích hợp dựng lại app với cùng dữ liệu lưu.
-Widget buildApp(SharedPreferences prefs, {ApiClient? api}) {
+Widget buildApp(SharedPreferences prefs, {ApiClient? api, TokenVault? vault, String? token}) {
   final client = api ?? ApiClient();
   return MultiProvider(
     providers: [
@@ -31,7 +34,7 @@ Widget buildApp(SharedPreferences prefs, {ApiClient? api}) {
       ChangeNotifierProvider(create: (_) => PondModel(prefs)),
       // Không tạo lười: phiên đăng nhập phải được nạp vào ApiClient ngay khi mở app, nếu không ảnh gửi trước khi
       // có màn nào đọc AuthModel sẽ không gắn vào tài khoản (và "Ảnh của tôi" báo phiên hết hạn rồi đăng xuất nhầm).
-      ChangeNotifierProvider(lazy: false, create: (_) => AuthModel(prefs, client)),
+      ChangeNotifierProvider(lazy: false, create: (_) => AuthModel(prefs, client, vault: vault, token: token)),
       // Nhắc việc trên máy (giờ cho ăn, đo nước, cân mẫu). Đặt lại lịch mỗi lần mở app.
       ChangeNotifierProvider(lazy: false, create: (_) => ReminderModel(prefs, LocalNotificationScheduler())..apply()),
       // Ca chẩn đoán chờ gửi khi mất mạng (tự gửi lại khi có mạng).

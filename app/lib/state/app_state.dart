@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/api_client.dart';
 import '../data/feeding.dart';
 import '../data/models.dart';
+import 'token_vault.dart';
 
 /// Danh mục (bệnh, loài, dinh dưỡng, bộ ảnh…) tải từ máy chủ. Bản tải được gần nhất lưu trên máy: mở app khi mạng
 /// yếu hoặc máy chủ tạm lỗi vẫn dùng được thư viện bệnh, bảng khẩu phần, cẩm nang; có mạng lại thì tự cập nhật.
@@ -219,8 +220,10 @@ class SettingsModel extends ChangeNotifier {
 
 /// Phiên đăng nhập, lưu trên máy để không phải đăng nhập lại.
 class AuthModel extends ChangeNotifier {
-  AuthModel(this._prefs, this._api) {
-    final token = _prefs.getString(_tokenKey);
+  /// [vault]: kho bảo mật giữ mã phiên, [token] là mã đã đọc sẵn từ kho khi mở app (xem loadToken). Không truyền
+  /// [vault] (test) thì mã phiên lưu trong SharedPreferences như cũ.
+  AuthModel(this._prefs, this._api, {TokenVault? vault, String? token}) : _vault = vault {
+    token = vault != null ? token : _prefs.getString(_tokenKey);
     final raw = _prefs.getString(_userKey);
     if (token != null && raw != null) {
       try {
@@ -234,7 +237,17 @@ class AuthModel extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   final ApiClient _api;
+  final TokenVault? _vault;
   AppUser? user;
+
+  Future<void> _storeToken(String? token) async {
+    if (_vault != null) {
+      token == null ? await _vault.delete() : await _vault.write(token);
+      await _prefs.remove(_tokenKey);
+    } else {
+      token == null ? await _prefs.remove(_tokenKey) : await _prefs.setString(_tokenKey, token);
+    }
+  }
 
   bool get loggedIn => user != null;
 
@@ -263,7 +276,7 @@ class AuthModel extends ChangeNotifier {
     await _api.logout();
     _api.token = null;
     user = null;
-    await _prefs.remove(_tokenKey);
+    await _storeToken(null);
     await _prefs.remove(_userKey);
     notifyListeners();
   }
@@ -272,7 +285,7 @@ class AuthModel extends ChangeNotifier {
   Future<void> expire() async {
     _api.token = null;
     user = null;
-    await _prefs.remove(_tokenKey);
+    await _storeToken(null);
     await _prefs.remove(_userKey);
     notifyListeners();
   }
@@ -280,7 +293,7 @@ class AuthModel extends ChangeNotifier {
   Future<void> _save(({String token, AppUser user}) s) async {
     _api.token = s.token;
     user = s.user;
-    await _prefs.setString(_tokenKey, s.token);
+    await _storeToken(s.token);
     await _prefs.setString(_userKey, jsonEncode(s.user.toJson()));
     notifyListeners();
   }

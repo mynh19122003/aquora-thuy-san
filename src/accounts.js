@@ -9,7 +9,12 @@ import { promisify } from "node:util";
 import { store } from "./store.js";
 
 const scrypt = promisify(crypto.scrypt);
-const SESSION_DAYS = 90;
+// Phiên người nuôi: hết hạn khi 60 ngày không mở app; còn dùng thì tự gia hạn (người nuôi ở ao không phải đăng nhập lại).
+// Phiên quản trị (xem được dữ liệu mọi khách): hết hạn khi 12 giờ không dùng, và tối đa 7 ngày kể từ lúc đăng nhập.
+const SESSION_DAYS = 60;
+const ADMIN_IDLE_MS = 12 * 3600_000;
+const ADMIN_MAX_MS = 7 * 864e5;
+const TOUCH_EVERY_MS = 10 * 60_000; // ghi lại lần dùng cuối tối đa 10 phút một lần, đỡ ghi kho mỗi yêu cầu
 const MAX_FAILS = 5;
 const LOCK_MS = 10 * 60 * 1000;
 /**
@@ -141,10 +146,21 @@ export async function login({ phone: rawPhone, password }) {
 export async function userFromRequest(req) {
   const m = /^Bearer ([a-f0-9]{64})$/.exec(req.get("authorization") || "");
   if (!m) return null;
-  const s = await store.get("sessions", sha256(m[1]));
-  if (!s || s.revoked || s.expiresAt < new Date().toISOString()) return null;
+  const id = sha256(m[1]);
+  const s = await store.get("sessions", id);
+  const now = Date.now();
+  if (!s || s.revoked || Date.parse(s.expiresAt) < now) return null;
   const u = await store.get("users", s.userId);
-  return u ? publicUser(u) : null;
+  if (!u) return null;
+  const created = Date.parse(s.createdAt) || 0;
+  const last = Date.parse(s.lastUsedAt || s.createdAt) || 0;
+  const admin = Boolean(ROLES[u.role]);
+  if (admin && (now - last > ADMIN_IDLE_MS || now - created > ADMIN_MAX_MS)) return null;
+  if (now - last > TOUCH_EVERY_MS) {
+    const expiresAt = new Date(admin ? created + ADMIN_MAX_MS : now + SESSION_DAYS * 864e5).toISOString();
+    await store.update("sessions", id, (x) => Object.assign(x, { lastUsedAt: new Date(now).toISOString(), expiresAt }));
+  }
+  return publicUser(u);
 }
 
 export const findUser = async (phone) => {

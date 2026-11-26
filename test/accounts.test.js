@@ -72,3 +72,36 @@ test("khoá đăng nhập sai lưu trong kho dữ liệu (mọi tiến trình m�
   assert.ok((await login({ phone: "0944444444", password: "dung123456" })).token, "hết hạn khoá trong kho thì đăng nhập được");
   assert.equal((await store.get("login-fails", rec.id)).count, 0, "đăng nhập đúng thì xoá đếm");
 });
+
+test("phiên người nuôi: 60 ngày không dùng thì hết hạn, còn dùng thì tự gia hạn", async () => {
+  const { store } = await import("../src/store.js");
+  const crypto = await import("node:crypto");
+  const id = (t) => crypto.createHash("sha256").update(t).digest("hex");
+  await register({ phone: "0955555555", password: "dung123456" });
+  const { token } = await login({ phone: "0955555555", password: "dung123456" });
+  const day = 864e5, iso = (ms) => new Date(ms).toISOString();
+  // 30 ngày trước mở app lần cuối: vẫn vào được, hạn dời ra 60 ngày kể từ hôm nay.
+  await store.update("sessions", id(token), (s) => Object.assign(s, { lastUsedAt: iso(Date.now() - 30 * day), expiresAt: iso(Date.now() + 30 * day) }));
+  assert.ok(await userFromRequest(req(token)));
+  const s = await store.get("sessions", id(token));
+  assert.ok(Date.parse(s.expiresAt) > Date.now() + 59 * day);
+  await store.update("sessions", id(token), (x) => (x.expiresAt = iso(Date.now() - 1000)));
+  assert.equal(await userFromRequest(req(token)), null, "quá hạn");
+});
+
+test("phiên quản trị: 12 giờ không dùng hoặc quá 7 ngày từ lúc đăng nhập thì phải đăng nhập lại", async () => {
+  const { store } = await import("../src/store.js");
+  const crypto = await import("node:crypto");
+  const id = (t) => crypto.createHash("sha256").update(t).digest("hex");
+  const r = await register({ phone: "0966666666", password: "quantri-123" });
+  await store.update("users", r.user.id, (u) => (u.role = "admin"));
+  const hour = 3600_000, iso = (ms) => new Date(ms).toISOString();
+  const { token } = await login({ phone: "0966666666", password: "quantri-123" });
+  assert.ok(await userFromRequest(req(token)));
+  await store.update("sessions", id(token), (s) => (s.lastUsedAt = iso(Date.now() - 13 * hour)));
+  assert.equal(await userFromRequest(req(token)), null, "13 giờ không dùng");
+
+  const t2 = (await login({ phone: "0966666666", password: "quantri-123" })).token;
+  await store.update("sessions", id(t2), (s) => Object.assign(s, { createdAt: iso(Date.now() - 8 * 24 * hour), lastUsedAt: iso(Date.now() - hour) }));
+  assert.equal(await userFromRequest(req(t2)), null, "quá 7 ngày dù vẫn dùng đều");
+});

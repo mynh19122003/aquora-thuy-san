@@ -167,3 +167,19 @@ test("dinh dưỡng: catalog có bảng khẩu phần; sửa cần quyền quả
   assert.equal((await call("POST", "/api/nutrition/ask", { body: { question: "ab" } })).status, 400);
   assert.equal((await call("POST", "/api/nutrition/ask", { body: { question: "Tôm 10 gam cho ăn mấy cữ?", species: "tom-the" } })).status, 503);
 });
+
+test("mật khẩu chung không nhận qua đường dẫn (?key=), tránh lộ trong nhật ký và lịch sử trình duyệt", async () => {
+  const r = await fetch(`${base}/api/admin/leads?key=mat-khau-chung-thu`);
+  assert.equal(r.status, 401);
+});
+
+test("tiêu đề bảo mật: trang quản trị chỉ chạy mã từ file của máy chủ, không cho nhúng khung; API riêng không lưu đệm", async () => {
+  const page = await fetch(`${base}/admin.html`);
+  const csp = page.headers.get("content-security-policy");
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), "trang quản trị không cho mã viết trong trang");
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(page.headers.get("x-frame-options"), "DENY");
+  assert.ok(!(await page.text()).includes("<script>"), "admin.html không còn mã viết thẳng trong trang");
+  assert.equal((await fetch(`${base}/api/admin/status`)).headers.get("cache-control"), "no-store");
+});

@@ -33,7 +33,7 @@ export async function requireAdmin(req, res, next) {
     req.actor = staffLabel(user);
     return next();
   }
-  if (!user && sharedKeyOk(req.get("x-admin-key") || req.query.key) && !(await hasOwner())) {
+  if (!user && sharedKeyOk(req.get("x-admin-key")) && !(await hasOwner())) {
     req.admin = { role: "owner", legacy: true };
     req.actor = `${String(req.body?.actor || "").trim().slice(0, 40) || "Không ghi tên"} · mật khẩu chung`;
     return next();
