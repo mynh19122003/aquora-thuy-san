@@ -7,7 +7,8 @@
 //   - Lịch sử: gộp theo id, trừ id đã xoá (historyDeleted); giữ 100 mục mới nhất.
 // Lưu ở kho dữ liệu, kind "user-data", id = id người dùng.
 
-export const LIMITS = { ponds: 50, feedsPerPond: 1000, waterPerPond: 60, weightsPerPond: 60, history: 100, historyDeleted: 2000, removedFeeds: 2000 };
+export const LIMITS = { ponds: 50, feedsPerPond: 1000, waterPerPond: 60, weightsPerPond: 60, costsPerPond: 500, history: 100, historyDeleted: 2000, removedFeeds: 2000 };
+export const COST_KINDS = ["feed", "medicine", "seed", "power", "labor", "other"];
 const WATER_PARAMS = ["temp", "ph", "alk", "do", "nh3", "no2", "sal"];
 
 const str = (v, n) => String(v ?? "").slice(0, n);
@@ -44,6 +45,15 @@ function cleanWeight(w) {
   return { id, date, weight: Math.min(weight, 1e5), survival: Math.max(0, Math.min(100, num(w.survival) || 100)) };
 }
 
+/** Một khoản chi của ao (đồng): loại, số tiền, ghi chú. */
+function cleanCost(c) {
+  const id = str(c?.id, 80);
+  const date = time(c?.date);
+  const amount = num(c?.amount);
+  if (!id || !date || !(amount > 0)) return null;
+  return { id, date, kind: COST_KINDS.includes(c.kind) ? c.kind : "other", amount: Math.min(Math.round(amount), 1e12), note: str(c.note, 200) };
+}
+
 /** Làm sạch một ao. Chỉ giữ các trường app dùng, giới hạn độ dài để một người không làm phình kho dữ liệu. */
 function cleanPond(p) {
   const id = str(p?.id, 80);
@@ -64,7 +74,11 @@ function cleanPond(p) {
     weighedAt: time(p.weighedAt),
     harvestKg: p.harvestKg == null ? null : Math.max(0, num(p.harvestKg)),
     harvestedAt: time(p.harvestedAt),
+    harvestSize: p.harvestSize == null ? null : Math.max(0, Math.min(num(p.harvestSize), 1e5)), // con/kg lúc thu
+    salePrice: p.salePrice == null ? null : Math.max(0, Math.min(Math.round(num(p.salePrice)), 1e9)), // đồng/kg
     feeds,
+    costs: (Array.isArray(p.costs) ? p.costs : []).map(cleanCost).filter(Boolean),
+    removedCostIds: (Array.isArray(p.removedCostIds) ? p.removedCostIds : []).map((x) => str(x, 80)).filter(Boolean),
     water: (Array.isArray(p.water) ? p.water : []).map(cleanWater).filter(Boolean),
     weights: (Array.isArray(p.weights) ? p.weights : []).map(cleanWeight).filter(Boolean),
     removedFeedIds: (Array.isArray(p.removedFeedIds) ? p.removedFeedIds : []).map((x) => str(x, 80)).filter(Boolean),
@@ -96,6 +110,9 @@ function mergePond(a, b) {
   for (const w of [...(a.water || []), ...(b.water || [])]) water.set(w.id, w);
   const weights = new Map();
   for (const w of [...(a.weights || []), ...(b.weights || [])]) weights.set(w.id, w);
+  const removedCosts = new Set([...(a.removedCostIds || []), ...(b.removedCostIds || [])]);
+  const costs = new Map();
+  for (const c of [...(a.costs || []), ...(b.costs || [])]) if (!removedCosts.has(c.id)) costs.set(c.id, c);
   return {
     ...base,
     // Ao đã xoá ở một máy thì xoá luôn, trừ khi máy kia sửa ao SAU lúc xoá (tạo lại / dùng tiếp).
@@ -104,6 +121,8 @@ function mergePond(a, b) {
     water: [...water.values()].sort(byDateDesc("date")).slice(0, LIMITS.waterPerPond),
     weights: [...weights.values()].sort(byDateDesc("date")).slice(0, LIMITS.weightsPerPond),
     removedFeedIds: [...removed].slice(-LIMITS.removedFeeds),
+    costs: [...costs.values()].sort(byDateDesc("date")).slice(0, LIMITS.costsPerPond),
+    removedCostIds: [...removedCosts].slice(-LIMITS.removedFeeds),
   };
 }
 

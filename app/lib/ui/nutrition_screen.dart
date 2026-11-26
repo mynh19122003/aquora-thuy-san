@@ -355,7 +355,10 @@ class _PondsTab extends StatelessWidget {
           child: Text('Chưa có ao nào. Bấm "Thêm ao" để bắt đầu ghi nhật ký cho ăn.',
               style: TextStyle(color: AppColors.muted, height: 1.45)),
         ),
-      for (final p in ponds)
+      // Ao đang nuôi trước, các vụ đã thu hoạch xếp sau dưới tiêu đề riêng.
+      for (final (i, p) in [...ponds.where((p) => !p.harvested), ...ponds.where((p) => p.harvested)].indexed) ...[
+        if (p.harvested && i == ponds.where((x) => !x.harvested).length)
+          const Padding(padding: EdgeInsets.only(top: 10, bottom: 4), child: SectionTitle('Vụ đã thu hoạch')),
         SectionCard(
           padding: EdgeInsets.zero,
           child: ListTile(
@@ -364,7 +367,10 @@ class _PondsTab extends StatelessWidget {
             subtitle: Text(
               [
                 catalog.speciesName(p.species),
-                p.harvested ? 'Đã thu hoạch' : 'Ngày nuôi ${p.daysOfCulture()}',
+                p.harvested
+                    ? 'Thu ${_date(p.harvestedAt ?? p.updatedAt)}, ${formatKg(p.harvestKg!)}'
+                    : 'Ngày nuôi ${p.daysOfCulture()}',
+                if (p.profit != null) '${p.profit! >= 0 ? 'Lãi' : 'Lỗ'} ${formatVnd(p.profit!.abs())}',
                 'Đã cho ăn ${formatKg(p.totalFeedKg)}',
                 if (p.fcr != null) 'FCR ${_num(p.fcr!, 2)}',
               ].join(' · '),
@@ -373,15 +379,19 @@ class _PondsTab extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondScreen(pondId: p.id))),
           ),
         ),
+      ],
     ]);
   }
 }
 
 /// Thêm hoặc sửa ao.
 class PondFormScreen extends StatefulWidget {
-  const PondFormScreen({super.key, this.pond});
+  const PondFormScreen({super.key, this.pond, this.template});
 
   final Pond? pond;
+
+  /// Vụ mới: lấy tên ao, loài từ vụ trước (ao mới, nhật ký trống).
+  final Pond? template;
 
   @override
   State<PondFormScreen> createState() => _PondFormScreenState();
@@ -389,12 +399,12 @@ class PondFormScreen extends StatefulWidget {
 
 class _PondFormScreenState extends State<PondFormScreen> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.pond?.name ?? '');
+  late final _name = TextEditingController(text: widget.pond?.name ?? widget.template?.name ?? '');
   late final _stocked = TextEditingController(text: widget.pond == null ? '' : '${widget.pond!.stocked}');
   late final _initial = TextEditingController(
       text: widget.pond == null || widget.pond!.initialWeight == 0 ? '' : _num(widget.pond!.initialWeight, 3));
   late final _survival = TextEditingController(text: widget.pond == null ? '90' : _num(widget.pond!.survival));
-  late String _species = widget.pond?.species ?? '';
+  late String _species = widget.pond?.species ?? widget.template?.species ?? '';
   late DateTime _stockedAt = widget.pond?.stockedAt ?? DateTime.now();
 
   @override
@@ -461,7 +471,12 @@ class _PondFormScreenState extends State<PondFormScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.pond == null ? 'Thêm ao' : 'Sửa ao')),
+      appBar: AppBar(
+          title: Text(widget.pond != null
+              ? 'Sửa ao'
+              : widget.template != null
+                  ? 'Vụ mới'
+                  : 'Thêm ao')),
       body: Form(
         key: _form,
         child: PageList(children: [
@@ -550,13 +565,32 @@ class PondScreen extends StatelessWidget {
       context: context,
       builder: (_) => _FieldsDialog(title: 'Thu hoạch', fields: [
         _F('Sản lượng thu được', suffix: 'kg', initial: p.harvestKg == null ? '' : _num(p.harvestKg!), required: true),
+        _F('Cỡ lúc thu (không bắt buộc)', suffix: 'con/kg', initial: p.harvestSize == null ? '' : _num(p.harvestSize!)),
+        _F('Giá bán (không bắt buộc)',
+            suffix: 'đ/kg', initial: p.salePrice == null ? '' : p.salePrice!.round().toString()),
       ]),
     );
     if (r == null || !context.mounted) return;
     context.read<PondModel>().update(p.id, (x) {
       x.harvestKg = parseNum(r[0]);
+      x.harvestSize = parseNum(r[1]);
+      x.salePrice = parseNum(r[2]);
       x.harvestedAt ??= DateTime.now();
     });
+  }
+
+  Future<void> _addCost(BuildContext context, Pond p) async {
+    final r = await showDialog<(String, double, String)>(context: context, builder: (_) => const _CostDialog());
+    if (r == null || !context.mounted) return;
+    context.read<PondModel>().addCost(p.id, r.$1, r.$2, note: r.$3);
+  }
+
+  /// Vụ mới trên cùng ao: tạo ao mới cùng tên, loài; vụ vừa xong giữ lại để xem, so sánh.
+  Future<void> _newSeason(BuildContext context, Pond p) async {
+    final before = context.read<PondModel>().ponds.length;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondFormScreen(template: p)));
+    // Đã tạo vụ mới thì quay về danh sách ao (vụ mới nằm đầu danh sách).
+    if (context.mounted && context.read<PondModel>().ponds.length > before) Navigator.of(context).pop();
   }
 
   Future<void> _delete(BuildContext context, Pond p) async {
@@ -648,9 +682,21 @@ class PondScreen extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => _harvest(context, p),
             icon: const Icon(Icons.inventory_2_outlined, size: 20),
-            label: Text(p.harvested ? 'Sửa sản lượng' : 'Thu hoạch'),
+            label: Text(p.harvested ? 'Sửa thu hoạch' : 'Thu hoạch'),
           ),
+          if (p.harvested)
+            FilledButton.icon(
+              onPressed: () => _newSeason(context, p),
+              icon: const Icon(Icons.restart_alt, size: 20),
+              label: const Text('Bắt đầu vụ mới'),
+            ),
         ]),
+        if (p.harvested) ...[
+          const SizedBox(height: 18),
+          _SeasonSummary(pond: p),
+        ],
+        const SizedBox(height: 18),
+        _CostSection(pond: p, onAdd: () => _addCost(context, p)),
         const SizedBox(height: 18),
         _PondCharts(pond: p),
         const SizedBox(height: 18),
@@ -682,6 +728,172 @@ class PondScreen extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Tổng kết vụ đã thu hoạch: sản lượng, cỡ, tỉ lệ sống thực, FCR, chi phí, giá thành, doanh thu, lãi lỗ.
+class _SeasonSummary extends StatelessWidget {
+  const _SeasonSummary({required this.pond});
+
+  final Pond pond;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pond;
+    return SectionCard(
+      key: const Key('season-summary'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Tổng kết vụ', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        _InfoLine('Thời gian nuôi', '${p.daysOfCulture()} ngày'),
+        _InfoLine('Sản lượng', formatKg(p.harvestKg!)),
+        if (p.harvestSize != null) _InfoLine('Cỡ lúc thu', '${_num(p.harvestSize!)} con/kg'),
+        if (p.actualSurvival != null) _InfoLine('Tỉ lệ sống thực tế', '${_num(p.actualSurvival!)}%'),
+        _InfoLine('FCR', p.fcr == null ? 'chưa đủ số liệu' : _num(p.fcr!, 2)),
+        _InfoLine('Tổng chi phí', p.totalCost > 0 ? formatVnd(p.totalCost) : 'chưa ghi'),
+        if (p.costPerKg != null) _InfoLine('Giá thành', '${formatVnd(p.costPerKg!)}/kg'),
+        if (p.revenue != null) _InfoLine('Doanh thu', formatVnd(p.revenue!)),
+        if (p.profit != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${p.profit! >= 0 ? 'Lãi' : 'Lỗ'}: ${formatVnd(p.profit!.abs())}',
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w700, color: p.profit! >= 0 ? AppColors.ok : AppColors.bad),
+            ),
+          )
+        else if (p.salePrice == null)
+          const Text('Nhập giá bán ở "Sửa thu hoạch" để tính doanh thu, lãi lỗ.',
+              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+      ]),
+    );
+  }
+}
+
+/// Chi phí của ao: tổng theo loại, danh sách các khoản, ghi thêm / xoá.
+class _CostSection extends StatelessWidget {
+  const _CostSection({required this.pond, required this.onAdd});
+
+  final Pond pond;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pond;
+    final byKind = <String, double>{};
+    for (final c in p.costs) {
+      byKind[c.kind] = (byKind[c.kind] ?? 0) + c.amount;
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: SectionTitle('Chi phí')),
+        TextButton.icon(onPressed: onAdd, icon: const Icon(Icons.add, size: 18), label: const Text('Ghi chi phí')),
+      ]),
+      if (p.costs.isEmpty)
+        const Text('Chưa ghi khoản chi nào. Ghi tiền thức ăn, thuốc, con giống, điện… để biết giá thành và lãi lỗ.',
+            style: TextStyle(color: AppColors.muted, height: 1.45))
+      else
+        SectionCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _InfoLine('Tổng chi phí', formatVnd(p.totalCost)),
+                for (final e in byKind.entries) _InfoLine(costKinds[e.key] ?? e.key, formatVnd(e.value)),
+                if (!p.harvested && p.biomassNowKg > 0)
+                  _InfoLine('Chi phí trên mỗi kg hiện có (ước tính)', formatVnd(p.totalCost / p.biomassNowKg)),
+              ]),
+            ),
+            for (final c in p.costs.take(100)) ...[
+              const Divider(height: 1),
+              ListTile(
+                dense: true,
+                title: Text(formatVnd(c.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text([c.kindLabel, _date(c.date), if (c.note.isNotEmpty) c.note].join(' · ')),
+                trailing: IconButton(
+                  tooltip: 'Xoá khoản này',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => context.read<PondModel>().removeCost(p.id, c),
+                ),
+              ),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// Hộp thoại ghi một khoản chi: loại, số tiền, ghi chú. Trả (loại, số tiền, ghi chú).
+class _CostDialog extends StatefulWidget {
+  const _CostDialog();
+
+  @override
+  State<_CostDialog> createState() => _CostDialogState();
+}
+
+class _CostDialogState extends State<_CostDialog> {
+  final _form = GlobalKey<FormState>();
+  final _amount = TextEditingController(), _note = TextEditingController();
+  String _kind = 'feed';
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Ghi chi phí'),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<String>(
+                initialValue: _kind,
+                isExpanded: true, // màn hẹp, chữ to: tên loại tự cắt thay vì tràn
+                decoration: const InputDecoration(labelText: 'Loại'),
+                items: [
+                  for (final e in costKinds.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _kind = v ?? 'other'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('cost-amount'),
+                controller: _amount,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: _numberInput,
+                decoration: const InputDecoration(labelText: 'Số tiền', suffixText: 'đ', helperText: 'Ví dụ 2.500.000'),
+                validator: (v) {
+                  final n = parseNum(v ?? '');
+                  return n == null || n <= 0 ? 'Nhập số tiền' : null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _note,
+                decoration:
+                    const InputDecoration(labelText: 'Ghi chú (không bắt buộc)', hintText: '10 bao thức ăn số 2'),
+              ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: () {
+              if (_form.currentState!.validate()) {
+                Navigator.pop(context, (_kind, parseNum(_amount.text)!, _note.text.trim()));
+              }
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      );
 }
 
 class _F {

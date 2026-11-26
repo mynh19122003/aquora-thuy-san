@@ -180,6 +180,62 @@ router.get("/api/admin/dataset.zip", requireAdmin, async (_req, res) => {
   await zip.finish();
 });
 
+/**
+ * Tổng quan cho chuyên gia: số ca 14 ngày, bệnh hay gặp và vùng nhiều ca (30 ngày), ca mới chưa ai xử lý quá 24 giờ.
+ * [now] để test.
+ */
+export function overview(leads, now = Date.now()) {
+  const DAY = 864e5;
+  const vnDay = (t) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
+  const t = (l) => Date.parse(l.createdAt) || 0;
+  const recent = leads.filter((l) => now - t(l) <= 30 * DAY);
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = vnDay(now - i * DAY);
+    const of = leads.filter((l) => vnDay(t(l)) === d);
+    days.push({ date: d, total: of.length, diagnose: of.filter((l) => l.type === "chan-doan").length, water: of.filter((l) => l.type === "nuoc").length, request: of.filter((l) => l.type === "tu-van").length });
+  }
+  const count = (list, key) => {
+    const m = new Map();
+    for (const l of list) {
+      const k = key(l);
+      if (k) m.set(k, (m.get(k) || 0) + 1);
+    }
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  // Bệnh: ưu tiên kết quả xét nghiệm, chưa có thì theo AI (bỏ "không xác định", "khoẻ").
+  const diseaseOf = (l) => {
+    const id = l.lab?.label || l.diagnosis?.disease_id;
+    return l.type === "chan-doan" && id && !["unknown", "healthy"].includes(id) ? id : null;
+  };
+  const regionOf = (l) => String(l.region || "").trim().replace(/\s+/g, " ").toLowerCase() || null;
+  const diagnosed = recent.filter(diseaseOf);
+  const pending = leads
+    .filter((l) => (l.status || "moi") === "moi" && now - t(l) > DAY)
+    .sort((a, b) => t(a) - t(b));
+  return {
+    days,
+    total30: recent.length,
+    labConfirmed30: recent.filter((l) => l.lab).length,
+    diseases: count(diagnosed, diseaseOf).slice(0, 8).map(([id, n]) => ({ id, n })),
+    regions: count(recent, regionOf)
+      .slice(0, 8)
+      .map(([key, n]) => {
+        const top = count(diagnosed.filter((l) => regionOf(l) === key), diseaseOf)[0];
+        // Hiện cách viết người nuôi dùng nhiều nhất (gộp "Cà Mau", " cà  mau ").
+        const label = count(recent.filter((l) => regionOf(l) === key), (l) => String(l.region).trim().replace(/\s+/g, " "))[0][0];
+        return { region: label, n, topDisease: top ? { id: top[0], n: top[1] } : null };
+      }),
+    pendingCount: pending.length,
+    pending: pending.slice(0, 30).map((l) => ({
+      id: l.id, createdAt: l.createdAt, type: l.type, name: l.name || "", phone: l.phone || "", region: l.region || "",
+      hours: Math.floor((now - t(l)) / 3600e3),
+    })),
+  };
+}
+
+router.get("/api/admin/overview", requireAdmin, async (_req, res) => res.json(overview(await store.find("leads", {}, { limit: 20000 }))));
+
 router.get("/api/admin/ai-accuracy", requireAdmin, async (_req, res) =>
   res.json(aiAccuracy(await store.find("leads", { type: "chan-doan" }, { limit: 20000 }))));
 

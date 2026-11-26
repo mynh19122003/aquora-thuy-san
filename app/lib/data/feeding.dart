@@ -184,6 +184,52 @@ class WeightLog {
       );
 }
 
+/// Loại chi phí của ao (mã khớp máy chủ: src/user-data.js COST_KINDS).
+const costKinds = {
+  'feed': 'Thức ăn',
+  'medicine': 'Thuốc, chế phẩm',
+  'seed': 'Con giống',
+  'power': 'Điện, nhiên liệu',
+  'labor': 'Nhân công',
+  'other': 'Khác',
+};
+
+/// Một khoản chi của ao (đồng).
+class CostLog {
+  CostLog({required this.date, required this.kind, required this.amount, this.note = '', String? id})
+      : id = id ?? 'p${date.microsecondsSinceEpoch}';
+
+  final String id;
+  final DateTime date;
+  final String kind;
+  final double amount;
+  final String note;
+
+  String get kindLabel => costKinds[kind] ?? costKinds['other']!;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'date': date.toUtc().toIso8601String(), 'kind': kind, 'amount': amount, 'note': note};
+
+  factory CostLog.fromJson(Map<String, dynamic> j) => CostLog(
+        id: '${j['id'] ?? ''}'.isEmpty ? null : '${j['id']}',
+        date: DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now(),
+        kind: costKinds.containsKey(j['kind']) ? '${j['kind']}' : 'other',
+        amount: j['amount'] is num ? (j['amount'] as num).toDouble() : 0,
+        note: '${j['note'] ?? ''}',
+      );
+}
+
+/// Tiền: 12.500.000 đ.
+String formatVnd(double v) {
+  final n = v.round().abs().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < n.length; i++) {
+    if (i > 0 && (n.length - i) % 3 == 0) b.write('.');
+    b.write(n[i]);
+  }
+  return '${v < 0 ? '-' : ''}$b đ';
+}
+
 class Pond {
   Pond({
     required this.id,
@@ -200,10 +246,16 @@ class Pond {
     List<WeightLog>? weights,
     this.harvestKg,
     this.harvestedAt,
+    this.harvestSize,
+    this.salePrice,
+    List<CostLog>? costs,
+    Set<String>? removedCostIds,
     DateTime? updatedAt,
     this.deleted = false,
     Set<String>? removedFeedIds,
   })  : avgWeight = avgWeight ?? initialWeight,
+        costs = costs ?? [],
+        removedCostIds = removedCostIds ?? {},
         feeds = feeds ?? [],
         water = water ?? [],
         weights = weights ?? [],
@@ -233,6 +285,13 @@ class Pond {
   double? harvestKg;
   DateTime? harvestedAt;
 
+  /// Cỡ lúc thu hoạch (con/kg) và giá bán (đồng/kg), không bắt buộc.
+  double? harvestSize, salePrice;
+
+  /// Các khoản chi, mới nhất trước; và mã các khoản đã xoá (để đồng bộ không làm chúng quay lại).
+  final List<CostLog> costs;
+  final Set<String> removedCostIds;
+
   /// Lần sửa cuối (để gộp giữa các máy: bản mới hơn thắng), ao đã xoá (giữ dấu xoá để máy khác không làm sống lại),
   /// và các lần ghi thức ăn đã xoá.
   DateTime updatedAt;
@@ -241,6 +300,19 @@ class Pond {
 
   bool get harvested => harvestKg != null;
   double get totalFeedKg => feeds.fold(0, (s, f) => s + f.kg);
+  double get totalCost => costs.fold(0, (s, c) => s + c.amount);
+
+  /// Tỉ lệ sống thực tế khi thu hoạch (%) = sản lượng × cỡ (con/kg) ÷ số con thả.
+  double? get actualSurvival {
+    final kg = harvestKg, size = harvestSize;
+    if (kg == null || size == null || size <= 0 || stocked <= 0) return null;
+    return (kg * size / stocked * 100).clamp(0, 100).toDouble();
+  }
+
+  /// Doanh thu = sản lượng × giá bán; lãi = doanh thu − tổng chi phí; giá thành = tổng chi phí ÷ sản lượng.
+  double? get revenue => harvestKg != null && salePrice != null ? harvestKg! * salePrice! : null;
+  double? get profit => revenue == null ? null : revenue! - totalCost;
+  double? get costPerKg => harvestKg != null && harvestKg! > 0 && totalCost > 0 ? totalCost / harvestKg! : null;
 
   /// Ngày nuôi tính tới hôm nay (hoặc tới ngày thu hoạch).
   int daysOfCulture([DateTime? now]) {
@@ -280,6 +352,10 @@ class Pond {
         'weights': weights.map((w) => w.toJson()).toList(),
         'harvestKg': harvestKg,
         'harvestedAt': harvestedAt?.toUtc().toIso8601String(),
+        'harvestSize': harvestSize,
+        'salePrice': salePrice,
+        'costs': costs.map((c) => c.toJson()).toList(),
+        'removedCostIds': removedCostIds.toList(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deleted': deleted,
         'removedFeedIds': removedFeedIds.toList(),
@@ -311,6 +387,13 @@ class Pond {
           .toList(),
       harvestKg: j['harvestKg'] is num ? (j['harvestKg'] as num).toDouble() : null,
       harvestedAt: DateTime.tryParse('${j['harvestedAt']}')?.toLocal(),
+      harvestSize: j['harvestSize'] is num ? (j['harvestSize'] as num).toDouble() : null,
+      salePrice: j['salePrice'] is num ? (j['salePrice'] as num).toDouble() : null,
+      costs: (j['costs'] is List ? j['costs'] as List : const [])
+          .whereType<Map>()
+          .map((e) => CostLog.fromJson(e.cast<String, dynamic>()))
+          .toList(),
+      removedCostIds: {for (final x in (j['removedCostIds'] is List ? j['removedCostIds'] as List : const [])) '$x'},
       updatedAt: DateTime.tryParse('${j['updatedAt']}')?.toLocal(),
       deleted: j['deleted'] == true,
       removedFeedIds: {for (final x in (j['removedFeedIds'] is List ? j['removedFeedIds'] as List : const [])) '$x'},

@@ -5,7 +5,7 @@ const TOKEN = "aquoraAdminToken";
 const getToken = () => { try { return localStorage.getItem(TOKEN) || ""; } catch { return ""; } };
 const setToken = (t) => { try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch {} };
 let me = null;
-let tab = "leads";
+let tab = "overview";
 const STATUS = { moi: "Mới", "da-lien-he": "Đã liên hệ", "dang-theo-doi": "Đang theo dõi", "hoan-tat": "Hoàn tất" };
 const ROLE = { owner: "Quản trị chính", admin: "Quản trị viên" };
 const actor = () => (me ? me.name || me.phone : "");
@@ -39,9 +39,9 @@ function signedIn(user) {
   document.getElementById("whorole").textContent = ROLE[user.role] || "";
   document.getElementById("stafftab").hidden = user.role !== "owner";
   // Người trước có thể đang ở tab khác (kể cả tab chỉ chủ mới thấy): luôn về tab đầu, xoá nội dung cũ.
-  tab = "leads";
+  tab = "overview";
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("table").innerHTML = "";
+  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("overview").innerHTML = document.getElementById("table").innerHTML = "";
   document.getElementById("auth").hidden = true;
   document.getElementById("app").hidden = false;
   if (user.mustChangePassword) openAccount(); else load();
@@ -465,6 +465,47 @@ document.getElementById("dzform").addEventListener("submit", async (e) => {
 // ---------- Dinh dưỡng: bảng khẩu phần, cẩm nang, câu hỏi người nuôi gửi AI ----------
 let nutri = null;
 const stageLines = (st) => st.map((x) => `${x.upTo} | ${x.rate} | ${x.meals} | ${x.feed} | ${x.protein}`).join("\n");
+// Tổng quan: ca chưa xử lý quá 24 giờ, số ca 14 ngày, bệnh hay gặp và vùng nhiều ca 30 ngày.
+async function renderOverview() {
+  const box = document.getElementById("overview");
+  await loadDiseases();
+  const r = await api("/api/admin/overview");
+  if (!r.ok) { box.innerHTML = '<p class="muted">Không tải được tổng quan.</p>'; return; }
+  const o = await r.json();
+  const name = (id) => esc(diseaseNames[id] || EXTRA[id] || id);
+  const TYPE = { "chan-doan": "Chẩn đoán", nuoc: "Nước ao", "tu-van": "Yêu cầu tư vấn" };
+  const max = Math.max(1, ...o.days.map((d) => d.total));
+  const card = 'style="padding:14px 16px;border:1px solid #e5e2db;border-radius:14px;min-width:0"';
+  box.innerHTML = `
+  <div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:12px">
+    <div ${card}>
+      <strong>Ca mới chưa xử lý quá 24 giờ: <span style="color:${o.pendingCount ? "#a33" : "inherit"}">${o.pendingCount}</span></strong>
+      ${o.pending.length ? `<table style="margin-top:8px;width:100%"><tbody>${o.pending.map((p) => `<tr>
+        <td class="small" style="white-space:nowrap">${p.hours} giờ</td><td class="small">${esc(TYPE[p.type] || p.type)}<br><span class="muted">${esc(p.name || "—")} · ${esc(p.phone)}</span></td>
+        <td class="small muted">${esc(p.region)}<br>Mã ca ${esc(p.id)}</td></tr>`).join("")}</tbody></table>
+        <p class="small muted">Đổi trạng thái ở tab Khách hàng / chẩn đoán để ca rời danh sách này.</p>` : '<p class="small muted">Không có ca nào bị bỏ sót.</p>'}
+    </div>
+    <div ${card}>
+      <strong>Số ca 14 ngày qua</strong> <span class="small muted">(30 ngày: ${o.total30} ca, ${o.labConfirmed30} ca có xét nghiệm)</span>
+      <div role="img" aria-label="Số ca mỗi ngày" style="display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:10px">
+        ${o.days.map((d) => `<div title="${esc(d.date)}: ${d.total} ca (${d.diagnose} chẩn đoán, ${d.water} nước ao, ${d.request} tư vấn)" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:100%">
+          <span class="small muted">${d.total || ""}</span>
+          <div style="width:100%;height:${Math.max(2, (d.total / max) * 90)}px;background:${d.total ? "#2e4a50" : "#e5e2db"};border-radius:3px"></div></div>`).join("")}
+      </div>
+      <div class="small muted" style="display:flex;justify-content:space-between"><span>${esc(o.days[0].date.slice(5))}</span><span>${esc(o.days[o.days.length - 1].date.slice(5))}</span></div>
+    </div>
+    <div ${card}>
+      <strong>Bệnh hay gặp (30 ngày)</strong>
+      <p class="small muted" style="margin:4px 0 8px">Theo kết quả xét nghiệm; ca chưa xét nghiệm tính theo AI.</p>
+      ${o.diseases.length ? `<table style="width:100%"><tbody>${o.diseases.map((d) => `<tr><td>${name(d.id)}</td><td style="text-align:right;white-space:nowrap">${d.n} ca</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có.</p>'}
+    </div>
+    <div ${card}>
+      <strong>Vùng nhiều ca (30 ngày)</strong>
+      ${o.regions.length ? `<table style="width:100%;margin-top:8px"><tbody>${o.regions.map((g) => `<tr><td>${esc(g.region)}</td><td style="text-align:right;white-space:nowrap">${g.n} ca</td><td class="small muted">${g.topDisease ? `${name(g.topDisease.id)} (${g.topDisease.n})` : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có ca nào ghi vùng nuôi.</p>'}
+    </div>
+  </div>`;
+}
+
 async function renderNutrition() {
   const [r, q] = await Promise.all([api("/api/admin/nutrition"), api("/api/admin/nutrition/questions")]);
   if (!r.ok) return;
@@ -549,7 +590,7 @@ document.getElementById("gdform").addEventListener("submit", async (e) => {
   gddlg.close(); toast("Đã lưu. App và AI dùng bản mới ngay."); renderNutrition();
 });
 
-const PANES = { library: "lib", staff: "staff", nutrition: "nutri" };
+const PANES = { overview: "overview", library: "lib", staff: "staff", nutrition: "nutri" };
 let pageLimit = 200;
 document.getElementById("more").addEventListener("click", () => { pageLimit += 200; load(); });
 async function load() {
@@ -560,7 +601,7 @@ async function load() {
   for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
   if (tab in PANES) {
     document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
-    await ({ library: renderLibrary, staff: renderStaff, nutrition: renderNutrition })[tab]();
+    await ({ overview: renderOverview, library: renderLibrary, staff: renderStaff, nutrition: renderNutrition })[tab]();
     return;
   }
   document.getElementById("kform").hidden = tab !== "knowledge";

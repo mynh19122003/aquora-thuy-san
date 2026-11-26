@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../state/app_state.dart';
+import '../state/case_updates.dart';
 import '../theme.dart';
 import 'account_screens.dart';
 import 'cart_screen.dart';
@@ -100,7 +101,10 @@ class ProfileScreen extends StatelessWidget {
                   _NavRow(
                     icon: Icons.photo_library_outlined,
                     title: 'Ảnh của tôi',
-                    subtitle: 'Ảnh đã gửi và kết quả xét nghiệm',
+                    subtitle: switch (context.watch<CaseUpdatesModel?>()?.count ?? 0) {
+                      0 => 'Ảnh đã gửi và kết quả xét nghiệm',
+                      final n => '$n ca có tin mới từ chuyên gia',
+                    },
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCasesScreen())),
                   ),
                   const Divider(),

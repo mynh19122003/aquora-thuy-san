@@ -392,6 +392,18 @@ class PondModel extends ChangeNotifier {
         p.removedFeedIds.add(log.id);
       });
 
+  /// Ghi một khoản chi (giữ 500 khoản gần nhất, như máy chủ).
+  void addCost(String id, String kind, double amount, {DateTime? date, String note = ''}) => update(id, (p) {
+        p.costs.insert(0, CostLog(date: date ?? DateTime.now(), kind: kind, amount: amount, note: note.trim()));
+        p.costs.sort((a, b) => b.date.compareTo(a.date));
+        if (p.costs.length > 500) p.costs.removeRange(500, p.costs.length);
+      });
+
+  void removeCost(String id, CostLog c) => update(id, (p) {
+        p.costs.remove(c);
+        p.removedCostIds.add(c.id);
+      });
+
   void _save() {
     _prefs.setString(_key, jsonEncode(_all.map((p) => p.toJson()).toList()));
     notifyListeners();

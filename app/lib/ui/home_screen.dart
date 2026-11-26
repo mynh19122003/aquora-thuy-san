@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../state/case_updates.dart';
 import '../theme.dart';
 import 'account_screens.dart';
 import 'cart_screen.dart';
@@ -32,12 +33,18 @@ class HomeScreen extends StatelessWidget {
     final nav = context.read<NavModel>();
     final name = profile.name.trim();
     final shop = catalog.shopEnabled;
+    // Màn thử riêng lẻ có thể không có CaseUpdatesModel.
+    final news = context.watch<CaseUpdatesModel?>()?.count ?? 0;
 
     return Scaffold(
       body: SafeArea(
         child: PageList(children: [
           _Header(greeting: _greeting(), name: name, showCart: shop),
           const SizedBox(height: 16),
+          if (news > 0) ...[
+            _ExpertNews(count: news, onOpen: () => _push(context, const MyCasesScreen())),
+            const SizedBox(height: 14),
+          ],
           AutoGallery(
             images: catalog.galleries['home'] ?? const [],
             placeholders: const [
@@ -59,7 +66,8 @@ class HomeScreen extends StatelessWidget {
             _Feature('Dinh dưỡng', Icons.restaurant_outlined, () => _push(context, const NutritionScreen())),
             _Feature('Thư viện bệnh', Icons.menu_book_outlined, () => nav.go(NavModel.library)),
             _Feature('Lịch sử', Icons.history, () => _push(context, const HistoryScreen())),
-            _Feature('Ảnh của tôi', Icons.photo_library_outlined, () => _push(context, const MyCasesScreen())),
+            _Feature('Ảnh của tôi', Icons.photo_library_outlined, () => _push(context, const MyCasesScreen()),
+                badge: news),
             _Feature('Chuyên gia', Icons.support_agent, () => ContactExpertSheet.show(context)),
             // Cửa hàng, giỏ hàng chỉ hiện khi máy chủ bật (khách chưa đăng ký kinh doanh).
             if (shop) _Feature('Cửa hàng', Icons.storefront_outlined, () => nav.go(NavModel.shop)),
@@ -267,11 +275,46 @@ class _SectionHead extends StatelessWidget {
 }
 
 class _Feature {
-  const _Feature(this.label, this.icon, this.onTap);
+  const _Feature(this.label, this.icon, this.onTap, {this.badge = 0});
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
+
+  /// Số tin mới hiện ở góc biểu tượng (0 = không hiện).
+  final int badge;
+}
+
+/// Thẻ báo chuyên gia vừa trả lời (lời nhắn, kết quả xét nghiệm).
+class _ExpertNews extends StatelessWidget {
+  const _ExpertNews({required this.count, required this.onOpen});
+
+  final int count;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.okSoft,
+        borderRadius: BorderRadius.circular(AppShape.card),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppShape.card),
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            child: Row(children: [
+              const Icon(Icons.mark_chat_unread_outlined, color: AppColors.ok),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  count == 1 ? 'Chuyên gia vừa trả lời ca của bạn' : 'Chuyên gia vừa trả lời $count ca của bạn',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ok),
+                ),
+              ),
+              TextButton(onPressed: onOpen, child: const Text('Xem')),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Lưới tính năng: 3 cột trên điện thoại, 6 cột khi màn rộng.
@@ -305,7 +348,12 @@ class _FeatureGrid extends StatelessWidget {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(color: AppColors.mist, borderRadius: BorderRadius.circular(14)),
-                          child: Icon(f.icon, size: 22, color: AppColors.brand),
+                          child: Badge(
+                            isLabelVisible: f.badge > 0,
+                            label: Text('${f.badge}'),
+                            backgroundColor: AppColors.bad,
+                            child: Icon(f.icon, size: 22, color: AppColors.brand),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Text(f.label,

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/case_updates.dart';
 import '../theme.dart';
 import 'expert.dart';
 import 'otp_screen.dart';
@@ -407,17 +408,25 @@ class MyCasesScreen extends StatefulWidget {
 class _MyCasesScreenState extends State<MyCasesScreen> {
   Future<List<MyCase>>? _future;
 
+  /// Ca có tin mới từ chuyên gia lúc mở màn này (đánh dấu "Mới"), rồi đánh dấu đã xem.
+  Set<String> _newIds = const {};
+
   @override
   void initState() {
     super.initState();
+    _newIds = context.read<CaseUpdatesModel?>()?.ids ?? const {};
     if (context.read<AuthModel>().loggedIn) _load();
   }
 
   void _load() {
     final api = context.read<ApiClient>();
     final auth = context.read<AuthModel>();
+    final updates = context.read<CaseUpdatesModel?>();
     setState(() {
-      _future = api.myCases().catchError((Object e) async {
+      _future = api.myCases().then((cases) {
+        updates?.markSeen();
+        return cases;
+      }).catchError((Object e) async {
         if (e is ApiException && e.message.contains('hết hạn')) await auth.expire();
         throw e;
       });
@@ -477,7 +486,7 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
                                 textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                           ),
                         ])
-                      : PageList(children: [for (final c in cases) _CaseCard(c)]),
+                      : PageList(children: [for (final c in cases) _CaseCard(c, isNew: _newIds.contains(c.id))]),
                 );
               },
             ),
@@ -486,9 +495,12 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
 }
 
 class _CaseCard extends StatelessWidget {
-  const _CaseCard(this.c);
+  const _CaseCard(this.c, {this.isNew = false});
 
   final MyCase c;
+
+  /// Có lời nhắn / kết quả xét nghiệm mới từ lần xem trước.
+  final bool isNew;
 
   static String _date(DateTime d) {
     String two(int n) => n.toString().padLeft(2, '0');
@@ -525,13 +537,22 @@ class _CaseCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                  c.isRequest
-                      ? 'Yêu cầu chuyên gia gọi lại'
-                      : c.isWater
-                          ? 'Đánh giá nước ao'
-                          : 'Chẩn đoán bệnh',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.accent)),
+              Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(
+                    c.isRequest
+                        ? 'Yêu cầu chuyên gia gọi lại'
+                        : c.isWater
+                            ? 'Đánh giá nước ao'
+                            : 'Chẩn đoán bệnh',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.accent)),
+                if (isNew)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: AppColors.bad, borderRadius: BorderRadius.circular(99)),
+                    child: const Text('Mới',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+              ]),
               const SizedBox(height: 2),
               if (c.isRequest)
                 Text(c.description.isEmpty ? 'Nhờ chuyên gia gọi lại tư vấn' : c.description,

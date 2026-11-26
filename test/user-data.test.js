@@ -81,3 +81,17 @@ test("nhật ký cân mẫu: gộp theo id, bỏ lần cân không hợp lệ", 
   const m = merge({ ponds: [pond("ao1", T(10), { weights: [w("c1", 5, 2.1), w("x", 6, 0)] })] }, { ponds: [pond("ao1", T(11), { weights: [w("c2", 9, 4.5)] })] });
   assert.deepEqual(m.ponds[0].weights.map((x) => [x.id, x.weight]), [["c2", 4.5], ["c1", 2.1]]);
 });
+
+test("chi phí ao: gộp theo id từ hai máy, khoản đã xoá không quay lại, bỏ khoản không hợp lệ; giữ thông tin thu hoạch", () => {
+  const cost = (id, d, amount, kind = "feed") => ({ id, date: T(d), amount, kind });
+  const a = {
+    ponds: [pond("ao1", T(10), { costs: [cost("c1", 1, 5_000_000), cost("c2", 2, 300_000, "medicine")], harvestKg: 1200, harvestSize: 55, salePrice: 120_000 })],
+  };
+  const b = {
+    ponds: [pond("ao1", T(9), { costs: [cost("c1", 1, 5_000_000), cost("c3", 3, 0), cost("c4", 4, 200_000, "la")], removedCostIds: ["c2"] })],
+  };
+  const p = merge(a, b).ponds[0];
+  assert.deepEqual(p.costs.map((c) => c.id), ["c4", "c1"], "c2 đã xoá, c3 số tiền 0 bị bỏ");
+  assert.equal(p.costs[0].kind, "other", "loại lạ thành 'khác'");
+  assert.deepEqual([p.harvestKg, p.harvestSize, p.salePrice], [1200, 55, 120_000], "thông tin thu hoạch theo bản mới hơn");
+});

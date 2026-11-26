@@ -48,6 +48,12 @@ class _FakeCatalog extends CatalogModel {
   Future<void> load() async {}
 }
 
+/// Cuộn để [f] nằm giữa màn (màn hẹp: nút sát mép dưới thì chạm không trúng, phần dưới chưa được dựng).
+Future<void> _center(WidgetTester tester, Finder f) async {
+  Scrollable.ensureVisible(tester.element(f), alignment: 0.3);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
@@ -233,12 +239,13 @@ void main() {
         ));
         await tester.scrollUntilVisible(find.byType(DailyBars), 200, scrollable: find.byType(Scrollable).first);
         expect(find.byType(DailyBars), findsOneWidget);
-        await tester.ensureVisible(find.text('Tăng trưởng'));
+        await _center(tester, find.text('Tăng trưởng'));
         await tester.tap(find.text('Tăng trưởng'));
         await tester.pumpAndSettle();
+        await _center(tester, find.text('Tăng trưởng'));
         expect(find.byType(TrendChart), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp('2 lần đo')), findsOneWidget);
-        await tester.ensureVisible(find.text('Chỉ số nước'));
+        await _center(tester, find.text('Chỉ số nước'));
         await tester.tap(find.text('Chỉ số nước'));
         await tester.pumpAndSettle();
         expect(find.widgetWithText(ChoiceChip, 'pH'), findsOneWidget);
