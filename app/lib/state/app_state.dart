@@ -249,6 +249,9 @@ class AuthModel extends ChangeNotifier {
   /// Xoá tài khoản trên máy chủ rồi xoá phiên trên máy.
   Future<void> deleteAccount(String password) async {
     await _api.deleteAccount(password);
+    // Dữ liệu trên máy vẫn là của người này (như hộp xác nhận đã báo). Quên chủ cũ để nếu họ đăng ký tài khoản mới,
+    // app đưa ao và lịch sử đang có lên tài khoản mới thay vì coi là của người khác và xoá đi.
+    await _prefs.remove(SyncModel.ownerKey);
     await expire();
   }
 
@@ -395,7 +398,10 @@ class SyncModel extends ChangeNotifier {
     if (_syncable) Future.microtask(syncNow);
   }
 
-  static const _atKey = 'sync.at', _ownerKey = 'sync.owner';
+  static const _atKey = 'sync.at', _ownerKey = ownerKey;
+
+  /// Tài khoản sở hữu dữ liệu trên máy: tài khoản khác đăng nhập thì xoá dữ liệu trên máy trước khi đồng bộ.
+  static const ownerKey = 'sync.owner';
 
   final ApiClient _api;
   final AuthModel _auth;

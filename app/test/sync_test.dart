@@ -22,14 +22,16 @@ class _Server {
   Map<String, dynamic> stored = {'ponds': <dynamic>[], 'history': <dynamic>[], 'historyDeleted': <dynamic>[]};
   final sent = <Map<String, dynamic>>[];
   bool fail = false;
+  String loginId = 'u1';
 
   late final client = MockClient((req) async {
     if (req.url.path == '/api/auth/login') {
       return _json({
         'token': _token,
-        'user': {'id': 'u1', 'phone': '0912345678'},
+        'user': {'id': loginId, 'phone': '0912345678'},
       });
     }
+    if (req.url.path == '/api/me/delete') return _json({'ok': true});
     if (req.url.path == '/api/me/sync') {
       if (fail) throw http.ClientException('mất mạng');
       final body = jsonDecode(req.body) as Map<String, dynamic>;
@@ -165,6 +167,31 @@ void main() {
       expect(server.sent.single['ponds'], isEmpty, reason: 'không gửi ao của người khác vào tài khoản này');
       expect(s.ponds.ponds, isEmpty);
       expect(s.prefs.getString('sync.owner'), 'u1');
+    });
+
+    test('xoá tài khoản rồi đăng ký tài khoản mới trên cùng máy: ao và lịch sử trên máy chuyển sang tài khoản mới',
+        () async {
+      final server = _Server();
+      final s = await _setup(server, extra: {
+        'sync.owner': 'u1',
+        'ponds': jsonEncode([_pondJson('ao-cua-toi', 'Ao của tôi')]),
+      });
+      s.history.add(HistoryKind.disease, {'id': 'ca1'});
+      await _settle();
+      await s.auth.deleteAccount('matkhau');
+      expect(s.auth.loggedIn, isFalse);
+      expect(s.ponds.ponds.single.name, 'Ao của tôi', reason: 'xoá tài khoản vẫn giữ dữ liệu trên máy');
+      server
+        ..stored = {'ponds': <dynamic>[], 'history': <dynamic>[], 'historyDeleted': <dynamic>[]}
+        ..sent.clear()
+        ..loginId = 'u2';
+      await s.auth.login('0912345678', 'matkhaumoi');
+      await _settle();
+      expect(s.ponds.ponds.single.name, 'Ao của tôi', reason: 'không coi là dữ liệu của người khác mà xoá');
+      expect(s.history.entries, hasLength(1));
+      expect(((server.sent.single['ponds'] as List).single as Map)['name'], 'Ao của tôi',
+          reason: 'đưa lên tài khoản mới');
+      expect(s.prefs.getString('sync.owner'), 'u2');
     });
 
     test('đang dùng mật khẩu tạm thì chưa đồng bộ', () async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,6 +56,10 @@ class AquoraApp extends StatelessWidget {
         title: appName,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        // Chữ có sẵn của Flutter (hộp chọn giờ, nút quay lại, chọn/chép chữ…) hiện tiếng Việt thay vì tiếng Anh.
+        locale: const Locale('vi'),
+        supportedLocales: const [Locale('vi'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         // Giữ cỡ chữ hệ thống trong khoảng an toàn để bố cục không vỡ khi người dùng phóng chữ quá lớn.
         builder: (context, child) {
           final largeText = context.select<SettingsModel, bool>((m) => m.largeText);

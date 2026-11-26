@@ -122,6 +122,10 @@ class _WaterScreenState extends State<WaterScreen> {
                         child: Text(p.unit.isEmpty ? p.label : '${p.label} (${p.unit})'),
                       ),
                       helperText: 'Tối ưu ${rangeText(std[p.key]!)}',
+                      // Gõ nhầm (vd. "3,53,5") thì báo ngay, không âm thầm bỏ qua chỉ số đó khi đánh giá.
+                      errorText: _values[p.key]!.text.trim().isNotEmpty && parseNumber(_values[p.key]!.text) == null
+                          ? 'Số không hợp lệ'
+                          : null,
                       isDense: true,
                     ),
                   ),
