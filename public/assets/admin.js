@@ -1,0 +1,587 @@
+// Trang quản trị. Tách khỏi admin.html để trang chạy với chính sách bảo mật chỉ cho phép mã từ file của máy chủ
+// (Content-Security-Policy script-src 'self'): mã lạ chèn vào trang không chạy được, không đọc được mã phiên.
+// Phiên đăng nhập: mỗi người một tài khoản (số điện thoại + mật khẩu). Lưu mã phiên trên trình duyệt này đến khi đăng xuất.
+const TOKEN = "aquoraAdminToken";
+const getToken = () => { try { return localStorage.getItem(TOKEN) || ""; } catch { return ""; } };
+const setToken = (t) => { try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch {} };
+let me = null;
+let tab = "leads";
+const STATUS = { moi: "Mới", "da-lien-he": "Đã liên hệ", "dang-theo-doi": "Đang theo dõi", "hoan-tat": "Hoàn tất" };
+const ROLE = { owner: "Quản trị chính", admin: "Quản trị viên" };
+const actor = () => (me ? me.name || me.phone : "");
+const authHeaders = () => ({ Authorization: `Bearer ${getToken()}` });
+const api = async (url, opt = {}) => {
+  const r = await fetch(url, { ...opt, headers: { ...authHeaders(), "Content-Type": "application/json", ...(opt.headers || {}) } });
+  if (r.status === 401 || r.status === 403) {
+    const d = await r.clone().json().catch(() => ({}));
+    if (d.mustChangePassword) openAccount();
+    else if (r.status === 401 || /chưa được cấp quyền/.test(d.error || "")) { toast(d.error || "Vui lòng đăng nhập"); showAuth(); }
+  }
+  return r;
+};
+
+const forms = ["login", "register", "forgot", "setup"];
+function showForm(name) { forms.forEach((f) => (document.getElementById(f).hidden = f !== name)); }
+async function showAuth() {
+  me = null; setToken("");
+  document.getElementById("app").hidden = true;
+  document.getElementById("auth").hidden = false;
+  const st = await fetch("/api/admin/status").then((r) => r.json()).catch(() => ({ ownerExists: true }));
+  document.getElementById("forgotlink").hidden = !st.ownerExists;
+  document.getElementById("setuptitle").textContent = st.ownerExists ? "Quản trị chính đặt lại mật khẩu" : "Thiết lập quản trị chính";
+  document.getElementById("setupnote").hidden = st.ownerExists;
+  document.getElementById("setupback").hidden = !st.ownerExists;
+  showForm(st.ownerExists ? "login" : "setup");
+}
+function signedIn(user) {
+  me = user;
+  document.getElementById("who").textContent = user.name ? `${user.name} (${user.phone})` : user.phone;
+  document.getElementById("whorole").textContent = ROLE[user.role] || "";
+  document.getElementById("stafftab").hidden = user.role !== "owner";
+  // Người trước có thể đang ở tab khác (kể cả tab chỉ chủ mới thấy): luôn về tab đầu, xoá nội dung cũ.
+  tab = "leads";
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("table").innerHTML = "";
+  document.getElementById("auth").hidden = true;
+  document.getElementById("app").hidden = false;
+  if (user.mustChangePassword) openAccount(); else load();
+}
+
+// ---------- Tài khoản của tôi ----------
+const accdlg = document.getElementById("accdlg");
+function openAccount() {
+  if (!me) return;
+  accname.value = me.name || ""; accuser.value = me.phone;
+  document.getElementById("accphone").textContent = me.phone;
+  document.getElementById("accmust").hidden = !me.mustChangePassword;
+  document.getElementById("nameform").hidden = !!me.mustChangePassword;
+  document.getElementById("accclose").textContent = me.mustChangePassword ? "Đăng xuất" : "Đóng";
+  if (!accdlg.open) accdlg.showModal();
+}
+document.getElementById("accbtn").addEventListener("click", openAccount);
+// Đang dùng mật khẩu tạm thì không đóng hộp để làm việc khác được: chỉ đổi mật khẩu hoặc đăng xuất.
+accdlg.addEventListener("cancel", (e) => { if (me && me.mustChangePassword) e.preventDefault(); });
+document.getElementById("accclose").addEventListener("click", () => {
+  accdlg.close();
+  if (me && me.mustChangePassword) document.getElementById("logout").click();
+});
+document.getElementById("nameform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await api("/api/admin/account", { method: "PATCH", body: JSON.stringify({ name: accname.value }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.error || "Không lưu được"); return; }
+  me = d.user; document.getElementById("who").textContent = `${me.name} (${me.phone})`;
+  toast("Đã đổi họ tên");
+});
+document.getElementById("passform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (pnew.value !== pnew2.value) { toast("Hai lần nhập mật khẩu mới không khớp"); return; }
+  const r = await api("/api/admin/account/password", { method: "POST", body: JSON.stringify({ current: pcur.value, password: pnew.value }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.error || "Không đổi được"); return; }
+  pcur.value = pnew.value = pnew2.value = "";
+  const wasMust = me.mustChangePassword;
+  setToken(d.token); me = d.user;
+  accdlg.close(); toast("Đã đổi mật khẩu");
+  if (wasMust) signedIn(me);
+});
+document.getElementById("auth").addEventListener("click", (e) => {
+  const f = e.target.dataset && e.target.dataset.show;
+  if (f) { e.preventDefault(); showForm(f); }
+});
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { ok: r.ok, d: await r.json().catch(() => ({})) };
+}
+document.getElementById("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { ok, d } = await post("/api/admin/login", { phone: lphone.value, password: lpass.value });
+  if (!ok) { toast(d.error || "Đăng nhập thất bại"); return; }
+  lpass.value = ""; setToken(d.token); signedIn(d.user);
+});
+document.getElementById("register").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { ok, d } = await post("/api/auth/register", { name: rname.value, phone: rphone.value, password: rpass.value, otp: rotp.value });
+  if (!ok) { toast(d.error || "Đăng ký thất bại"); return; }
+  rpass.value = rotp.value = ""; lphone.value = d.user.phone; showForm("login");
+  toast(`Đã tạo tài khoản ${d.user.phone}. Nhờ quản trị chính cấp quyền rồi đăng nhập.`);
+});
+// Gửi mã OTP (đăng ký / quên mật khẩu); nút đếm ngược 60 giây trước khi gửi lại được.
+document.querySelectorAll("button[data-otp]").forEach((btn) => btn.addEventListener("click", async () => {
+  const purpose = btn.dataset.otp;
+  const phone = (purpose === "register" ? rphone : fphone).value;
+  btn.disabled = true;
+  const { ok, d } = await post("/api/auth/otp", { phone, purpose });
+  if (!ok) { btn.disabled = false; toast(d.error || "Không gửi được mã"); return; }
+  toast("Đã gửi mã tới " + phone + ". Mã dùng được 5 phút.");
+  let left = d.resendIn || 60;
+  const tick = () => {
+    if (left <= 0) { btn.disabled = false; btn.textContent = "Gửi lại mã"; return; }
+    btn.textContent = `Gửi lại (${left--}s)`;
+    setTimeout(tick, 1000);
+  };
+  tick();
+}));
+document.getElementById("forgot").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { ok, d } = await post("/api/auth/reset", { phone: fphone.value, otp: fotp.value, password: fpass.value });
+  fpass.value = fotp.value = "";
+  if (!ok) { toast(d.error || "Không đặt lại được"); return; }
+  lphone.value = d.user.phone; showForm("login");
+  toast("Đã đặt mật khẩu mới. Đăng nhập bằng mật khẩu này.");
+});
+document.getElementById("setup").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { ok, d } = await post("/api/admin/setup", { name: sname.value, phone: sphone.value, password: spass.value, key: skey.value });
+  skey.value = spass.value = "";
+  if (!ok) { toast(d.error || "Không thiết lập được"); return; }
+  setToken(d.token); signedIn(d.user); toast("Đã thiết lập. Từ giờ đăng nhập bằng số điện thoại và mật khẩu này.");
+});
+document.getElementById("logout").addEventListener("click", async () => {
+  await fetch("/api/admin/logout", { method: "POST", headers: authHeaders() }).catch(() => {});
+  showAuth();
+});
+
+// Ảnh khách gửi chỉ mở được khi đã đăng nhập: tải bằng mã phiên rồi xem ngay trong trang.
+document.addEventListener("click", async (e) => {
+  const a = e.target.closest && e.target.closest("a[data-img]");
+  if (!a) return;
+  e.preventDefault();
+  const r = await api(`/api/admin/uploads/${encodeURIComponent(a.dataset.img)}`);
+  if (!r.ok) { toast("Không mở được ảnh"); return; }
+  const img = document.getElementById("imgview");
+  if (img.src) URL.revokeObjectURL(img.src);
+  img.src = URL.createObjectURL(await r.blob());
+  document.getElementById("imgdlg").showModal();
+});
+document.getElementById("imgdlg").addEventListener("click", (e) => e.currentTarget.close());
+
+// ---------- Quản trị viên (chỉ quản trị chính) ----------
+async function renderStaff() {
+  const r = await api("/api/admin/staff");
+  if (!r.ok) return;
+  const rows = await r.json();
+  const box = document.getElementById("staff");
+  box.innerHTML = `
+    <h2 style="margin:20px 0 6px">Quản trị viên</h2>
+    <p class="small muted">Người được cấp quyền đăng nhập trang này bằng số điện thoại và mật khẩu của họ. Họ cần đăng ký tài khoản trước (trong app hoặc bấm "Đăng ký" ở trang đăng nhập này). Thu hồi quyền có hiệu lực ngay.</p>
+    <form id="grant" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <input id="gphone" type="tel" inputmode="tel" required placeholder="Số điện thoại cần cấp quyền" style="max-width:260px">
+      <button class="btn">Cấp quyền quản trị</button></form>
+    <div class="table-wrap"><table class="param-table"><thead><tr><th>Người</th><th>Vai trò</th><th>Cấp bởi</th><th></th></tr></thead><tbody>
+    ${rows.map((u) => `<tr><td><b>${esc(u.name || "—")}</b><br><a href="tel:${esc(u.phone)}">${esc(u.phone)}</a></td>
+      <td>${esc(ROLE[u.role] || u.role)}</td>
+      <td class="small">${esc(u.roleBy || "—")}${u.roleAt ? `<br><span class="muted">${new Date(u.roleAt).toLocaleString("vi-VN")}</span>` : ""}</td>
+      <td>${u.role === "owner" ? "" : `<button class="chip" type="button" data-reset="${esc(u.phone)}" data-resetname="${esc(u.name || u.phone)}">Đặt lại mật khẩu</button> <button class="chip" type="button" data-revoke="${esc(u.phone)}">Thu hồi</button>`}${u.mustChangePassword ? '<br><span class="small muted">Đang dùng mật khẩu tạm</span>' : ""}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+async function setStaff(phone, role) {
+  const r = await api("/api/admin/staff", { method: "POST", body: JSON.stringify({ phone, role }) });
+  const d = await r.json().catch(() => ({}));
+  toast(r.ok ? (role ? `Đã cấp quyền cho ${d.user.name || d.user.phone}` : "Đã thu hồi quyền") : d.error || "Không lưu được");
+  if (r.ok) renderStaff();
+}
+document.getElementById("staff").addEventListener("submit", (e) => { e.preventDefault(); setStaff(document.getElementById("gphone").value, "admin"); });
+document.getElementById("staff").addEventListener("click", (e) => {
+  const p = e.target.dataset && e.target.dataset.revoke;
+  if (p && confirm(`Thu hồi quyền quản trị của ${p}?`)) setStaff(p, null);
+  const rp = e.target.dataset && e.target.dataset.reset;
+  if (rp) {
+    resetPhone = rp;
+    document.getElementById("resetwho").textContent = e.target.dataset.resetname;
+    resetpass.value = ""; resetdlg.showModal();
+  }
+});
+let resetPhone = null;
+const resetdlg = document.getElementById("resetdlg");
+document.getElementById("resetcancel").addEventListener("click", () => resetdlg.close());
+document.getElementById("resetform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await api("/api/admin/staff/reset", { method: "POST", body: JSON.stringify({ phone: resetPhone, password: resetpass.value }) });
+  const d = await r.json().catch(() => ({}));
+  resetpass.value = "";
+  if (!r.ok) { toast(d.error || "Không đặt lại được"); return; }
+  resetdlg.close(); toast("Đã đặt mật khẩu tạm. Báo trực tiếp cho người đó."); renderStaff();
+});
+document.querySelector(".filters").addEventListener("click", (e) => {
+  if (!e.target.dataset.tab) return;
+  tab = e.target.dataset.tab;
+  pageLimit = 200;
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === e.target));
+  load();
+});
+
+const NOTE_STATUS = { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" };
+let diseaseNames = null;
+async function loadDiseases() {
+  if (diseaseNames) return;
+  const c = await (await fetch("/api/catalog")).json();
+  diseaseNames = Object.fromEntries(c.diseases.map((d) => [d.id, d.name]));
+  document.getElementById("kdisease").innerHTML = c.diseases.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+}
+
+function renderKnowledge(t, rows, time) {
+  t.innerHTML = `<thead><tr><th>Thời gian</th><th>Bệnh</th><th>Tiêu đề và nội dung</th><th>Người nhập</th><th>Trạng thái</th></tr></thead><tbody>${rows.length ? rows.map((x) => `<tr>
+    <td class="small">${time(x.createdAt)}</td>
+    <td class="small">${esc(diseaseNames[x.diseaseId] || x.diseaseId)}</td>
+    <td style="min-width:320px"><input data-id="${x.id}" data-field="title" value="${esc(x.title)}" style="font-weight:600"><textarea data-id="${x.id}" data-field="content" rows="4" style="margin-top:6px;width:100%">${esc(x.content)}</textarea></td>
+    <td class="small">${esc(x.author || "—")}</td>
+    <td><select data-id="${x.id}" data-field="status">${Object.entries(NOTE_STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>${x.status === "published" ? '<br><span class="small muted">AI và app đang dùng</span>' : ""}</td>
+  </tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có mục nào.</td></tr>'}</tbody>`;
+}
+
+document.getElementById("kform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = { diseaseId: kdisease.value, title: ktitle.value, content: kcontent.value };
+  const r = await api("/api/admin/knowledge", { method: "POST", body: JSON.stringify(body) });
+  if (!r.ok) { toast((await r.json()).error || "Lưu thất bại"); return; }
+  ktitle.value = ""; kcontent.value = "";
+  toast("Đã lưu nháp");
+  load();
+});
+
+const EXTRA = { healthy: "Khoẻ mạnh", "moi-truong": "Do môi trường nuôi", khac: "Khác" };
+const ACTION = { "tra-loi": "Nhắn người nuôi", "ket-qua-ai": "AI trả kết quả", "trang-thai": "Đổi trạng thái", "ghi-chu": "Ghi chú", "ket-qua-xet-nghiem": "Kết quả xét nghiệm", "vao-kho-du-lieu": "Đưa vào kho dữ liệu", "ra-kho-du-lieu": "Bỏ khỏi kho dữ liệu", "yeu-cau-chuyen-gia": "Yêu cầu chuyên gia" };
+const logHtml = (x) => (x.log && x.log.length)
+  ? `<details class="small" style="margin-top:6px"><summary>Nhật ký (${x.log.length})</summary>${x.log.map((e) => `<div>${new Date(e.at).toLocaleString("vi-VN")} · <b>${esc(e.by)}</b> · ${esc(ACTION[e.action] || e.action)}${e.detail ? ` · ${esc(e.detail)}` : ""}</div>`).join("")}${x.ai ? `<div class="muted">AI: ${esc(x.ai.provider)} / ${esc(x.ai.model)} · lời nhắc ${esc(x.ai.promptVersion || "")}</div>` : ""}</details>`
+  : "";
+const labHtml = (x) => x.type === "tu-van" && !x.caseId ? "" : `<div style="margin-top:6px">${x.lab ? `<span class="small"><b>Xét nghiệm:</b> ${esc(x.lab.labelName)}${x.lab.method ? ` (${esc(x.lab.method)})` : ""}${x.dataset ? " · <b>trong kho dữ liệu</b>" : ""}</span><br>` : ""}<button class="chip" type="button" data-lab="${x.id}">${x.lab ? "Sửa kết quả xét nghiệm" : "Nhập kết quả xét nghiệm"}</button></div>`;
+
+let labCase = null;
+const labdlg = document.getElementById("labdlg");
+document.getElementById("labcancel").addEventListener("click", () => labdlg.close());
+document.getElementById("table").addEventListener("click", async (e) => {
+  const id = e.target.dataset && e.target.dataset.lab;
+  if (!id) return;
+  if (!actor()) { toast("Nhập tên người thao tác trước (để ghi nhật ký)"); return; }
+  await loadDiseases();
+  labCase = id;
+  document.getElementById("labcase").textContent = id;
+  document.getElementById("lablabel").innerHTML = Object.entries(diseaseNames).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("") + Object.entries(EXTRA).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  labdlg.showModal();
+});
+document.getElementById("labform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = { label: lablabel.value, labelText: labtext.value, method: labmethod.value, note: labnote.value, addToDataset: labds.checked, actor: actor() };
+  const r = await api(`/api/admin/leads/${labCase}/lab`, { method: "POST", body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.error || "Lưu thất bại"); return; }
+  labdlg.close();
+  toast(d.warning || "Đã lưu kết quả xét nghiệm");
+  labtext.value = labmethod.value = labnote.value = "";
+  load();
+});
+
+document.getElementById("dscsv").addEventListener("click", async () => {
+  const r = await api("/api/admin/dataset.csv");
+  if (!r.ok) { toast("Không tải được"); return; }
+  const url = URL.createObjectURL(await r.blob());
+  Object.assign(document.createElement("a"), { href: url, download: "aquora-dataset.csv" }).click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById("pwform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await api("/api/admin/users/reset", { method: "POST", body: JSON.stringify({ phone: pwphone.value, password: pwtemp.value }) });
+  const d = await r.json().catch(() => ({}));
+  pwtemp.value = "";
+  toast(r.ok ? `Đã đặt mật khẩu tạm cho ${d.user.phone}. Báo trực tiếp cho người nuôi.` : d.error || "Không đặt lại được");
+});
+
+// Lượt dùng AI hôm nay (Gemini miễn phí có hạn mức theo phút và theo ngày).
+async function renderAiUsage() {
+  const r = await api("/api/admin/ai-usage");
+  if (!r.ok) return;
+  const u = await r.json();
+  const sum = (counts, ev) => Object.entries(counts || {}).filter(([k]) => k.endsWith("." + ev)).reduce((s, [, v]) => s + v, 0);
+  const day = u.days[0] && u.days[0].date === new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) ? u.days[0].counts : {};
+  const n = u.now;
+  document.getElementById("aiusage").innerHTML = `<b>AI hôm nay</b> (${esc(u.provider)} · ${esc(u.model)}):
+    ${sum(day, "call")} lượt gọi · ${sum(day, "ok")} thành công · ${sum(day, "cache")} dùng lại câu trả lời cũ (không tốn lượt) ·
+    ${sum(day, "quota")} lần hết lượt · ${sum(day, "busy")} lần báo bận · ${sum(day, "error")} lỗi khác<br>
+    <span class="muted">Đang chạy ${n.running}, xếp hàng ${n.waiting}, ${n.callsLastMinute}/${n.limits.rpm} lượt trong 1 phút gần nhất.</span>
+    ${n.pausedUntil ? `<br><b style="color:#a33">Tạm ngưng gọi AI tới ${new Date(n.pausedUntil).toLocaleTimeString("vi-VN")}: ${esc(n.pausedReason)}</b>` : ""}`;
+}
+
+function renderDataset(t, rows, time) {
+  t.innerHTML = `<thead><tr><th>Ca</th><th>Ảnh</th><th>Nhãn đúng (xét nghiệm)</th><th>AI dự đoán ban đầu</th><th>Xác nhận</th></tr></thead><tbody>${rows.length ? rows.map((x) => `<tr>
+    <td class="small"><strong>${esc(x.caseId)}</strong><br>${esc(x.species)}</td>
+    <td><a href="#" data-img="${esc(x.image)}">Xem ảnh</a></td>
+    <td><strong>${esc(x.labelName)}</strong>${x.method ? `<br><span class="small muted">${esc(x.method)}</span>` : ""}</td>
+    <td class="small">${esc(diseaseNames[x.aiPredicted] || x.aiPredicted)} · ${esc(x.aiConfidence)}%<br><span class="muted">${esc(x.aiModel)}</span></td>
+    <td class="small">${esc(x.confirmedBy || "—")}<br>${time(x.confirmedAt)}</td>
+  </tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có ảnh nào được xét nghiệm và đưa vào kho.</td></tr>'}</tbody>`;
+}
+
+// ---------- Thư viện bệnh & ảnh minh hoạ ----------
+let lib = null;
+const imgUrl = (f) => `/api/media/${encodeURIComponent(f)}`;
+const linesOf = (a) => (a || []).join("\n");
+
+/** Thu nhỏ ảnh về tối đa 1280px, JPEG 85% (ảnh điện thoại 5–10 MB → khoảng 200–400 KB). */
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const c = Object.assign(document.createElement("canvas"), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+}
+async function upload(files) {
+  const out = [];
+  for (const f of files) {
+    const fd = new FormData();
+    fd.append("image", await shrink(f), "anh.jpg");
+    const r = await fetch("/api/admin/media", { method: "POST", headers: authHeaders(), body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Tải ảnh thất bại"); continue; }
+    out.push({ file: d.file, caption: "" });
+  }
+  return out;
+}
+const imagesHtml = (items, attr) => items.map((x, i) => `<figure><img src="${imgUrl(x.file)}" alt=""><input data-${attr}-cap="${i}" value="${esc(x.caption)}" placeholder="Chú thích"><button type="button" data-${attr}-del="${i}">Xoá</button></figure>`).join("") || '<span class="muted">Chưa có ảnh.</span>';
+const readCaptions = (box, items, attr) => box.querySelectorAll(`[data-${attr}-cap]`).forEach((el) => (items[+el.dataset[attr + "Cap"]].caption = el.value));
+
+async function renderLibrary() {
+  const r = await api("/api/admin/library");
+  if (!r.ok) return;
+  lib = await r.json();
+  const box = document.getElementById("lib");
+  const sp = (ids) => ids.map((i) => esc(lib.species[i] || i)).join(", ");
+  box.innerHTML = `
+    <h2 style="margin:20px 0 6px">Bộ ảnh chạy (gallery) trong app</h2>
+    <p class="small muted">Ảnh hiện ở Trang chủ, mục Chẩn đoán và Nước ao. Bấm Lưu bộ ảnh sau khi thêm, xoá hoặc sửa chú thích.</p>
+    ${Object.entries(lib.galleryNames).map(([g, name]) => `<div style="border:1px solid #e5e2db;border-radius:14px;padding:12px;margin:10px 0">
+      <b>${esc(name)}</b><div class="imgs" data-gbox="${g}">${imagesHtml(lib.galleries[g] || [], "g")}</div>
+      <input type="file" accept="image/*" multiple data-gfile="${g}"> <button class="btn" type="button" data-gsave="${g}">Lưu bộ ảnh</button></div>`).join("")}
+    <h2 style="margin:24px 0 6px">Thư viện bệnh</h2>
+    <p class="small muted">Sửa xong là app và AI dùng ngay, không cần cập nhật app. Bệnh có dấu ✎ là đã được sửa so với bản gốc.</p>
+    <button class="btn" type="button" id="dznew">+ Thêm bệnh mới</button>
+    <div class="table-wrap"><table class="param-table"><thead><tr><th>Bệnh</th><th>Đối tượng</th><th>Ảnh</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    ${lib.diseases.map((d) => `<tr><td><b>${esc(d.name)}</b>${d.updatedAt ? ' <span title="Đã sửa">✎</span>' : ""}<br><span class="small muted">${esc(d.agent || "")}</span></td>
+      <td class="small">${sp(d.species)}</td><td>${(d.images || []).length}</td>
+      <td class="small">${d.hidden ? "Đang ẩn" : "Hiển thị"}${d.updatedBy ? `<br><span class="muted">Sửa: ${esc(d.updatedBy)}</span>` : ""}</td>
+      <td><button class="chip" type="button" data-dzedit="${esc(d.id)}">Sửa</button></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+const galleryDraft = {};
+document.getElementById("lib").addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.id === "dznew") return openDisease(null);
+  if (t.dataset.dzedit) return openDisease(t.dataset.dzedit);
+  const gbox = t.closest("[data-gbox]");
+  if (t.dataset.gDel !== undefined && gbox) {
+    const g = gbox.dataset.gbox, items = (galleryDraft[g] ||= [...(lib.galleries[g] || [])]);
+    readCaptions(gbox, items, "g"); items.splice(+t.dataset.gDel, 1); gbox.innerHTML = imagesHtml(items, "g");
+  }
+  if (t.dataset.gsave) {
+    if (!actor()) { toast("Nhập tên người thao tác trước"); return; }
+    const g = t.dataset.gsave, items = (galleryDraft[g] ||= [...(lib.galleries[g] || [])]);
+    readCaptions(document.querySelector(`[data-gbox="${g}"]`), items, "g");
+    const r = await api(`/api/admin/galleries/${g}`, { method: "PUT", body: JSON.stringify({ items, actor: actor() }) });
+    toast(r.ok ? "Đã lưu bộ ảnh" : "Lưu thất bại"); delete galleryDraft[g]; renderLibrary();
+  }
+});
+document.getElementById("lib").addEventListener("change", async (e) => {
+  const g = e.target.dataset.gfile;
+  if (!g) return;
+  const items = (galleryDraft[g] ||= [...(lib.galleries[g] || [])]);
+  const box = document.querySelector(`[data-gbox="${g}"]`);
+  readCaptions(box, items, "g");
+  toast("Đang tải ảnh…");
+  items.push(...(await upload(e.target.files)));
+  e.target.value = ""; box.innerHTML = imagesHtml(items, "g"); toast("Đã tải ảnh, bấm Lưu bộ ảnh");
+});
+
+let dzEditing = null, dzImages = [];
+const dzdlg = document.getElementById("dzdlg");
+function openDisease(id) {
+  if (!actor()) { toast("Nhập tên người thao tác trước (để ghi nhật ký)"); return; }
+  const d = id ? lib.diseases.find((x) => x.id === id) : { species: [], images: [], severity: "Trung bình" };
+  dzEditing = id;
+  document.getElementById("dztitle").textContent = id ? `Sửa: ${d.name}` : "Thêm bệnh mới";
+  dzname.value = d.name || ""; dzagent.value = d.agent || ""; dzgroup.value = d.group || "";
+  dzsev.innerHTML = lib.severities.map((v) => `<option ${v === d.severity ? "selected" : ""}>${esc(v)}</option>`).join("");
+  dzspecies.innerHTML = lib.groups.map((g) => g.subgroups.map((sg) => sg.species.map((s) => `<label><input type="checkbox" value="${s}" ${d.species.includes(s) ? "checked" : ""}> ${esc(lib.species[s])}</label>`).join("")).join("")).join("");
+  dzsummary.value = d.summary || ""; dzsymptoms.value = linesOf(d.symptoms); dzcauses.value = linesOf(d.causes);
+  dzprotocol.value = linesOf(d.protocol); dzprevention.value = linesOf(d.prevention); dzhidden.checked = Boolean(d.hidden);
+  dzImages = [...(d.images || [])]; dzimages.innerHTML = imagesHtml(dzImages, "d");
+  dzdlg.showModal();
+}
+document.getElementById("dzcancel").addEventListener("click", () => dzdlg.close());
+dzimages.addEventListener("click", (e) => {
+  if (e.target.dataset.dDel === undefined) return;
+  readCaptions(dzimages, dzImages, "d"); dzImages.splice(+e.target.dataset.dDel, 1); dzimages.innerHTML = imagesHtml(dzImages, "d");
+});
+dzfile.addEventListener("change", async () => {
+  readCaptions(dzimages, dzImages, "d"); toast("Đang tải ảnh…");
+  dzImages.push(...(await upload(dzfile.files))); dzfile.value = ""; dzimages.innerHTML = imagesHtml(dzImages, "d");
+});
+document.getElementById("dzform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  readCaptions(dzimages, dzImages, "d");
+  const body = {
+    name: dzname.value, agent: dzagent.value, group: dzgroup.value, severity: dzsev.value,
+    species: [...dzspecies.querySelectorAll("input:checked")].map((x) => x.value),
+    summary: dzsummary.value, symptoms: dzsymptoms.value, causes: dzcauses.value, protocol: dzprotocol.value,
+    prevention: dzprevention.value, images: dzImages, hidden: dzhidden.checked, actor: actor(),
+  };
+  const r = await api(dzEditing ? `/api/admin/library/${dzEditing}` : "/api/admin/library", { method: dzEditing ? "PUT" : "POST", body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.error || "Lưu thất bại"); return; }
+  dzdlg.close(); diseaseNames = null; toast("Đã lưu. App và AI dùng bản mới ngay."); renderLibrary();
+});
+
+// ---------- Dinh dưỡng: bảng khẩu phần, cẩm nang, câu hỏi người nuôi gửi AI ----------
+let nutri = null;
+const stageLines = (st) => st.map((x) => `${x.upTo} | ${x.rate} | ${x.meals} | ${x.feed} | ${x.protein}`).join("\n");
+async function renderNutrition() {
+  const [r, q] = await Promise.all([api("/api/admin/nutrition"), api("/api/admin/nutrition/questions")]);
+  if (!r.ok) return;
+  nutri = await r.json();
+  const questions = q.ok ? await q.json() : [];
+  const sp = (id) => esc(nutri.species[id] || id);
+  const time = (s) => new Date(s).toLocaleString("vi-VN");
+  document.getElementById("nutri").innerHTML = `
+    <h2 style="margin:20px 0 6px">Bảng khẩu phần cho ăn</h2>
+    <p class="small muted">App dùng bảng này để tính lượng thức ăn mỗi ngày theo cỡ con. Mỗi dòng: <b>cỡ con tới (g/con) | % khối lượng thân mỗi ngày | số cữ | cỡ thức ăn | độ đạm</b>, cỡ con tăng dần. Lưu xong app và AI dùng ngay.</p>
+    ${Object.entries(nutri.feeding).map(([id, f]) => `<details style="border:1px solid #e5e2db;border-radius:14px;padding:10px 12px;margin:8px 0">
+      <summary><b>${sp(id)}</b> <span class="small muted">· ${f.stages.length} mức${f.updatedBy ? ` · sửa: ${esc(f.updatedBy)}` : ""}</span></summary>
+      <div style="display:grid;gap:8px;margin-top:10px" data-feed="${esc(id)}">
+        <div class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Nhiệt độ ăn mạnh (°C)
+          <input data-f="t0" type="number" step="0.5" value="${f.temp[0]}" style="width:80px"> –
+          <input data-f="t1" type="number" step="0.5" value="${f.temp[1]}" style="width:80px">
+          <label><input data-f="molt" type="checkbox" ${f.molt ? "checked" : ""}> Có lột xác (tôm)</label></div>
+        <textarea data-f="stages" rows="${f.stages.length + 1}" style="font-family:ui-monospace,monospace;font-size:13px">${esc(stageLines(f.stages))}</textarea>
+        <label class="small">Cách kiểm tra sức ăn<textarea data-f="check" rows="2" maxlength="500">${esc(f.check || "")}</textarea></label>
+        <label class="small">Lưu ý riêng<textarea data-f="note" rows="2" maxlength="500">${esc(f.note || "")}</textarea></label>
+        <button class="btn" type="button" data-feedsave="${esc(id)}" style="justify-self:start">Lưu bảng ${sp(id)}</button>
+      </div></details>`).join("")}
+    <h2 style="margin:24px 0 6px">Cẩm nang dinh dưỡng</h2>
+    <p class="small muted">Bài hiện trong app (mục Dinh dưỡng → Cẩm nang) và được AI dùng khi trả lời người nuôi.</p>
+    <button class="btn" type="button" id="gdnew">+ Thêm bài</button>
+    <div class="table-wrap"><table class="param-table"><thead><tr><th>Bài</th><th>Loài</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    ${nutri.guides.map((g) => `<tr><td><b>${esc(g.title)}</b>${g.updatedAt ? ' <span title="Đã sửa">✎</span>' : ""}<br><span class="small muted">${esc(g.summary || "")}</span></td>
+      <td class="small">${g.species.length ? g.species.map(sp).join(", ") : "Mọi loài"}</td>
+      <td class="small">${g.hidden ? "Đang ẩn" : "Hiển thị"}${g.updatedBy ? `<br><span class="muted">Sửa: ${esc(g.updatedBy)}</span>` : ""}</td>
+      <td><button class="chip" type="button" data-gdedit="${esc(g.id)}">Sửa</button></td></tr>`).join("")}</tbody></table></div>
+    <h2 style="margin:24px 0 6px">Người nuôi hỏi AI về dinh dưỡng</h2>
+    <p class="small muted">Xem AI trả lời gì để chỉnh cẩm nang cho đúng. Câu có dấu ⚑ là AI khuyên hỏi thêm chuyên gia.</p>
+    <div class="table-wrap"><table class="param-table"><thead><tr><th>Thời gian</th><th>Câu hỏi</th><th>AI trả lời</th></tr></thead><tbody>
+    ${questions.length ? questions.map((x) => `<tr><td class="small">${time(x.createdAt)}<br><span class="muted">${x.species ? sp(x.species) : "Không rõ loài"}${x.region ? ` · ${esc(x.region)}` : ""}</span></td>
+      <td style="max-width:280px">${x.askExpert ? "⚑ " : ""}${esc(x.question)}</td>
+      <td class="small" style="max-width:420px">${esc(x.answer)}${x.tips && x.tips.length ? `<ul style="margin:4px 0 0 16px">${x.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.ai ? `<div class="muted">${esc(x.ai.model)} · ${esc(x.ai.promptVersion || "")}</div>` : ""}</td></tr>`).join("") : '<tr><td colspan="3" class="muted">Chưa có câu hỏi nào.</td></tr>'}</tbody></table></div>`;
+}
+document.getElementById("nutri").addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.id === "gdnew") return openGuide(null);
+  if (t.dataset.gdedit) return openGuide(t.dataset.gdedit);
+  if (!t.dataset.feedsave) return;
+  const box = t.closest("[data-feed]");
+  const v = (f) => box.querySelector(`[data-f="${f}"]`);
+  const body = { temp: [Number(v("t0").value), Number(v("t1").value)], molt: v("molt").checked, stages: v("stages").value, check: v("check").value, note: v("note").value };
+  const r = await api(`/api/admin/nutrition/feeding/${encodeURIComponent(t.dataset.feedsave)}`, { method: "PUT", body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  toast(r.ok ? "Đã lưu bảng khẩu phần. App dùng bản mới ngay." : d.error || "Lưu thất bại");
+  if (r.ok) renderNutrition();
+});
+
+let gdEditing = null, gdImages = [];
+const gddlg = document.getElementById("gddlg");
+function openGuide(id) {
+  const g = id ? nutri.guides.find((x) => x.id === id) : { species: [], images: [], points: [] };
+  gdEditing = id;
+  document.getElementById("gdtitle").textContent = id ? `Sửa: ${g.title}` : "Thêm bài cẩm nang";
+  gdname.value = g.title || ""; gdsummary.value = g.summary || ""; gdpoints.value = linesOf(g.points); gdhidden.checked = Boolean(g.hidden);
+  gdspecies.innerHTML = Object.entries(nutri.species).map(([k, v]) => `<label><input type="checkbox" value="${esc(k)}" ${g.species.includes(k) ? "checked" : ""}> ${esc(v)}</label>`).join("");
+  gdImages = [...(g.images || [])]; gdimages.innerHTML = imagesHtml(gdImages, "n");
+  gddlg.showModal();
+}
+document.getElementById("gdcancel").addEventListener("click", () => gddlg.close());
+gdimages.addEventListener("click", (e) => {
+  if (e.target.dataset.nDel === undefined) return;
+  readCaptions(gdimages, gdImages, "n"); gdImages.splice(+e.target.dataset.nDel, 1); gdimages.innerHTML = imagesHtml(gdImages, "n");
+});
+gdfile.addEventListener("change", async () => {
+  readCaptions(gdimages, gdImages, "n"); toast("Đang tải ảnh…");
+  gdImages.push(...(await upload(gdfile.files))); gdfile.value = ""; gdimages.innerHTML = imagesHtml(gdImages, "n");
+});
+document.getElementById("gdform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  readCaptions(gdimages, gdImages, "n");
+  const body = {
+    title: gdname.value, summary: gdsummary.value, points: gdpoints.value, images: gdImages, hidden: gdhidden.checked,
+    species: [...gdspecies.querySelectorAll("input:checked")].map((x) => x.value),
+  };
+  const r = await api(gdEditing ? `/api/admin/nutrition/guides/${encodeURIComponent(gdEditing)}` : "/api/admin/nutrition/guides", { method: gdEditing ? "PUT" : "POST", body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.error || "Lưu thất bại"); return; }
+  gddlg.close(); toast("Đã lưu. App và AI dùng bản mới ngay."); renderNutrition();
+});
+
+const PANES = { library: "lib", staff: "staff", nutrition: "nutri" };
+let pageLimit = 200;
+document.getElementById("more").addEventListener("click", () => { pageLimit += 200; load(); });
+async function load() {
+  document.getElementById("tablewrap").hidden = tab in PANES;
+  document.getElementById("more").hidden = true;
+  document.getElementById("aiusage").hidden = true;
+  document.getElementById("pwreset").hidden = tab !== "leads";
+  for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
+  if (tab in PANES) {
+    document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
+    await ({ library: renderLibrary, staff: renderStaff, nutrition: renderNutrition })[tab]();
+    return;
+  }
+  document.getElementById("kform").hidden = tab !== "knowledge";
+  document.getElementById("dsbar").hidden = tab !== "dataset";
+  document.getElementById("aiusage").hidden = tab !== "dataset";
+  if (tab === "dataset") renderAiUsage();
+  if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
+  const paged = tab === "leads" || tab === "orders";
+  const r = await api(paged ? `/api/admin/${tab}?limit=${pageLimit}` : `/api/admin/${tab}`);
+  if (!r.ok) return;
+  const rows = await r.json();
+  // Ca và đơn chia trang: hiện nút "Tải thêm" khi còn bản ghi cũ hơn.
+  const total = Number(r.headers.get("X-Total-Count") || rows.length);
+  const more = document.getElementById("more");
+  more.hidden = !paged || rows.length >= total;
+  more.textContent = `Tải thêm (đang xem ${rows.length}/${total})`;
+  const t = document.getElementById("table");
+  const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+  const time = (s) => new Date(s).toLocaleString("vi-VN");
+  if (tab === "knowledge") { renderKnowledge(t, rows, time); return; }
+  if (tab === "dataset") { renderDataset(t, rows, time); return; }
+  if (tab === "leads") {
+    t.innerHTML = `<thead><tr><th>Thời gian</th><th>Khách hàng</th><th>Nội dung</th><th>Kết quả AI</th><th>Ảnh</th><th>Trạng thái / ghi chú</th></tr></thead><tbody>${rows.map((x) => `<tr>
+      <td class="small">${time(x.createdAt)}<br><span class="muted">Mã ca: <b>${esc(x.id)}</b></span>${x.caseId ? `<br><span class="muted">Về ca: ${esc(x.caseId)}</span>` : ""}${x.userId ? '<br><span class="muted">Có tài khoản</span>' : ""}</td>
+      <td><strong>${esc(x.name || "—")}</strong><br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td>
+      <td class="small" style="max-width:320px">${esc(x.description)}${x.pondInfo ? `<br><span class="muted">Ao: ${esc(x.pondInfo)}</span>` : ""}</td>
+      <td class="small">${x.diagnosis ? `${esc(x.diagnosis.name || x.diagnosis.disease_id)}<br><span class="muted">${x.diagnosis.confidence}%</span>` : "Yêu cầu tư vấn"}</td>
+      <td>${(x.images && x.images.length ? x.images : x.image ? [x.image] : []).map((f, i) => `<a href="#" data-img="${esc(f)}">Ảnh ${i + 1}</a>`).join("<br>") || "—"}</td>
+      <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú nội bộ (người nuôi không thấy)" style="margin-top:6px">${x.userId ? `<textarea data-id="${x.id}" data-field="reply" rows="2" maxlength="1000" placeholder="Nhắn người nuôi (hiện trong app)" style="margin-top:6px;width:100%">${esc(x.reply?.text || "")}</textarea>` : '<div class="small muted" style="margin-top:6px">Khách chưa đăng nhập: gọi điện để báo.</div>'}${labHtml(x)}${logHtml(x)}</td>
+    </tr>`).join("")}</tbody>`;
+  } else {
+    t.innerHTML = `<thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng</th><th>Trạng thái</th></tr></thead><tbody>${rows.map((x) => `<tr>
+      <td><strong>${esc(x.id)}</strong><br><span class="small muted">${time(x.createdAt)}</span></td>
+      <td>${esc(x.name)}<br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a><br><span class="small muted">${esc(x.address)}</span></td>
+      <td class="small">${x.items.map((i) => `${esc(i.name)} × ${i.qty}`).join("<br>")}${x.note ? `<br><em>${esc(x.note)}</em>` : ""}</td>
+      <td>${vnd(x.total)}</td>
+      <td>${statusSel(x)}</td>
+    </tr>`).join("")}</tbody>`;
+  }
+}
+
+document.getElementById("table").addEventListener("change", async (e) => {
+  const { id, field } = e.target.dataset;
+  if (!id) return;
+  const r = await api(`/api/admin/${tab}/${id}`, { method: "PATCH", body: JSON.stringify({ [field]: e.target.value, actor: actor() }) });
+  toast(r.ok ? "Đã lưu" : "Lưu thất bại");
+  if (r.ok && tab === "knowledge" && field === "status") load();
+});
+
+// Mở trang: còn phiên thì vào thẳng, không thì hiện đăng nhập (hoặc thiết lập lần đầu).
+(async () => {
+  if (!getToken()) return showAuth();
+  const r = await fetch("/api/admin/me", { headers: authHeaders() });
+  r.ok ? signedIn((await r.json()).user) : showAuth();
+})();

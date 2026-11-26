@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: sao lưu / chép sang máy mới vẫn giữ ao, nhật ký, cài đặt; KHÔNG mang theo mã phiên đăng nhập
+     (kho FlutterSecureStorage), máy mới phải đăng nhập lại. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>
