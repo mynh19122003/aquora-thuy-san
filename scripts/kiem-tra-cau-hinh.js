@@ -27,6 +27,14 @@ if ((env.OTP_PROVIDER || "log") === "log")
 if (env.OTP_FIXED_CODE) errors.push("OTP_FIXED_CODE chỉ dùng để test, phải xoá");
 if (!env.CONTACT_HOTLINE && !env.CONTACT_ZALO) warns.push("Chưa có CONTACT_HOTLINE / CONTACT_ZALO: app không hiện số gọi chuyên gia");
 if (!env.LAB_ADDRESS) warns.push("Chưa có LAB_ADDRESS: hướng dẫn gửi mẫu xét nghiệm không có địa chỉ");
+if (!env.BACKUP_REMOTE) warns.push("Chưa có BACKUP_REMOTE: bản sao lưu chỉ nằm trên VPS, hỏng VPS là mất hết dữ liệu");
+else {
+  if ((env.BACKUP_PASSPHRASE || "").length < 20) errors.push("BACKUP_PASSPHRASE cần ít nhất 20 ký tự để mã hoá bản sao lưu");
+  const conf = new URL("../deploy/rclone/rclone.conf", import.meta.url);
+  const name = env.BACKUP_REMOTE.split(":")[0];
+  if (!fs.existsSync(conf)) errors.push("BACKUP_REMOTE đã đặt nhưng chưa có deploy/rclone/rclone.conf (chạy rclone config, xem .env.example)");
+  else if (name && !fs.readFileSync(conf, "utf8").includes(`[${name}]`)) errors.push(`rclone.conf chưa có kho tên "${name}"`);
+}
 if (env.FEATURE_SHOP === "true") warns.push("FEATURE_SHOP=true: cửa hàng đang bật, cần giấy phép kinh doanh");
 
 for (const e of errors) console.log("LỖI      " + e);

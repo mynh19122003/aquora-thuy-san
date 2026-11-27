@@ -77,7 +77,38 @@ Thêm dòng:
 15 2 * * * /opt/aquora/deploy/backup.sh >> /var/log/aquora-backup.log 2>&1
 ```
 
-Bản sao nằm ở `deploy/backups` (giữ 14 ngày). Nên chép thêm ra ngoài VPS (kho lưu trữ S3 của nhà cung cấp, bằng `rclone`), vì hỏng ổ đĩa VPS là mất cả bản sao.
+Bản sao nằm ở `deploy/backups` (giữ 14 ngày).
+
+### Chép bản mã hoá ra ngoài VPS (bắt buộc trước khi có người dùng thật)
+
+Hỏng ổ đĩa hoặc mất VPS là mất cả bản sao trên VPS. `backup.sh` tự chép thêm bản **đã mã hoá** ra kho ngoài
+(S3 của nhà cung cấp, Backblaze B2, Cloudflare R2, Google Drive…) khi `.env` có `BACKUP_REMOTE`:
+
+1. Tạo kho (bucket) ở nhà cung cấp, lấy khoá truy cập.
+2. Khai báo kho, đặt tên là `offsite`:
+   ```bash
+   cd /opt/aquora/deploy && sudo docker run --rm -it -v "$PWD/rclone:/config/rclone" rclone/rclone:1.68.2 config
+   ```
+3. Điền vào `deploy/.env`: `BACKUP_REMOTE=offsite:<tên bucket>` và `BACKUP_PASSPHRASE=<chuỗi ngẫu nhiên ≥ 20 ký tự>`
+   (tạo bằng `openssl rand -base64 30`). **Lưu mật khẩu này vào trình quản lý mật khẩu và cất một bản giấy**:
+   mất nó là không giải mã được bản sao, kể cả bạn.
+4. Chạy thử một lần: `sudo /opt/aquora/deploy/backup.sh`. Dòng cuối phải có "đã chép bản mã hoá"; sau đó
+   `sudo /opt/aquora/deploy/offsite.sh --list` thấy 2 file mới.
+
+Mỗi lần chạy, script kiểm tra file nén không hỏng, chép lên, giải mã lại để so với bản gốc, rồi xoá bản trên kho ngoài
+cũ hơn `OFFSITE_KEEP_DAYS` (60 ngày). Lỗi thì dừng và ghi "LỖI" trong `/var/log/aquora-backup.log`.
+Xem nhanh lần sao lưu gần nhất: `tail -3 /var/log/aquora-backup.log`.
+
+Khôi phục khi VPS mất hẳn: dựng VPS mới theo các bước trên, chép lại `deploy/.env` và `deploy/rclone/rclone.conf`
+(cất riêng một bản hai file này cùng mật khẩu), rồi tải bản cần dùng về:
+
+```bash
+cd /opt/aquora/deploy && sudo ./offsite.sh --list
+sudo ./offsite.sh --get mongo-<ngày>.gz && sudo ./offsite.sh --get uploads-<ngày>.tar.gz
+sudo mv restore/* backups/
+```
+
+Ảnh: `sudo docker compose run --rm --no-deps --user root -v "$PWD/backups:/backups" --entrypoint tar app -xzf /backups/uploads-<ngày>.tar.gz -C /data`
 
 Khôi phục cơ sở dữ liệu từ một bản sao:
 

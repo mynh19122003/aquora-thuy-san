@@ -183,3 +183,25 @@ test("tiêu đề bảo mật: trang quản trị chỉ chạy mã từ file c�
   assert.ok(!(await page.text()).includes("<script>"), "admin.html không còn mã viết thẳng trong trang");
   assert.equal((await fetch(`${base}/api/admin/status`)).headers.get("cache-control"), "no-store");
 });
+
+test("nhật ký bảo mật: ghi đăng nhập đúng/sai, cấp quyền, đặt lại mật khẩu; không lộ mật khẩu; chỉ quản trị chính xem", async () => {
+  await call("POST", "/api/admin/login", { body: { phone: "0901234567", password: "sai-mat-khau-1" } });
+  const rows = (await call("GET", "/api/admin/audit", { token: ownerToken })).d;
+  const events = rows.map((a) => a.event);
+  for (const e of ["admin-setup-fail", "admin-setup", "admin-login", "admin-login-fail", "admin-login-denied", "role-grant", "role-revoke", "staff-reset", "admin-password"])
+    assert.ok(events.includes(e), `thiếu sự kiện ${e}`);
+  assert.equal(rows[0].event, "admin-login-fail", "mới nhất trước");
+  assert.equal(rows[0].who, "0901234567");
+  assert.equal(rows[0].label, "Đăng nhập sai");
+  assert.ok(rows[0].ip, "có IP");
+  const grant = rows.find((a) => a.event === "role-grant");
+  assert.equal(grant.target, "0912345678");
+  assert.match(grant.who, /0901234567/);
+  const text = JSON.stringify(rows);
+  for (const secret of ["sai-mat-khau-1", "doi-12345678", "tam-12345678", "mat-khau-chung-thu", "nv-123456"]) assert.ok(!text.includes(secret), "không lưu mật khẩu");
+  assert.ok(!text.includes(ownerToken), "không lưu mã phiên");
+  // Quản trị viên thường và người ngoài không xem được.
+  const staff = await call("POST", "/api/admin/login", { body: { phone: "0912345678", password: "nv-123456" } });
+  if (staff.d.token) assert.equal((await call("GET", "/api/admin/audit", { token: staff.d.token })).status, 403);
+  assert.equal((await call("GET", "/api/admin/audit")).status, 401);
+});

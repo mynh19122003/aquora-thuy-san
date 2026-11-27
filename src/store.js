@@ -102,9 +102,10 @@ const MONGO_INDEXES = {
   "ai-cache": [[{ _expire: 1 }, { expireAfterSeconds: 0 }]],
   "login-fails": [[{ _expire: 1 }, { expireAfterSeconds: 0 }]],
   otp: [[{ _expire: 1 }, { expireAfterSeconds: 0 }]],
+  "audit-log": [[{ _expire: 1 }, { expireAfterSeconds: 0 }], [{ createdAt: -1 }, {}]],
 };
 /** Các loại bản ghi có hạn dùng: MongoDB tự xoá khi tới expiresAt. */
-const TTL_KINDS = new Set(["sessions", "ai-cache", "login-fails", "otp"]);
+const TTL_KINDS = new Set(["sessions", "ai-cache", "login-fails", "otp", "audit-log"]);
 
 export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", uploadDir } = {}) {
   const client = new MongoClient(uri, { maxPoolSize: Number(process.env.MONGODB_POOL || 20), serverSelectionTimeoutMS: 10_000 });

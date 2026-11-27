@@ -74,6 +74,7 @@ Mỗi lần nộp bản mới: tăng `version:` trong `app/pubspec.yaml` (ví d�
 ## 7. Kiểm tra cuối trước khi bấm phát hành
 
 - [ ] Lệnh kiểm tra cấu hình trong docs/DEPLOY-VPS.md (bước 3) không còn lỗi
+- [ ] Sao lưu ra ngoài VPS đã chạy thử được (docs/DEPLOY-VPS.md mục 6), mật khẩu mã hoá đã cất riêng
 - [ ] `https://<tên miền>/api/health` trả `"otp"` khác `"log"`, `"ai": true`
 - [ ] Cài file .aab qua "Kiểm thử nội bộ" trên một điện thoại Android thật: đăng ký (nhận mã thật), chụp ảnh bằng
       camera, chẩn đoán, nhắc việc hiện thông báo, xoá tài khoản

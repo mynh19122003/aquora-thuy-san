@@ -173,7 +173,23 @@ async function renderStaff() {
       <td>${esc(ROLE[u.role] || u.role)}</td>
       <td class="small">${esc(u.roleBy || "—")}${u.roleAt ? `<br><span class="muted">${new Date(u.roleAt).toLocaleString("vi-VN")}</span>` : ""}</td>
       <td>${u.role === "owner" ? "" : `<button class="chip" type="button" data-reset="${esc(u.phone)}" data-resetname="${esc(u.name || u.phone)}">Đặt lại mật khẩu</button> <button class="chip" type="button" data-revoke="${esc(u.phone)}">Thu hồi</button>`}${u.mustChangePassword ? '<br><span class="small muted">Đang dùng mật khẩu tạm</span>' : ""}</td></tr>`).join("")}
-    </tbody></table></div>`;
+    </tbody></table></div>
+    <h2 style="margin:28px 0 6px">Nhật ký đăng nhập và cấp quyền</h2>
+    <p class="small muted">200 sự kiện gần nhất (giữ 365 ngày). Thấy nhiều lần "Đăng nhập sai" lạ hoặc đăng nhập từ nơi lạ: đổi mật khẩu và thu hồi quyền người đó.</p>
+    <div class="table-wrap"><table class="param-table" id="audittable"><tbody><tr><td class="muted">Đang tải…</td></tr></tbody></table></div>`;
+  renderAudit();
+}
+async function renderAudit() {
+  const t = document.getElementById("audittable");
+  const r = await api("/api/admin/audit?limit=200");
+  if (!t || !r.ok) return;
+  const rows = await r.json();
+  const bad = new Set(["admin-login-fail", "admin-login-denied", "admin-setup-fail"]);
+  t.innerHTML = `<thead><tr><th>Lúc</th><th>Sự kiện</th><th>Người</th><th>Tài khoản bị tác động</th><th>IP / thiết bị</th></tr></thead><tbody>
+    ${rows.length ? rows.map((a) => `<tr><td class="small">${new Date(a.createdAt).toLocaleString("vi-VN")}</td>
+      <td>${bad.has(a.event) ? `<b style="color:#b42318">${esc(a.label)}</b>` : esc(a.label)}${a.detail ? `<br><span class="small muted">${esc(a.detail)}</span>` : ""}</td>
+      <td class="small">${esc(a.who || "—")}</td><td class="small">${esc(a.target || "—")}</td>
+      <td class="small">${esc(a.ip || "—")}<br><span class="muted">${esc((a.ua || "").slice(0, 60))}</span></td></tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có sự kiện.</td></tr>'}</tbody>`;
 }
 async function setStaff(phone, role) {
   const r = await api("/api/admin/staff", { method: "POST", body: JSON.stringify({ phone, role }) });
