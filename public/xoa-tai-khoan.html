@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xoá tài khoản — Aquora</title>
+  <meta name="description" content="Xoá tài khoản Aquora và dữ liệu đi kèm, không cần cài ứng dụng.">
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>.legal{max-width:640px}.legal li{margin:6px 0;line-height:1.6}#delform{display:grid;gap:12px;margin-top:20px}#delform input{width:100%}</style>
+</head>
+<body>
+<header id="site-header"></header>
+<main class="container legal" style="padding-top:40px;padding-bottom:80px">
+  <span class="eyebrow">Tài khoản</span>
+  <h1>Xoá tài khoản Aquora</h1>
+  <p class="muted">Dùng trang này khi bạn đã gỡ ứng dụng hoặc không mở được ứng dụng. Trong ứng dụng: <b>Tài khoản → Xoá tài khoản</b>.</p>
+
+  <h2 style="margin-top:28px">Dữ liệu bị xoá ngay, không khôi phục được</h2>
+  <ul>
+    <li>Tài khoản (số điện thoại, họ tên, mật khẩu) và mọi phiên đăng nhập.</li>
+    <li>Các ca chẩn đoán, đánh giá nước đã gửi khi đăng nhập, cùng ảnh của các ca đó (kể cả ảnh đã đưa vào kho dữ liệu AI).</li>
+    <li>Ao nuôi, nhật ký cho ăn, chi phí, lịch sử đã lưu vào tài khoản.</li>
+  </ul>
+  <p class="muted small">Câu hỏi dinh dưỡng đã gửi được giữ lại nhưng bỏ liên kết với tài khoản. Bản sao lưu cũ tự xoá sau tối đa 30 ngày.</p>
+
+  <form id="delform">
+    <input id="dphone" type="tel" inputmode="tel" autocomplete="username" required placeholder="Số điện thoại của tài khoản">
+    <input id="dpass" type="password" autocomplete="current-password" required minlength="6" placeholder="Mật khẩu">
+    <label class="small"><input type="checkbox" id="dsure" required> Tôi hiểu dữ liệu trên bị xoá vĩnh viễn.</label>
+    <button class="btn" id="dbtn" style="background:#9b3d33">Xoá tài khoản</button>
+    <p class="small muted" id="dmsg" role="status"></p>
+  </form>
+  <p class="small muted" style="margin-top:16px">Quên mật khẩu? Mở ứng dụng, chọn <b>Đăng nhập → Quên mật khẩu?</b> để lấy lại bằng mã gửi tới điện thoại, hoặc gửi yêu cầu xoá qua <a href="/#tu-van">Yêu cầu tư vấn</a> (ghi rõ "xoá tài khoản" và số điện thoại); chúng tôi gọi xác minh rồi xoá trong vòng 15 ngày làm việc.</p>
+</main>
+<footer id="site-footer"></footer>
+<script src="/assets/app.js"></script>
+<script src="/assets/xoa-tai-khoan.js"></script>
+</body>
+</html>

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
@@ -123,7 +122,7 @@ class DiagnosisResultScreen extends StatelessWidget {
                 const Text('Kỹ thuật viên sẽ gọi lại', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(
-                  'Để xác nhận kết quả và hướng dẫn liều dùng${phone.isEmpty ? '' : ' qua số $phone'}. Kết quả AI chỉ mang tính tham khảo. Cần gấp, gọi $hotline.',
+                  'Để xác nhận kết quả và hướng dẫn liều dùng${phone.isEmpty ? '' : ' qua số $phone'}. Kết quả AI chỉ mang tính tham khảo.${callHotlineSuffix(context, ' Cần gấp, gọi ')}',
                   style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.45),
                 ),
               ]),

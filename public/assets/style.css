@@ -289,3 +289,6 @@ ol.protocol li::before { content: counter(s, decimal-leading-zero); position: ab
   .hero { padding: 48px 0 64px; }
   .card { padding: 22px; }
 }
+
+/* Cửa hàng tắt (FEATURE_SHOP) thì ẩn mọi phần mua bán; app.js thêm .shop-on khi máy chủ bật. */
+html:not(.shop-on) [data-shop] { display: none !important; }

@@ -865,3 +865,10 @@ class TrainConsentTile extends StatelessWidget {
             style: TextStyle(fontSize: 12.5)),
       );
 }
+
+/// Hotline lấy từ cấu hình máy chủ (CONTACT_HOTLINE), rỗng nếu chưa cấu hình. callHotlineSuffix ghép câu "…, gọi số".
+String hotlineOf(BuildContext context) => context.read<CatalogModel?>()?.catalog?.contact.hotline.trim() ?? '';
+String callHotlineSuffix(BuildContext context, String lead) {
+  final h = hotlineOf(context);
+  return h.isEmpty ? '' : '$lead$h.';
+}

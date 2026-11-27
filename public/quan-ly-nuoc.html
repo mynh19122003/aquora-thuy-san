@@ -95,7 +95,7 @@
           ${rows.map(({ p, v, j }) => `<tr><td>${p.label}${p.unit ? ` <span class="muted small">${p.unit}</span>` : ""}</td><td>${fmtN(v)}</td><td>${rangeText(std[p.key])}</td><td><span class="status-dot ${j[0]}"></span>${word[j[0]]}${j[1] ? (j[1] === "low" ? " (thấp)" : " (cao)") : ""}</td></tr>`).join("")}
         </tbody></table></div>
         ${actions.length ? `<div class="result-block"><h3>Khuyến nghị điều chỉnh</h3><ul class="list-check">${actions.map((a) => `<li><strong>${a.r.p.label}:</strong> ${esc(a.fix[0])}</li>`).join("")}</ul></div>` : ""}
-        ${prodIds.length ? `<div class="result-block"><h3>Sản phẩm hỗ trợ</h3><div class="mini-products">${prodIds.map((id) => { const p = P[id]; return `<div class="mini-product"><div class="info"><strong>${esc(p.name)}</strong><span>${esc(p.unit)} · ${esc(p.dose)}</span></div><span class="price">${vnd(p.price)}</span><button class="btn ghost sm" onclick="addToCart('${p.id}', ${esc(JSON.stringify(p.name))})">Thêm</button></div>`; }).join("")}</div></div>` : ""}
+        ${prodIds.length ? `<div class="result-block" data-shop><h3>Sản phẩm hỗ trợ</h3><div class="mini-products">${prodIds.map((id) => { const p = P[id]; return `<div class="mini-product"><div class="info"><strong>${esc(p.name)}</strong><span>${esc(p.unit)} · ${esc(p.dose)}</span></div><span class="price">${vnd(p.price)}</span><button class="btn ghost sm" onclick="addToCart('${p.id}', ${esc(JSON.stringify(p.name))})">Thêm</button></div>`; }).join("")}</div></div>` : ""}
         ${bad ? `<div class="notice bad">Chỉ tiêu vượt ngưỡng kéo dài dễ làm vật nuôi sốc và phát bệnh. Nếu thấy tôm, cá nổi đầu hoặc bỏ ăn, hãy <a href="/chan-doan.html">gửi ảnh chẩn đoán</a>.</div>` : ""}
       </div>`;
     };

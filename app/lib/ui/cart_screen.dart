@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../data/api_client.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -168,9 +167,11 @@ class _CartScreenState extends State<CartScreen> {
                   child: Text(_sending ? 'Đang gửi…' : 'Đặt hàng · ${vnd(subtotal + shipping)}'),
                 ),
                 const SizedBox(height: 8),
-                const Center(
-                  child: Text('Cần tư vấn: $hotline', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                ),
+                if (hotlineOf(context).isNotEmpty)
+                  Center(
+                    child: Text('Cần tư vấn: ${hotlineOf(context)}',
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  ),
               ]),
             ),
     );

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'widgets.dart';
@@ -54,7 +53,8 @@ class OrderDoneScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             const Text('Đặt hàng thành công',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.3)),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.3)),
             const SizedBox(height: 8),
             Text(
               phone.isEmpty
@@ -73,14 +73,16 @@ class OrderDoneScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('Mã đơn', style: TextStyle(fontSize: 12, color: AppColors.muted)),
                     const SizedBox(height: 2),
-                    SelectableText('${order['id'] ?? ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    SelectableText('${order['id'] ?? ''}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   ]),
                 ),
                 const StatusTag('Chờ xác nhận'),
               ]),
               const SizedBox(height: 18),
               _Step('Đã đặt hàng', _time(order['createdAt'] as String?), state: _StepState.done, last: false),
-              const _Step('Nhân viên gọi xác nhận', 'Đơn được xử lý trong giờ làm việc', state: _StepState.current, last: false),
+              const _Step('Nhân viên gọi xác nhận', 'Đơn được xử lý trong giờ làm việc',
+                  state: _StepState.current, last: false),
               const _Step('Đang giao', '', state: _StepState.todo, last: false),
               const _Step('Đã nhận hàng', '', state: _StepState.todo, last: true),
             ]),
@@ -104,7 +106,8 @@ class OrderDoneScreen extends StatelessWidget {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: const Text('Liên hệ'),
-                    content: SelectableText('Cần hỗ trợ về đơn ${order['id'] ?? ''}, gọi $hotline.'),
+                    content: SelectableText('Cần hỗ trợ về đơn ${order['id'] ?? ''}'
+                        '${hotlineOf(context).isEmpty ? ', bấm "Liên hệ chuyên gia" ở mục Tài khoản.' : ', gọi ${hotlineOf(context)}.'}'),
                     actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng'))],
                   ),
                 ),
@@ -122,7 +125,10 @@ class OrderDoneScreen extends StatelessWidget {
   static Widget _line(String label, String value, {bool bold = false}) => Row(children: [
         Expanded(
           child: Text(label,
-              style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: bold ? null : AppColors.muted)),
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                  color: bold ? null : AppColors.muted)),
         ),
         const SizedBox(width: 12),
         Text(value, style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
@@ -153,12 +159,16 @@ class _Step extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: state == _StepState.done ? AppColors.brand : Colors.transparent,
-                border: state == _StepState.done ? null : Border.all(color: todo ? const Color(0xFFD6D3CC) : AppColors.brand, width: 2),
+                border: state == _StepState.done
+                    ? null
+                    : Border.all(color: todo ? const Color(0xFFD6D3CC) : AppColors.brand, width: 2),
               ),
               child: switch (state) {
                 _StepState.done => const Icon(Icons.check, size: 13, color: Colors.white),
                 _StepState.current => Container(
-                    width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle)),
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle)),
                 _StepState.todo => null,
               },
             ),
@@ -170,7 +180,8 @@ class _Step extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(bottom: last ? 0 : 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: todo ? AppColors.muted : null)),
+              Text(title,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: todo ? AppColors.muted : null)),
               if (subtitle.isNotEmpty) Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),

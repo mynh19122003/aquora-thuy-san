@@ -72,7 +72,7 @@
             <p>Gửi ảnh để AI đối chiếu dấu hiệu và kỹ thuật viên xác nhận.</p>
             <a class="btn" href="/chan-doan.html" style="width:100%">Chẩn đoán bằng ảnh</a>
           </div>
-          <div class="result-block"><h3>Sản phẩm điều trị</h3><div class="mini-products">${prods.map((p) => `
+          <div class="result-block" data-shop><h3>Sản phẩm điều trị</h3><div class="mini-products">${prods.map((p) => `
             <div class="mini-product"><div class="info"><strong>${esc(p.name)}</strong><span>${esc(p.unit)}</span></div>
             <span class="price">${vnd(p.price)}</span>
             <button class="btn ghost sm" onclick="addToCart('${p.id}', ${esc(JSON.stringify(p.name))})">Thêm</button></div>`).join("")}

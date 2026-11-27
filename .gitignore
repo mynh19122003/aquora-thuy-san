@@ -17,3 +17,9 @@ app/dist/
 data/mongo/
 !.env.example
 deploy/backups/
+
+# Khoá ký app Android (không đưa lên git)
+app/android/key.properties
+*.jks
+*.keystore
+app/build/symbols/

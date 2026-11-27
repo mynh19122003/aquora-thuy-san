@@ -77,7 +77,7 @@
             <li>Các dấu hiệu AI quan sát được trên ảnh</li>
             <li>Bệnh dễ nhầm lẫn cần loại trừ</li>
             <li>Phác đồ điều trị từng bước</li>
-            <li>Sản phẩm phù hợp, đặt mua ngay</li>
+            <li data-shop>Sản phẩm phù hợp, đặt mua ngay</li>
           </ol>
           <div class="notice">Kết quả mang tính tham khảo, không thay thế xét nghiệm. Với các bệnh do virus, cần xét nghiệm PCR để khẳng định.</div>
         </div>
@@ -205,7 +205,7 @@
       html += `<div class="result-block"><h3>Phác đồ điều trị</h3><ol class="protocol">${disease.protocol.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>`;
     }
     if (products.length) {
-      html += `<div class="result-block"><h3>Sản phẩm khuyến nghị</h3><div class="mini-products">${products.map((p) => `
+      html += `<div class="result-block" data-shop><h3>Sản phẩm khuyến nghị</h3><div class="mini-products">${products.map((p) => `
         <div class="mini-product"><div class="info"><strong>${esc(p.name)}</strong><span>${esc(p.unit)} · ${esc(p.dose)}</span></div>
         <span class="price">${vnd(p.price)}</span>
         <button class="btn ghost sm" onclick="addToCart('${p.id}', ${esc(JSON.stringify(p.name))})">Thêm</button></div>`).join("")}

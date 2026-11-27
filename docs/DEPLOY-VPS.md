@@ -36,6 +36,12 @@ openssl rand -base64 24 | tr -d '/+='
 
 `MONGO_*_PASSWORD` phải điền **trước lần chạy đầu tiên**: MongoDB chỉ tạo tài khoản một lần khi khởi tạo.
 
+Kiểm tra cấu hình trước khi chạy (báo thiếu mật khẩu, OTP còn chế độ thử, giá trị mẫu…):
+
+```
+node scripts/kiem-tra-cau-hinh.js deploy/.env
+```
+
 ## 4. Chạy
 
 ```bash
@@ -93,7 +99,15 @@ cd /opt/aquora/deploy && sudo docker compose logs -f --tail 100 app
 
 ## 8. App
 
-Đổi địa chỉ máy chủ mặc định của app trong `app/lib/config.dart` (`apiBase`) thành `https://<tên miền>`, rồi xuất lại APK, bản Windows, bản iOS.
+Không cần sửa mã. Địa chỉ máy chủ truyền vào lúc đóng gói:
+
+```
+cd app
+tool/tao-khoa-ky.sh                                  # một lần duy nhất, tự đặt mật khẩu
+tool/build-android-release.sh https://<tên miền>     # ra file .aab nộp Google Play
+```
+
+Hồ sơ nộp Google Play: xem `docs/CHPLAY.md`.
 
 ## Ghi chú vận hành
 

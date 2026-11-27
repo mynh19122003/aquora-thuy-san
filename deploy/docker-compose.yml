@@ -12,6 +12,7 @@ services:
       MONGODB_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGODB_DB:-aquora}?authSource=${MONGODB_DB:-aquora}
       AQUORA_UPLOAD_DIR: /data/uploads
       TRUST_PROXY: "1"
+      NODE_ENV: production
       PORT: "3000"
     volumes:
       - uploads:/data/uploads

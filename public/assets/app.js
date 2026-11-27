@@ -1,6 +1,5 @@
 // Phần dùng chung: header, footer, giỏ hàng, định dạng, tải danh mục.
 const BRAND = "Aquora";
-const HOTLINE = "1900 0000";
 
 const LOGO_SVG = `<svg class="logo-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
   <circle cx="16" cy="16" r="15" stroke="currentColor" stroke-width="1.5"/>
@@ -12,7 +11,7 @@ const NAV = [
   ["/chan-doan.html", "Chẩn đoán AI"],
   ["/benh.html", "Thư viện bệnh"],
   ["/quan-ly-nuoc.html", "Quản lý nước"],
-  ["/san-pham.html", "Sản phẩm"],
+  ["/san-pham.html", "Sản phẩm", "shop"],
 ];
 
 const esc = (s) =>
@@ -26,8 +25,8 @@ function renderChrome() {
     header.className = "site-header";
     header.innerHTML = `<div class="container">
       <a class="logo" href="/">${LOGO_SVG}<span>${BRAND}<small>Sức khoẻ thuỷ sản</small></span></a>
-      <nav class="nav" id="nav">${NAV.map(([href, label]) => `<a href="${href}" class="${here === href ? "active" : ""}">${label}</a>`).join("")}</nav>
-      <a class="cart-link" href="/gio-hang.html" aria-label="Giỏ hàng">
+      <nav class="nav" id="nav">${NAV.map(([href, label, shop]) => `<a href="${href}" class="${here === href ? "active" : ""}"${shop ? " data-shop" : ""}>${label}</a>`).join("")}</nav>
+      <a class="cart-link" href="/gio-hang.html" aria-label="Giỏ hàng" data-shop>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
         <span class="cart-count" id="cart-count">0</span>
       </a>
@@ -45,14 +44,28 @@ function renderChrome() {
           <a class="logo" href="/">${LOGO_SVG}<span>${BRAND}</span></a>
           <p class="muted small" style="margin-top:16px;max-width:36ch">Chẩn đoán bệnh thuỷ sản bằng AI, quản lý chất lượng nước và cung cấp giải pháp điều trị cho người nuôi tôm, cá.</p>
         </div>
-        <div><h4>Dịch vụ</h4>${NAV.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}</div>
-        <div><h4>Hỗ trợ</h4><a href="/gio-hang.html">Giỏ hàng</a><a href="/#tu-van">Yêu cầu tư vấn</a><a href="/#faq">Câu hỏi thường gặp</a></div>
-        <div><h4>Liên hệ</h4><a href="tel:${HOTLINE.replace(/\s/g, "")}">Hotline ${HOTLINE}</a><a href="mailto:hotro@aquora.vn">hotro@aquora.vn</a><span class="muted small">7:00 – 21:00, tất cả các ngày</span></div>
+        <div><h4>Dịch vụ</h4>${NAV.map(([h, l, shop]) => `<a href="${h}"${shop ? " data-shop" : ""}>${l}</a>`).join("")}</div>
+        <div><h4>Hỗ trợ</h4><a href="/gio-hang.html" data-shop>Giỏ hàng</a><a href="/#tu-van">Yêu cầu tư vấn</a><a href="/#faq">Câu hỏi thường gặp</a></div>
+        <div id="footer-contact"><h4>Liên hệ</h4><a href="/#tu-van">Yêu cầu chuyên gia gọi lại</a></div>
       </div>
       <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${BRAND}. Kết quả chẩn đoán AI mang tính tham khảo.</span><span><a href="/dieu-khoan.html">Điều khoản sử dụng</a> · <a href="/chinh-sach-rieng-tu.html">Chính sách quyền riêng tư</a></span></div>
     </div>`;
   }
   updateCartCount();
+  // Cửa hàng (FEATURE_SHOP) và hotline, Zalo (CONTACT_HOTLINE, CONTACT_ZALO) lấy từ cấu hình máy chủ, khớp với app.
+  // Mặc định ẩn mọi phần [data-shop]; chỉ hiện khi máy chủ bật cửa hàng.
+  fetch("/api/catalog").then((r) => r.json()).then(({ contact: k = {}, features = {} }) => {
+      if (features.shop) document.documentElement.classList.add("shop-on");
+      else if (/\/(san-pham|gio-hang)\.html$/.test(location.pathname)) {
+        const main = document.querySelector("main");
+        if (main) main.innerHTML = '<div class="container" style="padding:64px 0"><h1>Cửa hàng tạm ngưng</h1><p class="muted">Cửa hàng chưa mở. Cần tư vấn sản phẩm, hãy <a href="/#tu-van">gửi yêu cầu chuyên gia gọi lại</a>.</p></div>';
+      }
+      const box = document.getElementById("footer-contact");
+      if (!box) return;
+      const digits = (x) => String(x).replace(/\D/g, "");
+      if (k.hotline) box.insertAdjacentHTML("beforeend", `<a href="tel:${digits(k.hotline)}">Hotline ${esc(k.hotline)}</a>`);
+      if (k.zalo) box.insertAdjacentHTML("beforeend", `<a href="https://zalo.me/${digits(k.zalo)}" target="_blank" rel="noopener">Zalo ${esc(k.zalo)}</a>`);
+    }).catch(() => {});
 }
 
 // ---------- Giỏ hàng (lưu trên trình duyệt) ----------

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../data/water_standards.dart';
@@ -386,8 +385,9 @@ class WaterResultScreen extends StatelessWidget {
           const SectionTitle('Sản phẩm gợi ý'),
           for (final p in response.products) ProductTile(p),
         ],
-        const Notice(
-          'Đánh giá qua ảnh mang tính tham khảo. Hãy đo lại pH, oxy và khí độc bằng bộ test để chắc chắn. Kỹ thuật viên sẽ gọi lại tư vấn; cần gấp gọi $hotline.',
+        Notice(
+          'Đánh giá qua ảnh mang tính tham khảo. Hãy đo lại pH, oxy và khí độc bằng bộ test để chắc chắn. '
+          'Kỹ thuật viên sẽ gọi lại tư vấn.${callHotlineSuffix(context, ' Cần gấp gọi ')}',
           icon: Icons.support_agent,
         ),
       ]),
