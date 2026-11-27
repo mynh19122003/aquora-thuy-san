@@ -110,15 +110,21 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'Mật khẩu *'), 'matkhau1');
       await tester.tap(find.widgetWithText(FilledButton, 'Đăng ký'));
       await tester.pumpAndSettle();
-      expect(server.bodies['/api/auth/otp'], {'phone': '0912345678', 'purpose': 'register'});
+      expect(server.bodies['/api/auth/otp'], {'phone': '+84912345678', 'purpose': 'register'});
       expect(server.requests, isNot(contains('/api/auth/register')), reason: 'chưa nhập mã thì chưa tạo tài khoản');
       expect(find.byType(OtpScreen), findsOneWidget);
-      expect(find.textContaining('0912 345 678'), findsOneWidget);
+      expect(find.textContaining('+84 912 345 678'), findsOneWidget);
+      // 6 ô mã riêng: gõ dở thì hiện từng số trong từng ô.
+      await tester.enterText(find.byKey(const Key('otp-code')), '12');
+      await tester.pump();
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
       expect(find.text('Gửi lại mã sau 60s'), findsOneWidget);
 
       await tester.enterText(find.byKey(const Key('otp-code')), '111111'); // đủ 6 số thì tự gửi
       await tester.pumpAndSettle();
       expect(find.text('Mã không đúng. Còn 4 lần thử.'), findsOneWidget);
+      expect(find.text('1'), findsNothing, reason: 'mã sai thì xoá 6 ô để gõ lại ngay');
       expect(tester.element(find.byType(MaterialApp)).read<AuthModel>().loggedIn, isFalse);
 
       await tester.enterText(find.byKey(const Key('otp-code')), '123456');
@@ -151,7 +157,7 @@ void main() {
       await tester.tap(find.text('Quên mật khẩu?'));
       await tester.pumpAndSettle();
       expect(find.byType(ForgotPasswordScreen), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, '0912345678'), findsOneWidget, reason: 'điền sẵn số');
+      expect(find.widgetWithText(TextFormField, '912345678'), findsOneWidget, reason: 'điền sẵn số');
       await tester.enterText(find.byKey(const Key('reset-new')), 'moi12345');
       await tester.enterText(find.byKey(const Key('reset-again')), 'khac1234');
       await tester.tap(find.widgetWithText(FilledButton, 'Gửi mã xác minh'));
@@ -166,7 +172,7 @@ void main() {
       expect(find.byType(OtpScreen), findsOneWidget);
       await tester.enterText(find.byKey(const Key('otp-code')), '123456');
       await tester.pumpAndSettle();
-      expect(server.bodies['/api/auth/reset'], {'phone': '0912345678', 'otp': '123456', 'password': 'moi12345'});
+      expect(server.bodies['/api/auth/reset'], {'phone': '+84912345678', 'otp': '123456', 'password': 'moi12345'});
       expect(find.byType(ForgotPasswordScreen), findsNothing);
       expect(tester.element(find.byType(MaterialApp)).read<AuthModel>().loggedIn, isTrue);
     });

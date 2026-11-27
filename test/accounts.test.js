@@ -112,3 +112,12 @@ test("số +84 và 0 là cùng một tài khoản", async () => {
   assert.ok((await login({ phone: "0977.123.456", password: "matkhau123" })).token);
   assert.ok((await login({ phone: "84977123456", password: "matkhau123" })).token);
 });
+
+test("OTP: số gửi dịch vụ ở dạng +84, nội dung tin có mã 6 số tách riêng (Android/iPhone tự điền được)", async () => {
+  const { toE164, smsText } = await import("../src/otp.js");
+  assert.equal(toE164("0912345678"), "+84912345678");
+  const t = smsText("042917");
+  assert.match(t, /(?<!\d)042917(?!\d)/);
+  assert.ok(/^[\x20-\x7E]+$/.test(t), "không dấu để tin SMS không tính gấp đôi");
+  assert.ok(t.length <= 160, "vừa một tin SMS");
+});

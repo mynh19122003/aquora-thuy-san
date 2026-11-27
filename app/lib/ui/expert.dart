@@ -146,12 +146,7 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                         key: _form,
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           const SectionTitle('Yêu cầu chuyên gia gọi lại'),
-                          TextFormField(
-                            controller: _phone,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(labelText: 'Số điện thoại *'),
-                            validator: validatePhone,
-                          ),
+                          PhoneField(controller: _phone),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _message,
@@ -178,7 +173,8 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
 /// Thẻ "Nên gửi mẫu xét nghiệm": hiện khi AI không xác định được hoặc độ tin cậy thấp.
 /// Người nuôi ghi MÃ CA lên mẫu để chuyên gia nhập kết quả xét nghiệm vào đúng ca (và đưa ảnh vào kho dữ liệu AI).
 class LabSampleCard extends StatelessWidget {
-  const LabSampleCard({super.key, required this.caseId, required this.confidence, this.isWater = false, this.unknown = false});
+  const LabSampleCard(
+      {super.key, required this.caseId, required this.confidence, this.isWater = false, this.unknown = false});
 
   final String caseId;
   final int confidence;

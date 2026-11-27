@@ -12,6 +12,8 @@ dùng thử kín 14 ngày trước khi phát hành công khai (tài khoản **t�
 - [ ] Số hotline / Zalo chăm sóc khách, địa chỉ nhận mẫu xét nghiệm → điền `CONTACT_HOTLINE`, `CONTACT_ZALO`,
       `LAB_ADDRESS` trong `deploy/.env`.
 - [ ] Dịch vụ gửi mã OTP thật (Zalo ZNS hoặc SMS). Chưa có thì người dùng **không đăng ký được**.
+      Đăng ký mẫu tin đúng như `smsText` trong `src/otp.js` (không dấu, mã 6 số tách riêng) để Android tự điền mã
+      (SMS User Consent, không cần quyền đọc SMS) và iPhone tự gợi ý mã. Máy chủ gửi số dạng +84.
 - [ ] Email hỗ trợ hiện trên trang Google Play.
 
 ## 2. Đóng gói

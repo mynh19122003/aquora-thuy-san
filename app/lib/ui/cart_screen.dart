@@ -139,12 +139,7 @@ class _CartScreenState extends State<CartScreen> {
                       validator: (v) => (v ?? '').trim().isEmpty ? 'Vui lòng nhập họ tên' : null,
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Số điện thoại *'),
-                      validator: validatePhone,
-                    ),
+                    PhoneField(controller: _phone),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _address,

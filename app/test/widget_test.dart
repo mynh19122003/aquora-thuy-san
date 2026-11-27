@@ -18,6 +18,32 @@ void main() {
       expect(validatePhone('012345'), isNotNull);
       expect(validatePhone(''), isNotNull);
     });
+
+    test('số điện thoại: ô +84 nhận mọi cách gõ, lưu dạng 0…, gửi OTP dạng +84…', () {
+      for (final v in ['912345678', '0912345678', '+84912345678', '84912345678', '+84 912 345 678', '+84 0912345678']) {
+        expect(phoneNational(v), '912345678', reason: v);
+        expect(normalizePhone(v), '0912345678', reason: v);
+        expect(toE164(v), '+84912345678', reason: v);
+      }
+      // Số 0848… trong nước: bỏ 0 còn 848…, không nhầm 84 là mã nước.
+      expect(normalizePhone('848123456'), '0848123456');
+      expect(normalizePhone('0848123456'), '0848123456');
+      expect(normalizePhone(''), '');
+      expect(validatePhone('12345678'), isNotNull, reason: 'thiếu số');
+      expect(validatePhone('212345678'), isNotNull, reason: 'đầu số không phải di động');
+    });
+
+    testWidgets('ô số điện thoại hiện +84, đổi số cũ 0… sang 9 số, dán số dài tự bỏ 0 / +84', (tester) async {
+      final c = TextEditingController(text: '0912345678');
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: PhoneField(controller: c))));
+      expect(find.text('+84'), findsOneWidget);
+      expect(c.text, '912345678');
+      await tester.enterText(find.byType(TextFormField), '+84 0987 654 321');
+      expect(c.text, '987654321');
+      expect(normalizePhone(c.text), '0987654321');
+      await tester.enterText(find.byType(TextFormField), '0912345678999');
+      expect(c.text.length, 9, reason: 'tối đa 9 số sau +84');
+    });
   });
 
   group('Ngưỡng nước', () {

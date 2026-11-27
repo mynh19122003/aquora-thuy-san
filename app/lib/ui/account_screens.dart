@@ -123,13 +123,7 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 18),
             SectionCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                TextFormField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: const InputDecoration(labelText: 'Số điện thoại *'),
-                  validator: validatePhone,
-                ),
+                PhoneField(controller: _phone),
                 if (_register) ...[
                   const SizedBox(height: 12),
                   TextFormField(

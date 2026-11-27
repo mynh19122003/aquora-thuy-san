@@ -38,16 +38,27 @@ const fixedTestCode = () => {
 
 const PURPOSE_TEXT = { register: "đăng ký tài khoản", reset: "đặt lại mật khẩu" };
 
+/** Số lưu dạng 0912345678 → dạng quốc tế +84912345678 mà dịch vụ SMS / Zalo ZNS yêu cầu. */
+export const toE164 = (phone) => "+84" + String(phone).replace(/^0/, "");
+
+/**
+ * Nội dung tin SMS. Viết không dấu (tin có dấu tính tiền gấp đôi). Mã 6 số nằm riêng trong câu để:
+ * - Android (SMS User Consent API): app tự đọc mã sau khi người dùng bấm Cho phép;
+ * - iPhone: bàn phím tự gợi ý mã (iOS nhận ra tin có chữ "ma"/"code" và một dãy số).
+ * Mẫu tin brandname / mẫu ZNS đăng ký với nhà mạng / Zalo phải giữ đúng dạng này.
+ */
+export const smsText = (code) => `Aquora: ma xac minh cua ban la ${code}. Ma dung trong 5 phut. Khong chia se ma nay cho bat ky ai.`;
+
 /** Gửi mã tới số điện thoại theo OTP_PROVIDER. */
 async function deliver(phone, code, purpose) {
   const provider = otpProvider();
   if (provider === "log") {
     lastTestCodes.set(`${purpose}:${phone}`, code);
     if (!process.env.NODE_TEST_CONTEXT)
-      console.log(`[OTP thử] ${phone} · ${PURPOSE_TEXT[purpose]} · mã ${code} (chưa gửi tin thật, OTP_PROVIDER=log)`);
+      console.log(`[OTP thử] ${toE164(phone)} · ${PURPOSE_TEXT[purpose]} · mã ${code} (chưa gửi tin thật, OTP_PROVIDER=log)`);
     return;
   }
-  // Chỗ gắn Zalo ZNS / SMS khi có tài khoản dịch vụ.
+  // Chỗ gắn Zalo ZNS / SMS khi có tài khoản dịch vụ: gửi tới toE164(phone), nội dung smsText(code).
   throw Object.assign(new Error(`Chưa cấu hình dịch vụ gửi mã "${provider}".`), { status: 503 });
 }
 

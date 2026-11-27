@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:smart_auth/smart_auth.dart';
 
 import '../data/api_client.dart';
 import '../state/app_state.dart';
@@ -10,8 +12,11 @@ import '../theme.dart';
 import 'expert.dart';
 import 'widgets.dart';
 
-/// Hiện số điện thoại dễ đọc: 0912 345 678.
-String prettyPhone(String p) => p.length == 10 ? '${p.substring(0, 4)} ${p.substring(4, 7)} ${p.substring(7)}' : p;
+/// Hiện số điện thoại dễ đọc: +84 912 345 678.
+String prettyPhone(String p) {
+  final n = phoneNational(p);
+  return n.length == 9 ? '+84 ${n.substring(0, 3)} ${n.substring(3, 6)} ${n.substring(6)}' : p;
+}
 
 /// Nhập mã OTP 6 số vừa gửi tới [phone]. [submit] gửi mã lên máy chủ (đăng ký / đặt lại mật khẩu); lỗi hiện ngay
 /// dưới ô nhập. Trả true khi xong, false khi người dùng bấm đổi số.
@@ -37,6 +42,7 @@ class OtpScreen extends StatefulWidget {
 
 class _OtpScreenState extends State<OtpScreen> {
   final _code = TextEditingController();
+  final _focus = FocusNode();
   String? _error;
   bool _busy = false;
   late int _wait = widget.resendIn;
@@ -46,6 +52,18 @@ class _OtpScreenState extends State<OtpScreen> {
   void initState() {
     super.initState();
     _startCountdown();
+    _listenSms();
+  }
+
+  /// Android: chờ tin SMS chứa mã (SMS User Consent API của Google). Điện thoại hỏi "Cho phép Aquora đọc tin nhắn này?",
+  /// bấm Cho phép thì mã tự điền và tự gửi. Không cần quyền đọc SMS. iPhone tự gợi ý mã trên bàn phím (oneTimeCode).
+  Future<void> _listenSms() async {
+    if (!Platform.isAndroid) return;
+    final r = await SmartAuth.instance.getSmsWithUserConsentApi(matcher: r'(?<!\d)\d{6}(?!\d)');
+    final code = r.data?.code;
+    if (!mounted || code == null || _busy) return;
+    _code.text = code;
+    _confirm();
   }
 
   void _startCountdown() {
@@ -60,7 +78,9 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    if (Platform.isAndroid) SmartAuth.instance.removeUserConsentApiListener();
     _code.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -78,7 +98,11 @@ class _OtpScreenState extends State<OtpScreen> {
       await widget.submit(code);
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted) return;
+      // Mã sai: xoá 6 ô và mở lại bàn phím để gõ lại ngay (lỗi vẫn hiện tới khi gõ số đầu tiên).
+      _code.clear();
+      setState(() => _error = e.message);
+      _focus.requestFocus();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -95,6 +119,7 @@ class _OtpScreenState extends State<OtpScreen> {
         _wait = wait;
       });
       _startCountdown();
+      _listenSms();
       showSnack(context, 'Đã gửi mã mới tới ${prettyPhone(widget.phone)}');
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
@@ -118,16 +143,10 @@ class _OtpScreenState extends State<OtpScreen> {
           const SizedBox(height: 16),
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(
-                key: const Key('otp-code'),
+              OtpBoxes(
                 controller: _code,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 28, letterSpacing: 10, fontWeight: FontWeight.w600),
-                decoration: InputDecoration(labelText: 'Mã xác minh', errorText: _error, errorMaxLines: 3),
+                focusNode: _focus,
+                error: _error,
                 onChanged: (v) {
                   if (_error != null) setState(() => _error = null);
                   if (v.length == 6 && !_busy) _confirm(); // đủ 6 số thì tự gửi, đỡ một lần bấm
@@ -156,6 +175,89 @@ class _OtpScreenState extends State<OtpScreen> {
             ),
           ]),
         ]),
+      );
+}
+
+/// 6 ô mã riêng. Phía trên là MỘT ô nhập trong suốt phủ cả hàng (một ô thật để dán mã, để iPhone tự gợi ý mã từ SMS
+/// và Android tự điền vẫn chạy); 6 ô chỉ để hiện từng số. Chạm vào đâu cũng mở bàn phím số.
+class OtpBoxes extends StatelessWidget {
+  const OtpBoxes({super.key, required this.controller, required this.focusNode, this.error, this.onChanged});
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final String? error;
+  final ValueChanged<String>? onChanged;
+
+  static const length = 6;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 60,
+          child: Stack(children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([controller, focusNode]),
+              builder: (context, _) {
+                final code = controller.text;
+                return Row(children: [
+                  for (var i = 0; i < length; i++) ...[
+                    if (i > 0) SizedBox(width: i == 3 ? 14 : 8), // tách 3 + 3 số cho dễ đọc
+                    Expanded(
+                        child: _box(i < code.length ? code[i] : '',
+                            focusNode.hasFocus && i == code.length.clamp(0, length - 1))),
+                  ],
+                ]);
+              },
+            ),
+            Positioned.fill(
+              child: Semantics(
+                label: 'Mã xác minh 6 số',
+                child: TextField(
+                  key: const Key('otp-code'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(length)],
+                  showCursor: false,
+                  expands: true,
+                  maxLines: null,
+                  style: const TextStyle(color: Colors.transparent, fontSize: 1),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    counterText: '',
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          ]),
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(error!, style: const TextStyle(color: AppColors.bad, fontSize: 13.5, height: 1.35)),
+          ),
+      ]);
+
+  Widget _box(String digit, bool current) => AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppShape.field),
+          border: Border.all(
+            color: error != null ? AppColors.bad : (current ? AppColors.brand : AppColors.line),
+            width: current || error != null ? 2 : 1.2,
+          ),
+        ),
+        child: Text(digit, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: AppColors.text)),
       );
 }
 
@@ -231,13 +333,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const SizedBox(height: 12),
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                decoration: const InputDecoration(labelText: 'Số điện thoại *'),
-                validator: validatePhone,
-              ),
+              PhoneField(controller: _phone),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('reset-new'),

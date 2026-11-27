@@ -7,10 +7,13 @@ import 'package:provider/provider.dart';
 
 import '../data/api_client.dart';
 import '../data/models.dart';
+import '../data/phone.dart';
 import '../data/water_standards.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'product_screen.dart';
+
+export '../data/phone.dart';
 
 String vnd(num n) {
   final s = n.round().toString();
@@ -22,14 +25,57 @@ String vnd(num n) {
   return '$b ₫';
 }
 
-final _phoneRe = RegExp(r'^(0|\+84)(3|5|7|8|9)\d{8}$');
-String normalizePhone(String v) => v.replaceAll(RegExp(r'[\s.-]'), '');
+/// Ô nhập số điện thoại có sẵn +84 ở đầu; người dùng gõ 9 số sau. Số cũ (0912…) trong controller được đổi sang phần
+/// sau +84 khi hiện ô. Đọc giá trị bằng normalizePhone(controller.text) (dạng 0912…) hoặc toE164 (dạng +84…).
+class PhoneField extends StatefulWidget {
+  const PhoneField({
+    super.key,
+    required this.controller,
+    this.label = 'Số điện thoại *',
+    this.required = true,
+    this.onSubmitted,
+    this.textInputAction,
+  });
 
-String? validatePhone(String? v) {
-  final p = normalizePhone(v ?? '');
-  if (p.isEmpty) return 'Vui lòng nhập số điện thoại';
-  if (!_phoneRe.hasMatch(p)) return 'Số điện thoại chưa đúng (ví dụ 0912 345 678)';
-  return null;
+  final TextEditingController controller;
+  final String label;
+
+  /// false: được để trống (vd hồ sơ), có nhập thì phải đúng.
+  final bool required;
+  final ValueChanged<String>? onSubmitted;
+  final TextInputAction? textInputAction;
+
+  @override
+  State<PhoneField> createState() => _PhoneFieldState();
+}
+
+class _PhoneFieldState extends State<PhoneField> {
+  @override
+  void initState() {
+    super.initState();
+    final n = phoneNational(widget.controller.text);
+    if (n != widget.controller.text) widget.controller.text = n;
+  }
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: widget.controller,
+        keyboardType: TextInputType.phone,
+        textInputAction: widget.textInputAction,
+        autofillHints: const [AutofillHints.telephoneNumber],
+        inputFormatters: [PhoneNationalFormatter()],
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: '912 345 678',
+          prefixIcon: const Padding(
+            padding: EdgeInsets.only(left: 14, right: 8),
+            child: Text('+84', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.text)),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        ),
+        validator: (v) => !widget.required && (v ?? '').trim().isEmpty ? null : validatePhone(v),
+        onFieldSubmitted: widget.onSubmitted,
+      );
 }
 
 void showSnack(BuildContext context, String message) =>
@@ -649,13 +695,7 @@ class ContactFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        TextFormField(
-          controller: phone,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
-          decoration: const InputDecoration(labelText: 'Số điện thoại *'),
-          validator: validatePhone,
-        ),
+        PhoneField(controller: phone),
         const SizedBox(height: 12),
         TextFormField(
           controller: name,

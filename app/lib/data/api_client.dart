@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 
 import '../config.dart';
 import 'models.dart';
+import 'phone.dart';
 
 const sessionExpired = ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', expired: true);
 
@@ -172,24 +173,24 @@ class ApiClient {
   /// Gửi mã OTP tới số điện thoại. [purpose]: 'register' (đăng ký) hoặc 'reset' (quên mật khẩu).
   /// Trả số giây phải chờ trước khi được gửi lại.
   Future<int> requestOtp({required String phone, required String purpose}) => _guard(() async {
-        final body = _decode(await _postJson('/api/auth/otp', {'phone': phone, 'purpose': purpose}));
+        final body = _decode(await _postJson('/api/auth/otp', {'phone': toE164(phone), 'purpose': purpose}));
         return body['resendIn'] is num ? (body['resendIn'] as num).round() : 60;
       });
 
   /// Đăng ký, cần mã OTP vừa gửi tới số điện thoại.
   Future<({String token, AppUser user})> register(
           {required String phone, required String password, required String otp, String name = ''}) =>
-      _guard(() async => _session(_decode(
-          await _postJson('/api/auth/register', {'phone': phone, 'password': password, 'name': name, 'otp': otp}))));
+      _guard(() async => _session(_decode(await _postJson(
+          '/api/auth/register', {'phone': toE164(phone), 'password': password, 'name': name, 'otp': otp}))));
 
   /// Quên mật khẩu: đặt mật khẩu mới bằng mã OTP. Máy chủ đăng xuất các máy khác và trả phiên mới.
   Future<({String token, AppUser user})> resetPassword(
           {required String phone, required String otp, required String password}) =>
-      _guard(() async =>
-          _session(_decode(await _postJson('/api/auth/reset', {'phone': phone, 'otp': otp, 'password': password}))));
+      _guard(() async => _session(
+          _decode(await _postJson('/api/auth/reset', {'phone': toE164(phone), 'otp': otp, 'password': password}))));
 
-  Future<({String token, AppUser user})> login({required String phone, required String password}) =>
-      _guard(() async => _session(_decode(await _postJson('/api/auth/login', {'phone': phone, 'password': password}))));
+  Future<({String token, AppUser user})> login({required String phone, required String password}) => _guard(() async =>
+      _session(_decode(await _postJson('/api/auth/login', {'phone': toE164(phone), 'password': password}))));
 
   /// Đổi mật khẩu (cần mật khẩu hiện tại). Máy chủ đăng xuất các máy khác và trả phiên mới.
   Future<({String token, AppUser user})> changePassword({required String current, required String password}) => _guard(

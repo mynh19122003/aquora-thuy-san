@@ -344,12 +344,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                 decoration: const InputDecoration(labelText: 'Họ tên'),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Số điện thoại'),
-                validator: (v) => (v ?? '').trim().isEmpty ? null : validatePhone(v),
-              ),
+              PhoneField(controller: _phone, label: 'Số điện thoại', required: false),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _region,
