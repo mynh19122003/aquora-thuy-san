@@ -27,7 +27,8 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
+	# Khớp giới hạn của máy chủ: tối đa 4 ảnh × 4 MB mỗi ca (app thường gửi ảnh đã nén, dưới 1 MB/ảnh).
 	request_body {
-		max_size 6MB
+		max_size 18MB
 	}
 }

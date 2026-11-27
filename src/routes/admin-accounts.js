@@ -1,12 +1,13 @@
 // Quản trị: đăng nhập bằng số điện thoại, thiết lập quản trị chính, cấp quyền, tài khoản của tôi.
 import express from "express";
+import { createRouter } from "../http/router.js";
 import { changePassword, findUser, resetUserPassword, hasOwner, listStaff, login, logout, resetStaffPassword, ROLES, setPassword, setRole, updateName } from "../accounts.js";
 import { requireAccount, requireAdmin, requireOwner, sharedKeyOk } from "../http/auth.js";
 import { LIMITS, limitByIp } from "../http/rate-limit.js";
 
 const adminAuthLimit = limitByIp("admin-auth", LIMITS.adminAuth);
 
-const router = express.Router();
+const router = createRouter();
 
 // Chặn đoán mật khẩu chung: 5 lần sai thì khoá 15 phút (theo tiến trình).
 const setupFails = { count: 0, until: 0 };

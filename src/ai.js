@@ -17,12 +17,16 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-lite-latest";
 
 // Khoá API không gắn với workspace cần gửi kèm header anthropic-workspace-id.
-const client = new Anthropic(
-  process.env.ANTHROPIC_WORKSPACE_ID
-    ? { defaultHeaders: { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } }
-    : {}
-);
-const gemini = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+const client = new Anthropic({
+  timeout: Number(process.env.AI_TIMEOUT_MS || 40_000) * 2, // Claude suy luận lâu hơn
+  maxRetries: 1,
+  ...(process.env.ANTHROPIC_WORKSPACE_ID ? { defaultHeaders: { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } } : {}),
+});
+// Mỗi lần gọi Gemini tối đa 40 giây: Gemini treo thì bỏ, không giữ chỗ chạy AI mãi (chỉ có AI_CONCURRENCY chỗ).
+const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 40_000);
+const gemini = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: AI_TIMEOUT_MS } })
+  : null;
 
 // Danh mục bệnh lấy từ thư viện hiện hành (gồm bệnh chuyên gia thêm / sửa trong trang quản trị).
 const catalogTextOf = (diseases) =>

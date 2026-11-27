@@ -1,6 +1,7 @@
 // Quản trị nội dung: thư viện bệnh, ảnh minh hoạ, bộ ảnh, dinh dưỡng, kiến thức kỹ thuật viên.
 // Khai báo TRƯỚC admin-cases: route PATCH /api/admin/knowledge/:id phải đứng trước PATCH chung /api/admin/:kind/:id.
 import express from "express";
+import { createRouter } from "../http/router.js";
 import { SPECIES, GROUPS } from "../catalog.js";
 import { GALLERIES, getLibrary, saveDisease, saveGallery, saveMedia, SEVERITIES } from "../library.js";
 import { store } from "../store.js";
@@ -9,7 +10,7 @@ import { createNote, listNotes, updateNote } from "../knowledge.js";
 import { requireAdmin } from "../http/auth.js";
 import { upload } from "../http/common.js";
 
-const router = express.Router();
+const router = createRouter();
 
 // ---------- Thư viện bệnh và ảnh minh hoạ (chuyên gia tự sửa) ----------
 router.get("/api/admin/library", requireAdmin, async (_req, res) => {

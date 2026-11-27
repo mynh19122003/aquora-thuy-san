@@ -39,7 +39,7 @@ openssl rand -base64 24 | tr -d '/+='
 Kiểm tra cấu hình trước khi chạy (báo thiếu mật khẩu, OTP còn chế độ thử, giá trị mẫu…):
 
 ```
-node scripts/kiem-tra-cau-hinh.js deploy/.env
+docker run --rm -v "$PWD":/w -w /w node:22-bookworm-slim node scripts/kiem-tra-cau-hinh.js deploy/.env
 ```
 
 ## 4. Chạy

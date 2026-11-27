@@ -1,6 +1,7 @@
 // API công khai: danh mục (catalog), ảnh minh hoạ, kiểm tra máy chủ còn sống.
 import { otpProvider } from "../otp.js";
 import express from "express";
+import { createRouter } from "../http/router.js";
 import path from "node:path";
 import { products, SPECIES, GROUPS, BRAND } from "../catalog.js";
 import { getLibrary, isMediaFile, publicDisease } from "../library.js";
@@ -10,7 +11,7 @@ import { publicNutrition } from "../nutrition.js";
 import { publishedByDisease } from "../knowledge.js";
 import { LAB_THRESHOLD } from "../http/common.js";
 
-const router = express.Router();
+const router = createRouter();
 
 /** Kiểm tra máy chủ còn sống (dùng cho giám sát, cân bằng tải). Không lộ thông tin nhạy cảm. */
 router.get("/api/health", (_req, res) => res.json({ ok: true, storage: storageKind, ai: aiConfigured(), otp: otpProvider() }));

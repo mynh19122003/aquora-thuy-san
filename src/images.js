@@ -26,7 +26,13 @@ export async function prepareImage(input, { storeMax = STORE_MAX, aiMax = AI_MAX
   // rotate() không tham số: xoay theo EXIF rồi bỏ EXIF. sharp mặc định không chép metadata sang ảnh mới.
   const base = () => sharp(input, { failOn: "error" }).rotate();
   const fit = (max) => ({ width: max, height: max, fit: "inside", withoutEnlargement: true });
-  const buffer = await base().resize(fit(storeMax)).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
-  const aiBuffer = await sharp(buffer).resize(fit(aiMax)).jpeg({ quality: 80 }).toBuffer();
+  let buffer, aiBuffer;
+  try {
+    // Ảnh đọc được phần đầu nhưng hỏng ở giữa (tải lên bị đứt): báo lỗi ảnh, không thành lỗi máy chủ.
+    buffer = await base().resize(fit(storeMax)).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+    aiBuffer = await sharp(buffer).resize(fit(aiMax)).jpeg({ quality: 80 }).toBuffer();
+  } catch {
+    return { error: "File không phải ảnh hoặc ảnh bị hỏng." };
+  }
   return { buffer, mime: "image/jpeg", ext: "jpg", ai: { mediaType: "image/jpeg", base64: aiBuffer.toString("base64") } };
 }

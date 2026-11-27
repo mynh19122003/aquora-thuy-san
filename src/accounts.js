@@ -25,19 +25,26 @@ const LOCK_MS = 10 * 60 * 1000;
 const FAIL_TTL_MS = 60 * 60 * 1000;
 const failId = (phone) => "f-" + crypto.createHash("sha256").update(String(phone)).digest("hex").slice(0, 32);
 const fails = {
-  async get(phone) {
-    const f = await store.get("login-fails", failId(phone));
-    return f && f.expiresAt > new Date().toISOString() && (f.count || f.until) ? f : null;
-  },
-  async set(phone, { count, until }) {
-    const now = Date.now();
-    const rec = { count, until, expiresAt: new Date(Math.max(now + FAIL_TTL_MS, until + FAIL_TTL_MS)).toISOString() };
+  /**
+   * Giữ chỗ một lượt thử TRƯỚC khi kiểm tra mật khẩu (sửa có kiểm tra phiên bản, nên nhiều yêu cầu song song cũng
+   * không vượt quá MAX_FAILS lượt). Trả { locked: true } nếu đang bị khoá. Đúng mật khẩu thì gọi delete() để xoá đếm.
+   */
+  async reserve(phone) {
     const id = failId(phone);
-    const found = await store.update("login-fails", id, (x) => Object.assign(x, rec));
-    if (!found)
-      await store
-        .add("login-fails", { id, createdAt: new Date(now).toISOString(), ...rec })
-        .catch(() => store.update("login-fails", id, (x) => Object.assign(x, rec)));
+    let locked = false;
+    const bump = (x) => {
+      const now = Date.now();
+      locked = false; // hàm có thể chạy lại khi xung đột phiên bản
+      if (x.until && x.until > now) return void (locked = true);
+      const count = (x.until && x.until <= now ? 0 : x.count || 0) + 1; // hết hạn khoá thì đếm lại từ đầu
+      const until = count >= MAX_FAILS ? now + LOCK_MS : 0;
+      Object.assign(x, { count, until, expiresAt: new Date(Math.max(now, until) + FAIL_TTL_MS).toISOString() });
+    };
+    if (await store.update("login-fails", id, bump)) return { locked };
+    const fresh = { id, createdAt: new Date().toISOString(), count: 0, until: 0 };
+    bump(fresh);
+    await store.add("login-fails", fresh).catch(() => store.update("login-fails", id, bump));
+    return { locked };
   },
   async delete(phone) {
     await store.update("login-fails", failId(phone), (x) => Object.assign(x, { count: 0, until: 0 }));
@@ -45,7 +52,11 @@ const fails = {
 };
 
 export const PHONE_RE = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
-export const normalizePhone = (p) => String(p || "").replace(/[\s.-]/g, "");
+/** Bỏ khoảng trắng, dấu chấm, gạch; "+84912…" / "84912…" thành "0912…" để một số chỉ có một tài khoản. */
+export const normalizePhone = (p) => {
+  const s = String(p || "").replace(/[\s.()-]/g, "");
+  return /^\+?84[35789]\d{8}$/.test(s) ? "0" + s.replace(/^\+?84/, "") : s;
+};
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
 async function hashPassword(password) {
@@ -126,18 +137,12 @@ export async function register({ phone: rawPhone, password, name }) {
 
 export async function login({ phone: rawPhone, password }) {
   const phone = normalizePhone(rawPhone);
-  const f = await fails.get(phone);
-  if (f && f.until > Date.now()) return { error: "Đăng nhập sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
+  if ((await fails.reserve(phone)).locked)
+    return { error: "Đăng nhập sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
   const user = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
   const ok = user && typeof password === "string" && (await verifyPassword(password, user.passHash));
-  if (!ok) {
-    // Chỉ đếm lại từ đầu khi đã từng bị khoá và hết hạn khoá (until = 0 nghĩa là chưa bị khoá lần nào).
-    const lockExpired = Boolean(f && f.until && f.until <= Date.now());
-    const count = (lockExpired ? 0 : f?.count || 0) + 1;
-    await fails.set(phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
-    // Cùng một câu báo cho "không có tài khoản" và "sai mật khẩu" để không lộ số nào đã đăng ký.
-    return { error: "Số điện thoại hoặc mật khẩu không đúng." };
-  }
+  // Cùng một câu báo cho "không có tài khoản" và "sai mật khẩu" để không lộ số nào đã đăng ký.
+  if (!ok) return { error: "Số điện thoại hoặc mật khẩu không đúng." };
   await fails.delete(phone);
   return { token: await newSession(user.id), user: publicUser(user) };
 }
@@ -219,13 +224,10 @@ export async function changePassword(userId, current, next) {
 
 /** Kiểm tra mật khẩu hiện tại (sai nhiều lần bị khoá như đăng nhập). Trả true nếu đúng. */
 async function checkCurrent(u, current) {
-  const f = await fails.get(u.phone);
-  if (f && f.until > Date.now()) return { error: "Sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
-  if (!(typeof current === "string" && (await verifyPassword(current, u.passHash)))) {
-    const count = (f?.until ? 0 : f?.count || 0) + 1;
-    await fails.set(u.phone, { count, until: count >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
+  if ((await fails.reserve(u.phone)).locked) return { error: "Sai nhiều lần. Vui lòng thử lại sau 10 phút.", locked: true };
+  if (!(typeof current === "string" && (await verifyPassword(current, u.passHash))))
     return { error: "Mật khẩu hiện tại không đúng." };
-  }
+  await fails.delete(u.phone);
   return {};
 }
 

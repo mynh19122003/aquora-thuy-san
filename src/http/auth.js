@@ -17,6 +17,8 @@ export async function requireUser(req, res, next) {
 // Mật khẩu chung (ADMIN_PASSWORD) chỉ dùng để thiết lập quản trị chính lần đầu / lấy lại mật khẩu của quản trị chính.
 // Khi chưa có quản trị chính, mật khẩu chung vẫn mở được trang quản trị như trước (giai đoạn chuyển tiếp).
 export const sharedKeyOk = (key) => {
+  // Máy chủ thật chưa đặt ADMIN_PASSWORD: không chấp nhận mật khẩu mặc định "admin123".
+  if (process.env.NODE_ENV === "production" && !process.env.ADMIN_PASSWORD) return false;
   const a = Buffer.from(String(key || ""));
   const b = Buffer.from(ADMIN_PASSWORD);
   return a.length === b.length && crypto.timingSafeEqual(a, b);

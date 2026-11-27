@@ -44,3 +44,10 @@ test("ảnh được chia thư mục con theo tên", () => {
   assert.equal(shardOf("3fa1b2.jpg"), "3f");
   assert.equal(shardOf("m-9c0d1e2f3a4b5c6d.jpg"), "9c", "bỏ tiền tố m- của ảnh minh hoạ");
 });
+
+test("ảnh JPEG bị cắt cụt giữa chừng: báo lỗi ảnh, không ném lỗi", async () => {
+
+  const full = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#5a8" } }).jpeg().toBuffer();
+  const r = await prepareImage(full.subarray(0, Math.floor(full.length / 2)));
+  assert.ok(r.error || r.buffer, "không được ném lỗi");
+});

@@ -105,3 +105,10 @@ test("phiên quản trị: 12 giờ không dùng hoặc quá 7 ngày từ lúc �
   await store.update("sessions", id(t2), (s) => Object.assign(s, { createdAt: iso(Date.now() - 8 * 24 * hour), lastUsedAt: iso(Date.now() - hour) }));
   assert.equal(await userFromRequest(req(t2)), null, "quá 7 ngày dù vẫn dùng đều");
 });
+
+test("số +84 và 0 là cùng một tài khoản", async () => {
+  await register({ phone: "+84 977 123 456", password: "matkhau123" });
+  assert.match((await register({ phone: "0977123456", password: "khac123456" })).error, /đã có tài khoản/);
+  assert.ok((await login({ phone: "0977.123.456", password: "matkhau123" })).token);
+  assert.ok((await login({ phone: "84977123456", password: "matkhau123" })).token);
+});

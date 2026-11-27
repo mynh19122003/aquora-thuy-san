@@ -1,5 +1,6 @@
 // Ca của người nuôi: chẩn đoán bệnh qua ảnh / mô tả, chẩn đoán nước ao, yêu cầu chuyên gia gọi lại.
 import express from "express";
+import { createRouter } from "../http/router.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { productById } from "../catalog.js";
 import { getLibrary, publicDisease } from "../library.js";
@@ -11,7 +12,7 @@ import { promptSection, publishedByDisease } from "../knowledge.js";
 import { createLimiter, LIMITS, limitByIp, tooMany } from "../http/rate-limit.js";
 import { aiInfo, clip, logEntry, newId, normalizePhone, PHONE_RE, upload } from "../http/common.js";
 
-const router = express.Router();
+const router = createRouter();
 
 // Chẩn đoán gọi AI và lưu ảnh: giới hạn theo IP (rộng) và theo số điện thoại (chặt hơn).
 const diagnoseIp = limitByIp("diagnose", LIMITS.diagnoseIp);
@@ -29,9 +30,10 @@ function phoneAllowed(phone, res) {
 const consentOf = (body) => ["1", "true", "on", "yes"].includes(String(body?.trainConsent || "").toLowerCase());
 
 router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (req, res) => {
-  const phone = normalizePhone(req.body.phone);
-  const { name = "", species = "", params = "" } = req.body;
-  const region = clip(req.body.region, 120);
+  const body = req.body || {};
+  const phone = normalizePhone(body.phone);
+  const [name, species, params] = [clip(body.name, 100), clip(body.species, 40), clip(body.params, 500)];
+  const region = clip(body.region, 120);
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
   if (!phoneAllowed(phone, res)) return;
   if (!req.file) return res.status(400).json({ error: "Vui lòng chụp hoặc chọn ảnh nước ao / que test." });
@@ -48,7 +50,7 @@ router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (re
       ? await diagnoseWater({
           image: pic.ai,
           species,
-          params: String(params).slice(0, 500),
+          params,
           region,
         })
       : diagnoseWaterDemo();
@@ -66,10 +68,10 @@ router.post("/api/water/diagnose", diagnoseIp, upload.single("image"), async (re
     id,
     createdAt: new Date().toISOString(),
     type: "nuoc",
-    name: String(name).slice(0, 100),
+    name,
     phone,
     species,
-    description: `Ảnh nước ao. Số đo: ${String(params).slice(0, 500) || "không có"}`,
+    description: `Ảnh nước ao. Số đo: ${params || "không có"}`,
     region,
     image: imageFile,
     trainConsent: consentOf(req.body),
@@ -101,13 +103,15 @@ async function diagnoseResponse(id, result, lib, notes) {
 }
 
 router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
-  const phone = normalizePhone(req.body.phone);
-  const { name = "", description = "", species = "", pondInfo = "" } = req.body;
-  const region = clip(req.body.region, 120);
-  const speciesOther = clip(req.body.speciesOther, 80);
+  const body = req.body || {};
+  const phone = normalizePhone(body.phone);
+  // Ép mọi trường về chuỗi có giới hạn: gửi kiểu lạ (số, mảng) không làm lỗi máy chủ, không phình kho dữ liệu.
+  const [name, description, species, pondInfo] = [clip(body.name, 100), clip(body.description, 2000), clip(body.species, 40), clip(body.pondInfo, 1500)];
+  const region = clip(body.region, 120);
+  const speciesOther = clip(body.speciesOther, 80);
   // Mã yêu cầu do app tạo: ca gửi lại từ hàng chờ (mất mạng) mà máy chủ đã xử lý rồi thì trả lại kết quả cũ,
   // không tạo ca trùng và không tốn thêm lượt AI.
-  const clientRef = /^[A-Za-z0-9_-]{8,64}$/.test(req.body.clientRef || "") ? req.body.clientRef : null;
+  const clientRef = /^[A-Za-z0-9_-]{8,64}$/.test(String(body.clientRef || "")) ? String(body.clientRef) : null;
   const files = [...(req.files?.images || []), ...(req.files?.image || [])].slice(0, MAX_CASE_IMAGES);
 
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
@@ -141,9 +145,9 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
     result = aiConfigured()
       ? await diagnose({
           images: pics.map((p) => p.ai),
-          description: description.slice(0, 2000),
+          description,
           species,
-          pondInfo: pondInfo.slice(0, 1500),
+          pondInfo,
           region,
           speciesOther,
           // Chỉ kinh nghiệm của các bệnh đưa vào lời nhắc (cùng loài), cho lời nhắc ngắn gọn.
@@ -168,13 +172,13 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
     id,
     createdAt: new Date().toISOString(),
     type: "chan-doan",
-    name: String(name).slice(0, 100),
+    name,
     phone,
     species,
     speciesOther,
     region,
-    description: description.slice(0, 2000),
-    pondInfo: pondInfo.slice(0, 1500),
+    description,
+    pondInfo,
     image: imageFiles[0] || null, // ảnh đầu (kho dữ liệu, app bản cũ dùng)
     images: imageFiles,
     clientRef,
@@ -191,21 +195,22 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
 });
 
 router.post("/api/contact", limitByIp("contact", LIMITS.contact), async (req, res) => {
-  const phone = normalizePhone(req.body.phone);
+  const body = req.body || {};
+  const phone = normalizePhone(body.phone);
   if (!PHONE_RE.test(phone)) return res.status(400).json({ error: "Số điện thoại không hợp lệ." });
   await store.add("leads", {
       id: newId(),
       createdAt: new Date().toISOString(),
       type: "tu-van",
-      name: String(req.body.name || "").slice(0, 100),
+      name: clip(body.name, 100),
       phone,
-      description: String(req.body.message || "").slice(0, 2000),
-      caseId: String(req.body.caseId || "").replace(/[^a-z0-9]/gi, "").slice(0, 40) || null,
-      region: clip(req.body.region, 120),
+      description: clip(body.message, 2000),
+      caseId: String(body.caseId || "").replace(/[^a-z0-9]/gi, "").slice(0, 40) || null,
+      region: clip(body.region, 120),
       status: "moi",
       note: "",
       userId: (await userFromRequest(req))?.id || null,
-      log: [logEntry("Người dùng", "yeu-cau-chuyen-gia", String(req.body.caseId || ""))],
+      log: [logEntry("Người dùng", "yeu-cau-chuyen-gia", clip(body.caseId, 40))],
   });
   res.json({ ok: true });
 });

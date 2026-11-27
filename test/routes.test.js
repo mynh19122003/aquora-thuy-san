@@ -98,12 +98,17 @@ test("yêu cầu chuyên gia và đặt hàng (giá tính lại ở máy chủ)"
   assert.equal((await call("POST", "/api/contact", { body: { phone: "0977000222", message: "Gọi giúp", caseId: "abc" } })).status, 200);
   const cat = await call("GET", "/api/catalog");
   const p = cat.d.products[0];
+  const order = { name: "Chị Tư", phone: "0977000333", address: "Bến Tre", items: [{ id: p.id, qty: 2, price: 1 }] };
+  assert.equal((await call("POST", "/api/orders", { body: order })).status, 403, "cửa hàng tắt thì không nhận đơn");
+  process.env.FEATURE_SHOP = "true";
   const o = await call("POST", "/api/orders", {
     body: { name: "Chị Tư", phone: "0977000333", address: "Bến Tre", items: [{ id: p.id, qty: 2, price: 1 }] },
   });
   assert.equal(o.status, 200);
   assert.equal(o.d.order.subtotal, p.price * 2);
   assert.equal((await call("POST", "/api/orders", { body: { name: "A", phone: "0977000333", address: "B", items: [] } })).status, 400);
+  assert.equal((await call("POST", "/api/orders", { body: { ...order, items: [null, 5] } })).status, 400, "dữ liệu lạ không làm lỗi máy chủ");
+  delete process.env.FEATURE_SHOP;
 });
 
 test("quản trị: danh sách ca, đổi trạng thái, xét nghiệm, kho dữ liệu, CSV, ảnh khách", async () => {
@@ -145,8 +150,7 @@ test("quản trị: danh sách ca, đổi trạng thái, xét nghiệm, kho dữ
   assert.match(execFileSync("unzip", ["-t", zipFile]).toString(), /No errors detected/);
   assert.equal((await fetch(`${base}/api/admin/dataset.zip`)).status, 401);
   const acc = await call("GET", "/api/admin/ai-accuracy", { token: admin });
-  assert.equal(acc.d.total.n, 1);
-  assert.equal(acc.d.byLabel[0].label, "khac");
+  assert.equal(acc.d.total.n, 0, "test chạy AI chế độ thử: kết quả demo không tính vào độ chính xác");
   const up = await call("GET", `/api/admin/uploads/${dg.image}`, { token: admin });
   assert.equal(up.status, 200);
   const lead = (await store.list("leads")).find((l) => l.id === dg.id);

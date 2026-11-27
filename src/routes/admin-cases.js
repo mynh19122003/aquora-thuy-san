@@ -1,5 +1,6 @@
 // Quản trị ca và đơn: danh sách, trạng thái, ghi chú, kết quả xét nghiệm, kho dữ liệu AI, ảnh khách gửi.
 import express from "express";
+import { createRouter } from "../http/router.js";
 import path from "node:path";
 import { getLibrary } from "../library.js";
 import { store } from "../store.js";
@@ -9,7 +10,7 @@ import { aiGate } from "../ai-gate.js";
 import { aiConfigured, aiModelName, aiProvider } from "../ai.js";
 import { zipWriter } from "../zip.js";
 
-const router = express.Router();
+const router = createRouter();
 
 /**
  * Danh sách ca / đơn, mới nhất trước, chia trang: ?limit= (mặc định 200, tối đa 1000) &skip=.
@@ -112,7 +113,9 @@ function datasetCsv(rows) {
  * số đếm): tổng, theo từng bệnh (AI hay nhầm sang bệnh nào), theo mức tin cậy AI báo, theo model / lời nhắc.
  */
 export function aiAccuracy(leads) {
-  const cases = leads.filter((l) => l.type === "chan-doan" && l.lab?.label && l.diagnosis?.disease_id);
+  // Bỏ ca AI không chạy (chế độ thử / AI lỗi dùng kết quả demo): không phải dự đoán của AI.
+  const realAi = (l) => l.ai?.provider && l.ai.provider !== "demo" && !l.ai.result?.aiError;
+  const cases = leads.filter((l) => l.type === "chan-doan" && l.lab?.label && l.diagnosis?.disease_id && realAi(l));
   const ok = (l) => l.diagnosis.disease_id === l.lab.label;
   const rate = (list) => ({ n: list.length, correct: list.filter(ok).length, pct: list.length ? Math.round((100 * list.filter(ok).length) / list.length) : null });
   const group = (key) => {
@@ -239,13 +242,16 @@ router.get("/api/admin/overview", requireAdmin, async (_req, res) => res.json(ov
 router.get("/api/admin/ai-accuracy", requireAdmin, async (_req, res) =>
   res.json(aiAccuracy(await store.find("leads", { type: "chan-doan" }, { limit: 20000 }))));
 
+/** Trạng thái hợp lệ của ca / đơn (khớp ô chọn trên trang quản trị). */
+const STATUSES = ["moi", "da-lien-he", "dang-theo-doi", "hoan-tat"];
+
 router.patch("/api/admin/:kind/:id", requireAdmin, async (req, res) => {
   const { kind, id } = req.params;
   if (!["leads", "orders"].includes(kind)) return res.status(404).end();
   const actor = req.actor;
   const found = await store.update(kind, id, (item) => {
     item.log = item.log || [];
-    if (typeof req.body.status === "string" && req.body.status !== item.status) {
+    if (typeof req.body.status === "string" && STATUSES.includes(req.body.status) && req.body.status !== item.status) {
       item.log.push(logEntry(actor, "trang-thai", `${item.status || ""} → ${req.body.status.slice(0, 30)}`));
       item.status = req.body.status.slice(0, 30);
     }

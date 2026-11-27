@@ -1,5 +1,6 @@
 // Tài khoản người dùng app: đăng ký, đăng nhập, ca và ảnh của chính mình.
 import express from "express";
+import { createRouter } from "../http/router.js";
 import path from "node:path";
 import { changePassword, deleteAccount, login, logout, normalizePhone, PHONE_RE, phoneRegistered, register, resetPasswordByPhone } from "../accounts.js";
 import { PURPOSES, sendOtp, verifyOtp } from "../otp.js";
@@ -8,7 +9,7 @@ import { requireUser } from "../http/auth.js";
 import { LIMITS, limitByIp } from "../http/rate-limit.js";
 import { cleanUserData, mergeUserData } from "../user-data.js";
 
-const router = express.Router();
+const router = createRouter();
 
 /** Mọi ảnh của một ca (ca cũ chỉ có trường image, ca mới có images). */
 const imagesOf = (l) => [...new Set([...(l.images || []), l.image].filter(Boolean))];

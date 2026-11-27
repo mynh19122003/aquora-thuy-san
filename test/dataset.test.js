@@ -9,7 +9,7 @@ const c = (ai, lab, conf, model = "gemini") => ({
   type: "chan-doan",
   diagnosis: { disease_id: ai, confidence: conf },
   lab: { label: lab, labelName: lab },
-  ai: { model, promptVersion: "3" },
+  ai: { provider: "gemini", model, promptVersion: "3" },
 });
 
 test("độ chính xác: tổng, theo bệnh (nhầm sang bệnh nào), theo mức tin cậy, theo model", () => {
@@ -21,6 +21,7 @@ test("độ chính xác: tổng, theo bệnh (nhầm sang bệnh nào), theo m�
     c("phan-trang", "phan-trang", 70, "claude"),
     { type: "nuoc", diagnosis: { disease_id: "x" }, lab: { label: "x" } }, // ca nước ao không tính
     { type: "chan-doan", diagnosis: { disease_id: "dom-trang" } }, // chưa xét nghiệm không tính
+    { ...c("dom-trang", "phan-trang", 50), ai: { provider: "demo", model: "demo" } }, // AI chưa chạy: không tính
   ]);
   assert.deepEqual(r.total, { n: 5, correct: 3, pct: 60 });
   const ds = r.byLabel.find((x) => x.label === "dom-trang");

@@ -1,5 +1,6 @@
 // Hỏi đáp dinh dưỡng với AI.
 import express from "express";
+import { createRouter } from "../http/router.js";
 import crypto from "node:crypto";
 import { SPECIES } from "../catalog.js";
 import { aiConfigured, askNutrition, PROMPT_VERSION } from "../ai.js";
@@ -10,7 +11,7 @@ import { aiInfo } from "../http/common.js";
 import { countUsage } from "../ai-gate.js";
 import { createLimiter, LIMITS, tooMany } from "../http/rate-limit.js";
 
-const router = express.Router();
+const router = createRouter();
 
 // ---------- Hỏi đáp dinh dưỡng với AI ----------
 // Giới hạn số câu hỏi phải gọi AI theo IP (req.ip: IP thật sau Caddy nhờ TRUST_PROXY; không đọc thẳng header).

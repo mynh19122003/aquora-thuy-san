@@ -127,7 +127,7 @@ export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", u
   };
   const fromDoc = (doc) => {
     if (!doc) return null;
-    const { _id, _expire, ...item } = doc;
+    const { _id, _expire, _v, ...item } = doc;
     return item;
   };
   return {
@@ -155,13 +155,22 @@ export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", u
     async remove(kind, id) {
       return (await (await col(kind)).deleteOne({ _id: String(id) })).deletedCount > 0;
     },
+    // Sửa có kiểm tra phiên bản (_v): nếu giữa lúc đọc và ghi có yêu cầu khác đã sửa bản ghi, đọc lại và chạy lại fn.
+    // Tránh mất dữ liệu khi hai máy đồng bộ cùng lúc, và chặn gửi song song nhiều mã OTP sai để vượt số lần thử.
     async update(kind, id, fn) {
       const c = await col(kind);
-      const item = fromDoc(await c.findOne({ _id: id }));
-      if (!item) return false;
-      fn(item);
-      await c.replaceOne({ _id: id }, toDoc(kind, { ...item, id }));
-      return true;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        // Xung đột: chờ ngẫu nhiên tăng dần (tối đa ~50 ms) để các yêu cầu dồn cùng lúc không đụng nhau mãi.
+        if (attempt) await new Promise((r) => setTimeout(r, Math.random() * Math.min(50, 2 * attempt)));
+        const doc = await c.findOne({ _id: id });
+        if (!doc) return false;
+        const item = fromDoc(doc);
+        fn(item);
+        const v = doc._v || 0;
+        const r = await c.replaceOne({ _id: id, _v: v ? v : { $exists: false } }, { ...toDoc(kind, { ...item, id }), _v: v + 1 });
+        if (r.matchedCount) return true;
+      }
+      throw new Error(`Không ghi được ${kind}/${id}: quá nhiều yêu cầu sửa cùng lúc.`);
     },
     ...diskImages(uploadDir || process.env.AQUORA_UPLOAD_DIR || path.join(ROOT, "data", "uploads")),
   };

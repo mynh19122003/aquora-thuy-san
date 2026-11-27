@@ -6,9 +6,14 @@ import { PROMPT_VERSION, resultMeta } from "../ai.js";
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
 
 export const PHONE_RE = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
-export const normalizePhone = (p) => String(p || "").replace(/[\s.-]/g, "");
+/** Bỏ khoảng trắng, dấu chấm, gạch; "+84912…" / "84912…" thành "0912…" để một số chỉ có một tài khoản. */
+export const normalizePhone = (p) => {
+  const s = String(p || "").replace(/[\s.()-]/g, "");
+  return /^\+?84[35789]\d{8}$/.test(s) ? "0" + s.replace(/^\+?84/, "") : s;
+};
 export const newId = () => crypto.randomBytes(6).toString("hex");
-export const clip = (v, n) => String(v || "").trim().slice(0, n);
+/** Chuỗi đã cắt khoảng trắng, tối đa n ký tự; giá trị không phải chuỗi / số (mảng, object) thành rỗng. */
+export const clip = (v, n) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, n) : "");
 
 // Dưới ngưỡng này (hoặc AI không xác định được bệnh) app gợi ý gửi mẫu xét nghiệm.
 export const LAB_THRESHOLD = Number(process.env.LAB_THRESHOLD || 60);

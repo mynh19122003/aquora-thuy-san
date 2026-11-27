@@ -97,19 +97,31 @@ export async function sendOtp(phone, purpose, now = Date.now()) {
  */
 export async function verifyOtp(phone, purpose, code, now = Date.now()) {
   const id = otpId(purpose, phone);
-  const rec = await store.get("otp", id);
   const input = String(code ?? "").replace(/\s/g, "");
-  if (!rec || !rec.codeHash || now > rec.codeExpiresAt) return { error: "Mã đã hết hạn. Vui lòng bấm Gửi lại mã." };
-  if (rec.tries >= MAX_TRIES) return { error: "Nhập sai quá nhiều lần. Vui lòng bấm Gửi lại mã." };
+  // Giữ chỗ một lượt thử TRƯỚC khi so mã (sửa có kiểm tra phiên bản): gửi song song nhiều mã cũng không vượt MAX_TRIES.
+  let rec = null, status = "ok";
+  const found = await store.update("otp", id, (x) => {
+    rec = { ...x };
+    if (!x.codeHash || now > x.codeExpiresAt) return void (status = "expired");
+    if ((x.tries || 0) >= MAX_TRIES) return void (status = "locked");
+    status = "ok";
+    x.tries = (x.tries || 0) + 1;
+    rec.tries = x.tries;
+  });
+  if (!found || status === "expired") return { error: "Mã đã hết hạn. Vui lòng bấm Gửi lại mã." };
+  if (status === "locked") return { error: "Nhập sai quá nhiều lần. Vui lòng bấm Gửi lại mã." };
   const ok =
     /^\d{6}$/.test(input) && crypto.timingSafeEqual(Buffer.from(sha256(`${id}:${input}`)), Buffer.from(rec.codeHash));
   if (!ok) {
-    const tries = rec.tries + 1;
-    await store.update("otp", id, (x) => (x.tries = tries));
-    const left = MAX_TRIES - tries;
+    const left = MAX_TRIES - rec.tries;
     return { error: left > 0 ? `Mã không đúng. Còn ${left} lần thử.` : "Nhập sai quá nhiều lần. Vui lòng bấm Gửi lại mã." };
   }
-  // Huỷ mã đã dùng nhưng giữ bộ đếm số lần gửi trong ngày.
-  await store.update("otp", id, (x) => Object.assign(x, { codeHash: null, tries: 0 }));
-  return { ok: true };
+  // Huỷ mã đã dùng (chỉ dùng được một lần) nhưng giữ bộ đếm số lần gửi trong ngày. Hai yêu cầu cùng đúng mã song song:
+  // chỉ yêu cầu đầu tiên huỷ được mã.
+  let consumed = false;
+  await store.update("otp", id, (x) => {
+    consumed = x.codeHash === rec.codeHash;
+    if (consumed) Object.assign(x, { codeHash: null, tries: 0 });
+  });
+  return consumed ? { ok: true } : { error: "Mã đã được dùng. Vui lòng bấm Gửi lại mã." };
 }
