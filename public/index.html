@@ -3,172 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aquora — Chẩn đoán bệnh thuỷ sản bằng AI</title>
-  <meta name="description" content="Chụp ảnh tôm, cá bệnh và nhận chẩn đoán AI, phác đồ điều trị cùng sản phẩm phù hợp. Quản lý chất lượng nước ao nuôi.">
+  <title>Aquora — Ứng dụng chẩn đoán bệnh tôm cá</title>
+  <meta name="description" content="Aquora: chụp ảnh tôm cá để AI gợi ý bệnh, đánh giá nước ao, tính lượng ăn, hỏi chuyên gia. Dùng trên ứng dụng điện thoại.">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <header id="site-header"></header>
-
-<main>
-  <section class="hero">
-    <div class="container hero-grid">
-      <div>
-        <span class="eyebrow">Chẩn đoán bệnh thuỷ sản · AI</span>
-        <h1>Nhận biết bệnh sớm.<br>Điều trị đúng cách.</h1>
-        <p class="lead">Chụp một bức ảnh tôm hoặc cá bất thường. Trong vòng chưa đầy một phút, hệ thống trả về bệnh có khả năng cao nhất, độ tin cậy, phác đồ xử lý và sản phẩm phù hợp.</p>
-        <div class="hero-actions">
-          <a class="btn" href="/chan-doan.html">Chẩn đoán ngay</a>
-          <a class="btn ghost" href="/quan-ly-nuoc.html">Kiểm tra chất lượng nước</a>
-        </div>
-      </div>
-      <div class="hero-visual" aria-hidden="true">
-        <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice">
-          <rect width="400" height="500" fill="#234b43"/>
-          <g fill="none" stroke="#8aa79c" stroke-width="1">
-            <path d="M-20 120 C 60 90, 140 150, 220 120 S 380 90, 440 120" opacity=".35"/>
-            <path d="M-20 160 C 60 130, 140 190, 220 160 S 380 130, 440 160" opacity=".45"/>
-            <path d="M-20 200 C 60 170, 140 230, 220 200 S 380 170, 440 200" opacity=".55"/>
-            <path d="M-20 240 C 60 210, 140 270, 220 240 S 380 210, 440 240" opacity=".65"/>
-            <path d="M-20 280 C 60 250, 140 310, 220 280 S 380 250, 440 280" opacity=".55"/>
-            <path d="M-20 320 C 60 290, 140 350, 220 320 S 380 290, 440 320" opacity=".45"/>
-          </g>
-          <circle cx="290" cy="110" r="36" fill="none" stroke="#a8875a" stroke-width="1"/>
-          <circle cx="290" cy="110" r="3" fill="#a8875a"/>
-        </svg>
-        <div class="hero-badge">
-          <span class="num">~1 phút</span>
-          <strong>Kết quả chẩn đoán sơ bộ</strong>
-          <span class="muted small">Kèm độ tin cậy và khuyến nghị xét nghiệm khi cần</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <div class="container">
-    <div class="stats">
-      <div><div class="num">12</div><span class="muted small">Bệnh phổ biến trên tôm, cá</span></div>
-      <div><div class="num">4</div><span class="muted small">Đối tượng nuôi chủ lực</span></div>
-      <div><div class="num">7</div><span class="muted small">Chỉ tiêu nước được theo dõi</span></div>
-      <div><div class="num">7:00–21:00</div><span class="muted small">Kỹ thuật viên hỗ trợ trực tiếp</span></div>
-    </div>
-  </div>
-
-  <section>
-    <div class="container">
-      <div class="section-head">
-        <div><span class="eyebrow">Quy trình</span><h2>Ba bước, không cần kiến thức chuyên môn</h2></div>
-        <p>Kết quả AI là bước sàng lọc ban đầu. Mỗi ca chẩn đoán đều được kỹ thuật viên xem lại và gọi điện tư vấn.</p>
-      </div>
-      <div class="steps">
-        <div><span class="idx">01</span><h3>Chụp ảnh và mô tả</h3><p class="muted">Chụp rõ phần thân, mang, gan tuỵ hoặc vùng bất thường. Mô tả thêm biểu hiện và tình trạng ao.</p></div>
-        <div><span class="idx">02</span><h3>Nhận kết quả</h3><p class="muted">Tên bệnh, mức độ tin cậy, các bệnh dễ nhầm lẫn và việc cần làm ngay tại ao.</p></div>
-        <div><span class="idx">03</span><h3>Điều trị và theo dõi</h3><p class="muted">Phác đồ từng bước, sản phẩm đi kèm và kỹ thuật viên đồng hành đến khi ao ổn định.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <hr class="rule">
-
-  <section>
-    <div class="container">
-      <div class="section-head">
-        <div><span class="eyebrow">Thư viện bệnh</span><h2>Bệnh thường gặp</h2></div>
-        <a class="link-arrow" href="/benh.html">Xem tất cả bệnh →</a>
-      </div>
-      <div class="grid cols-3" id="disease-preview"></div>
-    </div>
-  </section>
-
-  <section class="dark">
-    <div class="container hero-grid" style="align-items:start">
-      <div>
-        <span class="eyebrow" style="color:#b8c7c1">Quản lý nước</span>
-        <h2>Phần lớn dịch bệnh bắt đầu từ môi trường nước</h2>
-        <p class="muted" style="max-width:48ch">Nhập kết quả đo pH, kiềm, oxy hoà tan, NH₃, NO₂, nhiệt độ và độ mặn. Hệ thống đối chiếu với ngưỡng an toàn cho từng loài và đề xuất cách điều chỉnh.</p>
-        <a class="btn" href="/quan-ly-nuoc.html" style="margin-top:16px">Mở công cụ kiểm tra nước</a>
-      </div>
-      <div>
-        <table class="param-table" style="color:#f1f3f1">
-          <thead><tr><th style="color:#b8c7c1">Chỉ tiêu</th><th style="color:#b8c7c1">Tôm thẻ</th><th style="color:#b8c7c1">Cá tra</th></tr></thead>
-          <tbody>
-            <tr><td>pH</td><td>7,5 – 8,5</td><td>6,5 – 8,0</td></tr>
-            <tr><td>Kiềm (mg/L)</td><td>120 – 180</td><td>60 – 120</td></tr>
-            <tr><td>Oxy hoà tan (mg/L)</td><td>≥ 5</td><td>≥ 3</td></tr>
-            <tr><td>NH₃ (mg/L)</td><td>&lt; 0,1</td><td>&lt; 0,3</td></tr>
-            <tr><td>NO₂ (mg/L)</td><td>&lt; 1</td><td>&lt; 0,5</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section data-shop>
-    <div class="container">
-      <div class="section-head">
-        <div><span class="eyebrow">Sản phẩm</span><h2>Giải pháp đi kèm phác đồ</h2></div>
-        <a class="link-arrow" href="/san-pham.html">Toàn bộ sản phẩm →</a>
-      </div>
-      <div class="grid cols-4" id="product-preview"></div>
-    </div>
-  </section>
-
-  <hr class="rule">
-
-  <section id="faq">
-    <div class="container detail-grid">
-      <div><span class="eyebrow">Câu hỏi thường gặp</span><h2>Về độ chính xác và cách sử dụng</h2></div>
-      <div>
-        <ul class="list-check">
-          <li><strong>AI chẩn đoán chính xác đến mức nào?</strong><br><span class="muted">Với ảnh rõ nét và dấu hiệu đặc trưng, kết quả thường có độ tin cậy 80–90%. Mỗi kết quả đều hiển thị mức tin cậy để bạn biết khi nào cần xét nghiệm thêm.</span></li>
-          <li><strong>Bệnh do virus có chẩn đoán qua ảnh được không?</strong><br><span class="muted">Ảnh chỉ giúp nghi ngờ. Đốm trắng, đầu vàng cần xét nghiệm PCR để khẳng định — hệ thống luôn khuyến nghị điều này.</span></li>
-          <li><strong>Vì sao cần số điện thoại?</strong><br><span class="muted">Để kỹ thuật viên gọi lại xác nhận kết quả và hướng dẫn điều trị. Thông tin chỉ dùng cho mục đích tư vấn.</span></li>
-          <li><strong>Tôi có thể dùng kháng sinh theo phác đồ không?</strong><br><span class="muted">Kháng sinh chỉ dùng loại được phép, theo chỉ định của cán bộ thú y và tuân thủ thời gian ngưng thuốc trước thu hoạch.</span></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="tu-van" style="background:var(--surface);border-top:1px solid var(--line)">
-    <div class="container detail-grid">
-      <div>
-        <span class="eyebrow">Tư vấn trực tiếp</span>
-        <h2>Cần kỹ thuật viên gọi lại?</h2>
-        <p class="muted" style="max-width:44ch">Để lại số điện thoại, chúng tôi sẽ liên hệ trong vòng 30 phút trong giờ làm việc.</p>
-      </div>
-      <form id="contact-form">
-        <div class="field-row">
-          <div class="field"><label>Họ tên</label><input name="name" autocomplete="name"></div>
-          <div class="field"><label>Số điện thoại <span class="req">*</span></label><input name="phone" type="tel" required autocomplete="tel" placeholder="09xx xxx xxx"></div>
-        </div>
-        <div class="field"><label>Nội dung cần tư vấn</label><textarea name="message" placeholder="Ví dụ: Tôm thẻ 35 ngày, ao 2.000 m², tôm giảm ăn 2 hôm nay…"></textarea></div>
-        <button class="btn" type="submit">Gửi yêu cầu</button>
-      </form>
-    </div>
-  </section>
+<main class="container" style="padding-top:56px;padding-bottom:80px;max-width:640px">
+  <span class="eyebrow">Ứng dụng cho người nuôi thuỷ sản</span>
+  <h1>Aquora</h1>
+  <p class="muted" style="line-height:1.65">Chụp ảnh tôm, cá để AI gợi ý bệnh; đánh giá nước ao; tính lượng thức ăn, ghi nhật ký ao, chi phí và tổng kết vụ; nhận tư vấn và kết quả xét nghiệm từ chuyên gia. Mọi chức năng dùng trên <b>ứng dụng điện thoại</b>.</p>
+  <p style="margin-top:20px"><a class="btn" href="https://play.google.com/store/apps/details?id=vn.aquora.aquora_app">Tải trên Google Play</a></p>
 </main>
-
 <footer id="site-footer"></footer>
 <script src="/assets/app.js"></script>
-<script>
-  loadCatalog().then(({ diseases, products, species }) => {
-    document.getElementById("disease-preview").innerHTML = diseases.slice(0, 6).map((d) => `
-      <a class="card disease-card" href="/benh.html?id=${d.id}">
-        ${severityTag(d.severity)} <span class="tag">${esc(d.species.map((s) => species[s]).join(", "))}</span>
-        <h3>${esc(d.name)}</h3><span class="agent">${esc(d.agent)}</span><p>${esc(d.summary)}</p>
-      </a>`).join("");
-    const pick = ["iodine-90", "men-vi-sinh-day", "vitamin-c-25", "khoang-tat"];
-    document.getElementById("product-preview").innerHTML = products.filter((p) => pick.includes(p.id)).map(productCard).join("");
-  });
-
-  document.getElementById("contact-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.target));
-    if (!PHONE_RE.test(normalizePhone(data.phone))) return toast("Số điện thoại chưa đúng định dạng");
-    const r = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    if (r.ok) { e.target.reset(); toast("Đã gửi. Kỹ thuật viên sẽ liên hệ với bạn sớm."); }
-    else toast((await r.json()).error || "Có lỗi, vui lòng thử lại");
-  });
-</script>
 </body>
 </html>
