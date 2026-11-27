@@ -178,6 +178,22 @@ void main() {
     });
   });
 
+  testWidgets('đăng nhập tài khoản khác số đang lưu trên máy: hồ sơ đổi theo tài khoản, không hiện số cũ', (tester) async {
+    final server = _Server();
+    final (prefs, api) = await _setup(server);
+    await prefs.setString('profile.phone', '0987000111');
+    await prefs.setString('profile.name', 'Người cũ');
+    await _pump(tester, const AuthScreen(), prefs, api);
+    expect(find.widgetWithText(TextFormField, '987000111'), findsOneWidget, reason: 'điền sẵn số trên máy, dạng sau +84');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại *'), '0912345678');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Mật khẩu *'), 'dung123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
+    await tester.pumpAndSettle();
+    expect(server.bodies['/api/auth/login']!['phone'], '+84912345678');
+    expect(prefs.getString('profile.phone'), '0912345678');
+    expect(prefs.getString('profile.name'), 'Anh Ba');
+  });
+
   testWidgets('đăng nhập bằng mật khẩu tạm: bắt buộc đổi mật khẩu mới rồi mới vào', (tester) async {
     final server = _Server();
     final (prefs, api) = await _setup(server);

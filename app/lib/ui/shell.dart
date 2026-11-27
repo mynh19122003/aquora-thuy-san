@@ -45,7 +45,11 @@ class AppShell extends StatelessWidget {
       body = IndexedStack(index: index, children: _pages.sublist(0, count));
       // Không tải được bản mới: vẫn dùng dữ liệu đã lưu trên máy, báo nhẹ ở đầu màn hình.
       if (catalog.offline && catalog.error != null) {
-        body = Column(children: [_OfflineBar(onRetry: catalog.load, loading: catalog.loading), Expanded(child: body)]);
+        body = Column(children: [
+          _OfflineBar(onRetry: catalog.load, loading: catalog.loading),
+          // Dải báo đã chừa chỗ thanh trạng thái; nội dung bên dưới không chừa lần nữa (tránh khoảng trống thừa).
+          Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
+        ]);
       }
     } else if (catalog.error != null && !catalog.loading) {
       body = ErrorRetry(message: catalog.error!, onRetry: catalog.load);

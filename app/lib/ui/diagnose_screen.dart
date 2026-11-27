@@ -138,15 +138,9 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
           AutoGallery(
             aspectRatio: 2.2, // thấp hơn để phần chụp ảnh vẫn nằm trong màn hình đầu
             images: catalog?.galleries['diagnose'] ?? const [],
-            placeholders: const [
-              GalleryPlaceholder(Icons.set_meal_outlined, 'Ảnh cá, tôm bệnh mẫu'),
-              GalleryPlaceholder(Icons.center_focus_strong_outlined, 'Chụp gần vùng bị bệnh'),
-            ],
           ),
           const Eyebrow('Gửi ảnh — nhận kết quả trong khoảng 30 giây'),
-          Text('Chụp rõ vùng bị bệnh: mang, gan tuỵ, thân, vỏ hoặc phân.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.muted)),
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               MultiImagePickerField(

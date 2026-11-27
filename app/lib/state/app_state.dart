@@ -21,6 +21,10 @@ class CatalogModel extends ChangeNotifier {
         offline = true; // chưa xác nhận với máy chủ; load() sẽ cập nhật
       } catch (_) {}
     }
+    // Đang báo "chưa kết nối" mà một yêu cầu khác (đăng nhập, đồng bộ…) vừa tới được máy chủ: tự tải lại, ẩn báo.
+    _api.onReachable = () {
+      if (offline && !loading) load();
+    };
   }
 
   static const _cacheKey = 'catalog.cache', _cacheAtKey = 'catalog.cachedAt';

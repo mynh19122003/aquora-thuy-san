@@ -35,7 +35,6 @@ class DiseaseScreen extends StatelessWidget {
       body: PageList(children: [
         AutoGallery(
           images: disease.images,
-          placeholders: const [GalleryPlaceholder(Icons.image_search_outlined, 'Ảnh minh hoạ bệnh')],
         ),
         SectionCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -89,12 +89,15 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  /// Đã đăng nhập: lưu số / tên vào hồ sơ trên máy nếu chưa có, rồi đóng màn này.
+  /// Đã đăng nhập: hồ sơ trên máy lấy số của tài khoản (tránh hiện số cũ của tài khoản khác), tên lấy từ tài khoản
+  /// nếu máy chưa có hoặc vừa đổi sang tài khoản khác; rồi đóng màn này.
   void _signedIn(String phone) {
     final user = context.read<AuthModel>().user;
     final profile = context.read<ProfileModel>();
-    if (profile.phone.isEmpty) profile.save(phone: phone);
-    if (profile.name.isEmpty && (user?.name ?? '').isNotEmpty) profile.save(name: user!.name);
+    final accountPhone = normalizePhone(user?.phone ?? phone);
+    final switched = profile.phone.isNotEmpty && normalizePhone(profile.phone) != accountPhone;
+    if (profile.phone.isEmpty || switched) profile.save(phone: accountPhone);
+    if ((profile.name.isEmpty || switched) && (user?.name ?? '').isNotEmpty) profile.save(name: user!.name);
     Navigator.of(context).pop(true);
   }
 

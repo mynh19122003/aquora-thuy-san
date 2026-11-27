@@ -58,6 +58,25 @@ void main() {
     expect(again.error, isNull);
   });
 
+  test('đang báo mất kết nối mà yêu cầu khác tới được máy chủ: tự tải lại, hết báo (không phải bấm Thử lại)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    var up = true;
+    final api = _api(() => up);
+    await CatalogModel(api, prefs: prefs).load(); // lưu sẵn một bản
+    up = false;
+    final m = CatalogModel(api, prefs: prefs);
+    await m.load();
+    expect(m.offline, isTrue);
+    up = true;
+    await api.fetchCatalogJson(); // vd. đăng nhập / đồng bộ vừa thành công
+    for (var i = 0; i < 5 && m.offline; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(m.offline, isFalse);
+    expect(m.error, isNull);
+  });
+
   test('chưa từng tải được và mất mạng: không có dữ liệu, báo lỗi để thử lại', () async {
     SharedPreferences.setMockInitialValues({});
     final m = CatalogModel(_api(() => false), prefs: await SharedPreferences.getInstance());

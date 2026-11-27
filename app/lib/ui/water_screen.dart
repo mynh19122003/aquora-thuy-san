@@ -119,7 +119,11 @@ class _WaterScreenState extends State<WaterScreen> {
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(p.unit.isEmpty ? p.label : '${p.label} (${p.unit})'),
+                        // Ô nhập dùng tên ngắn "Oxy" để cùng cỡ chữ với các ô bên cạnh; kết quả vẫn ghi đủ "Oxy hoà tan".
+                        child: Text(() {
+                          final label = p.key == 'do' ? 'Oxy' : p.label;
+                          return p.unit.isEmpty ? label : '$label (${p.unit})';
+                        }()),
                       ),
                       helperText: 'Tối ưu ${rangeText(std[p.key]!)}',
                       // Gõ nhầm (vd. "3,53,5") thì báo ngay, không âm thầm bỏ qua chỉ số đó khi đánh giá.
@@ -147,11 +151,6 @@ class _WaterScreenState extends State<WaterScreen> {
 
   Widget _waterGallery() => AutoGallery(
         images: context.watch<CatalogModel>().catalog?.galleries['water'] ?? const [],
-        placeholders: const [
-          GalleryPlaceholder(Icons.water_drop_outlined, 'Màu nước ao chuẩn'),
-          GalleryPlaceholder(Icons.science_outlined, 'Đo pH, oxy bằng bộ test'),
-          GalleryPlaceholder(Icons.palette_outlined, 'Đọc que thử theo bảng màu'),
-        ],
       );
 
   Widget _photoTab() => Form(

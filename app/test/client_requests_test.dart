@@ -239,14 +239,25 @@ void main() {
       await _pump(tester, const DiagnoseScreen());
       expect(find.byTooltip('Nói triệu chứng'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Vùng nuôi (tỉnh, huyện)'), findsOneWidget);
-      expect(find.text('Ảnh cá, tôm bệnh mẫu'), findsOneWidget, reason: 'gallery hiện ảnh chờ khi chưa có ảnh thật');
+      // Chưa có ảnh thật: băng ảnh không chiếm chỗ (khung chụp ảnh lên ngay đầu màn); có ảnh thì hiện (xem test bên dưới).
+      expect(find.byType(PageView), findsNothing);
     });
 
     testWidgets('thư viện và chi tiết bệnh có chỗ ảnh minh hoạ', (tester) async {
       await _pump(tester, const LibraryScreen());
       expect(find.byIcon(Icons.image_outlined), findsWidgets, reason: 'ô ảnh của từng bệnh');
       await _pump(tester, DiseaseScreen(Disease.fromJson(_disease)));
-      expect(find.text('Ảnh minh hoạ bệnh'), findsOneWidget);
+      expect(find.byType(PageView), findsNothing, reason: 'chưa có ảnh: không hiện khung trống');
+      await _pump(
+          tester,
+          DiseaseScreen(Disease.fromJson({
+            ..._disease,
+            'images': [
+              {'file': 'dom-trang-1.jpg', 'caption': 'Đốm trắng trên vỏ đầu'},
+            ],
+          })));
+      expect(find.byType(PageView), findsOneWidget, reason: 'quản trị tải ảnh lên là hiện');
+      expect(find.text('Đốm trắng trên vỏ đầu'), findsOneWidget);
     });
 
     testWidgets('thư viện có nhóm Ốc với loài ốc', (tester) async {

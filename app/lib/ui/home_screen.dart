@@ -47,11 +47,6 @@ class HomeScreen extends StatelessWidget {
           ],
           AutoGallery(
             images: catalog.galleries['home'] ?? const [],
-            placeholders: const [
-              GalleryPlaceholder(Icons.biotech_outlined, 'Mổ khám bệnh cá'),
-              GalleryPlaceholder(Icons.water_drop_outlined, 'Đo môi trường nước'),
-              GalleryPlaceholder(Icons.restaurant_outlined, 'Cho cá ăn đúng cách'),
-            ],
           ),
           _DiagnoseCard(onCapture: () => nav.go(NavModel.diagnose), onVoice: nav.openDiagnoseByVoice),
           _NutritionCard(

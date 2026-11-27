@@ -29,25 +29,12 @@ class NetImage extends StatelessWidget {
       );
 }
 
-/// Một khung minh hoạ khi chưa có ảnh thật: chuyên gia tải ảnh lên trong trang quản trị là ảnh thật thay vào.
-class GalleryPlaceholder {
-  const GalleryPlaceholder(this.icon, this.caption);
-
-  final IconData icon;
-  final String caption;
-}
-
 /// Ảnh chạy tự động (gallery): lướt tay được, tự chuyển sau vài giây, có chú thích và chấm vị trí.
-/// Chạm vào ảnh để xem toàn màn hình, phóng to được.
+/// Chạm vào ảnh để xem toàn màn hình, phóng to được. Chưa có ảnh thì không hiện gì (không chiếm chỗ của nội dung chính).
 class AutoGallery extends StatefulWidget {
-  const AutoGallery(
-      {super.key,
-      required this.images,
-      this.placeholders = const [],
-      this.aspectRatio = 16 / 9});
+  const AutoGallery({super.key, required this.images, this.aspectRatio = 16 / 9});
 
   final List<MediaImage> images;
-  final List<GalleryPlaceholder> placeholders;
   final double aspectRatio;
 
   @override
@@ -59,9 +46,7 @@ class _AutoGalleryState extends State<AutoGallery> {
   Timer? _timer;
   int _index = 0;
 
-  int get _count => widget.images.isNotEmpty
-      ? widget.images.length
-      : widget.placeholders.length;
+  int get _count => widget.images.length;
 
   @override
   void initState() {
@@ -105,7 +90,6 @@ class _AutoGalleryState extends State<AutoGallery> {
   @override
   Widget build(BuildContext context) {
     if (_count == 0) return const SizedBox.shrink();
-    final real = widget.images.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: LayoutBuilder(builder: (context, c) {
@@ -123,8 +107,7 @@ class _AutoGalleryState extends State<AutoGallery> {
                   setState(() => _index = i);
                   _restart(); // người dùng vừa lướt: đếm lại từ đầu
                 },
-                itemBuilder: (_, i) => real
-                    ? Semantics(
+                itemBuilder: (_, i) => Semantics(
                         button: true,
                         label: widget.images[i].caption.isEmpty
                             ? 'Xem ảnh'
@@ -132,10 +115,9 @@ class _AutoGalleryState extends State<AutoGallery> {
                         child: GestureDetector(
                             onTap: () => _openFull(i),
                             child: NetImage(widget.images[i])),
-                      )
-                    : _Placeholder(widget.placeholders[i]),
+                      ),
               ),
-              if (real && widget.images[_index].caption.isNotEmpty)
+              if (widget.images[_index].caption.isNotEmpty)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -191,48 +173,6 @@ class _AutoGalleryState extends State<AutoGallery> {
       }),
     );
   }
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.p);
-
-  final GalleryPlaceholder p;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFDCE5E3), Color(0xFFB3C4C2)],
-          ),
-        ),
-        // Co lại khi khung thấp (điện thoại nhỏ, chữ to) thay vì tràn.
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: const BoxDecoration(
-                    color: Color(0xE6FFFFFF), shape: BoxShape.circle),
-                child: Icon(p.icon, size: 30, color: AppColors.brand),
-              ),
-              const SizedBox(height: 10),
-              Text(p.caption,
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text)),
-              const SizedBox(height: 4),
-              const Text('Ảnh minh hoạ đang được cập nhật',
-                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
-            ]),
-          ),
-        ),
-      );
 }
 
 /// Xem ảnh toàn màn hình, lướt qua lại, chụm hai ngón để phóng to.

@@ -47,6 +47,9 @@ class ApiClient {
   final http.Client _http;
   final String baseUrl;
 
+  /// Gọi mỗi khi máy chủ trả lời (kể cả trả lỗi nghiệp vụ): báo mạng đã thông lại, để app tự tải lại dữ liệu.
+  void Function()? onReachable;
+
   /// Mã phiên đăng nhập. Có thì gửi kèm mọi yêu cầu, để ảnh người dùng gửi được gắn với tài khoản.
   String? token;
 
@@ -257,8 +260,11 @@ class ApiClient {
 
   Future<T> _guard<T>(Future<T> Function() run) async {
     try {
-      return await run();
-    } on ApiException {
+      final r = await run();
+      onReachable?.call();
+      return r;
+    } on ApiException catch (e) {
+      if (!e.network) onReachable?.call();
       rethrow;
     } on TimeoutException {
       throw const ApiException('Máy chủ phản hồi quá lâu. Vui lòng thử lại sau ít phút.', network: true);
