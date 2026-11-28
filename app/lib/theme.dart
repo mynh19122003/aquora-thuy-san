@@ -60,8 +60,7 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: AppColors.bg,
   );
   // Arimo là font không chân cùng kích thước chữ với Arial. Android/iOS không có sẵn Arial nên dùng Arimo cho mọi nền tảng.
-  final text =
-      base.textTheme.apply(fontFamily: appFontFamily, bodyColor: AppColors.text, displayColor: AppColors.text);
+  final text = base.textTheme.apply(fontFamily: appFontFamily, bodyColor: AppColors.text, displayColor: AppColors.text);
 
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppShape.field),
@@ -91,7 +90,7 @@ ThemeData buildTheme() {
         minimumSize: const Size(64, 54),
         backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 15, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.control)),
       ),
     ),
@@ -101,21 +100,21 @@ ThemeData buildTheme() {
         foregroundColor: AppColors.brand,
         backgroundColor: AppColors.surface,
         side: const BorderSide(color: AppColors.line),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 15, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.control)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.brand,
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 14, fontWeight: FontWeight.w600),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      hintStyle: const TextStyle(color: AppColors.muted),
+      hintStyle: const TextStyle(fontFamily: appFontFamily, color: AppColors.muted),
       border: border(AppColors.line),
       enabledBorder: border(AppColors.line),
       focusedBorder: border(AppColors.brand, 1.5),
@@ -126,8 +125,8 @@ ThemeData buildTheme() {
       backgroundColor: AppColors.surface,
       selectedColor: AppColors.brand,
       side: const BorderSide(color: AppColors.line),
-      labelStyle: const TextStyle(fontSize: 13, color: AppColors.text),
-      secondaryLabelStyle: const TextStyle(fontSize: 13, color: Colors.white),
+      labelStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13, color: AppColors.text),
+      secondaryLabelStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13, color: Colors.white),
       checkmarkColor: Colors.white,
       showCheckmark: false,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -139,6 +138,7 @@ ThemeData buildTheme() {
       indicatorColor: AppColors.brandSoft,
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+            fontFamily: appFontFamily,
             fontSize: 11,
             fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
             color: s.contains(WidgetState.selected) ? AppColors.brand : AppColors.muted,
@@ -151,8 +151,9 @@ ThemeData buildTheme() {
       indicatorColor: AppColors.brandSoft,
       selectedIconTheme: IconThemeData(color: AppColors.brand),
       unselectedIconTheme: IconThemeData(color: AppColors.muted),
-      selectedLabelTextStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brand),
-      unselectedLabelTextStyle: TextStyle(fontSize: 12, color: AppColors.muted),
+      selectedLabelTextStyle:
+          TextStyle(fontFamily: appFontFamily, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brand),
+      unselectedLabelTextStyle: TextStyle(fontFamily: appFontFamily, fontSize: 12, color: AppColors.muted),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
