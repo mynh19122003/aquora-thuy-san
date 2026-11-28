@@ -30,7 +30,7 @@ const otpCode = String.fromEnvironment('OTP_CODE', defaultValue: '246810');
 
 /// Chờ tới khi [finder] xuất hiện (bơm khung hình từng đoạn, không dùng pumpAndSettle vì có hiệu ứng lặp vô hạn).
 Future<void> pumpUntil(WidgetTester t, Finder finder, {int seconds = 30}) async {
-  final end = DateTime.now().add(Duration(seconds: seconds));
+  final end = DateTime.now().add(Duration(seconds: seconds * slow));
   while (DateTime.now().isBefore(end)) {
     await t.pump(const Duration(milliseconds: 200));
     if (finder.evaluate().isNotEmpty) return;
@@ -38,8 +38,12 @@ Future<void> pumpUntil(WidgetTester t, Finder finder, {int seconds = 30}) async 
   throw TestFailure('Không thấy $finder sau ${seconds}s');
 }
 
+/// Hệ số chờ cho thiết bị chậm (máy ảo Android trên máy yếu: một khung hình có thể mất vài giây).
+/// Mặc định 1; tool/test-android.sh truyền --dart-define=SLOW=3.
+const slow = int.fromEnvironment('SLOW', defaultValue: 1);
+
 Future<void> settle(WidgetTester t, [int frames = 8]) async {
-  for (var i = 0; i < frames; i++) {
+  for (var i = 0; i < frames * slow; i++) {
     await t.pump(const Duration(milliseconds: 120));
   }
 }
@@ -143,7 +147,10 @@ Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678'}) async
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // Test tích hợp không bật sẵn bộ giả lập bàn phím: không bật thì t.enterText() không tới được ô nhập trên Android
+  // (iOS tình cờ vẫn chạy). Bật thì bàn phím thật không hiện trong lúc test.
+  binding.testTextInput.register();
   late SharedPreferences prefs;
   // Số điện thoại mới mỗi lần chạy để đăng ký không bị trùng.
   final testPhone = '098${DateTime.now().millisecondsSinceEpoch % 10000000}'.padRight(10, '0');

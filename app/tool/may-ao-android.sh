@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Máy ảo Android cho Mac Intel 8 GB RAM (MacBook Air i5 10 W).
-#   tool/may-ao-android.sh tao     tạo máy ảo nhẹ "TomCa_API28" (Android 9 không dịch vụ Google, 360×640 dp, 1,5 GB RAM)
+#   tool/may-ao-android.sh tao     tạo máy ảo nhẹ "TomCa_API28" (Android 9 không dịch vụ Google, 360×780 dp, 1,5 GB RAM)
 #   tool/may-ao-android.sh chay    build APK debug (lúc máy ảo còn tắt) → tắt Gradle → bật máy ảo → cài và chạy app
 #                                  (có hot reload nhưng giật: máy ảo yếu, bản debug dịch mã lúc chạy)
 #   tool/may-ao-android.sh muot    như trên nhưng bản profile: biên dịch sẵn, mượt, cài nhanh; không có hot reload
@@ -34,12 +34,12 @@ tao() {
     exit 1
   }
   echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "$IMAGE" -d "pixel" --force >/dev/null
-  # Màn 540×960 @240dpi = 360×640 dp như điện thoại phổ thông; ít điểm ảnh thì đồ hoạ CPU nhẹ hơn.
+  # Màn 540×1170 @240dpi = 360×780 dp như điện thoại Android phổ thông hiện nay; mật độ thấp để đồ hoạ CPU nhẹ.
   local cfg="$HOME/.android/avd/$AVD.avd/config.ini" over
   over="$(mktemp)"
   cat >"$over" <<'EOF'
 hw.lcd.width=540
-hw.lcd.height=960
+hw.lcd.height=1170
 hw.lcd.density=240
 hw.ramSize=1536
 vm.heapSize=128
