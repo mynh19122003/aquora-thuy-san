@@ -45,7 +45,7 @@ case "${1:-}" in
     ;;
   ram)
     echo "RAM đang dùng nhiều nhất (MB):"
-    ps -Ao rss,comm -r | awk 'NR>1 && NR<=13 {printf "%7.0f  %s\n", $1/1024, $2}' | sed 's#.*/\(.*\)$#&#'
+    ps -Ao rss,comm -m | awk 'NR>1 && NR<=13 {printf "%7.0f  %s\n", $1/1024, $2}' | sed 's#.*/\(.*\)$#&#'
     memory_pressure | tail -1
     ;;
   *)
