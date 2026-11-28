@@ -33,7 +33,7 @@ class RemindersScreen extends StatelessWidget {
               tone: NoticeTone.warn)
         else if (m.permissionDenied)
           const Notice(
-              'Máy chưa cho Aquora gửi thông báo. Vào Cài đặt của điện thoại → Thông báo → Aquora để bật, rồi mở lại màn này.',
+              'Máy chưa cho Tôm Cá Khoẻ gửi thông báo. Vào Cài đặt của điện thoại → Thông báo → Tôm Cá Khoẻ để bật, rồi mở lại màn này.',
               tone: NoticeTone.warn,
               icon: Icons.notifications_off_outlined),
         SectionCard(

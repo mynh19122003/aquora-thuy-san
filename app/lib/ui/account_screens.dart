@@ -166,7 +166,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ]),
             ),
             const Notice(
-              'Ảnh bạn gửi khi đã đăng nhập được lưu vào tài khoản: chỉ bạn và chuyên gia Aquora xem được. '
+              'Ảnh bạn gửi khi đã đăng nhập được lưu vào tài khoản: chỉ bạn và chuyên gia của app xem được. '
               'Ảnh gửi khi chưa đăng nhập chỉ chuyên gia xem được.',
               icon: Icons.lock_outline,
             ),

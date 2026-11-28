@@ -3,4 +3,4 @@
 /// (chỉ để phát triển; Android cần 10.0.2.2 thay localhost trên máy ảo).
 const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'http://localhost:3000');
 
-const appName = 'Aquora';
+const appName = 'Tôm Cá Khoẻ';

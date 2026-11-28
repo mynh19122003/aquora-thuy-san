@@ -217,7 +217,7 @@ void main() {
       await tester.tap(find.text('Đăng ký').first);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.widgetWithText(TextFormField, 'Họ tên (không bắt buộc)'), findsOneWidget);
-      expect(find.textContaining('chỉ bạn và chuyên gia Aquora xem được'), findsOneWidget);
+      expect(find.textContaining('chỉ bạn và chuyên gia của app xem được'), findsOneWidget);
     });
   });
 

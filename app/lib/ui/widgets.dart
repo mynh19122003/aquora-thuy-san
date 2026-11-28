@@ -850,7 +850,7 @@ class BottomActionBar extends StatelessWidget {
       );
 }
 
-/// Kinh nghiệm điều trị do kỹ thuật viên Aquora nhập, hiện nguyên văn (không qua AI diễn đạt lại).
+/// Kinh nghiệm điều trị do kỹ thuật viên nhập, hiện nguyên văn (không qua AI diễn đạt lại).
 class AdvisorNotesCard extends StatelessWidget {
   const AdvisorNotesCard(this.notes, {super.key});
 

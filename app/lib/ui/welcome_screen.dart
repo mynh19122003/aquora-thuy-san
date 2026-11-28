@@ -123,12 +123,7 @@ class _Art extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 7, 14, 7),
                 decoration: BoxDecoration(color: const Color(0xE0FFFFFF), borderRadius: BorderRadius.circular(22)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
-                    child: const Icon(Icons.water_drop, size: 16, color: Colors.white),
-                  ),
+                  Image.asset('assets/brand/logo.png', width: 30, height: 30, semanticLabel: 'Logo'),
                   const SizedBox(width: 10),
                   const Text(appName, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: .3)),
                 ]),

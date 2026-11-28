@@ -203,7 +203,7 @@ class ReminderModel extends ChangeNotifier {
     if (feedOn) {
       for (final (i, t) in feedTimes.indexed) {
         await scheduler.daily(
-            100 + i, 'Đến giờ cho ăn (cữ ${i + 1})', 'Mở Aquora để xem lượng ăn gợi ý và ghi vào nhật ký ao.', t);
+            100 + i, 'Đến giờ cho ăn (cữ ${i + 1})', 'Mở Tôm Cá Khoẻ để xem lượng ăn gợi ý và ghi vào nhật ký ao.', t);
       }
     }
     if (waterOn) {

@@ -55,7 +55,7 @@ class _OtpScreenState extends State<OtpScreen> {
     _listenSms();
   }
 
-  /// Android: chờ tin SMS chứa mã (SMS User Consent API của Google). Điện thoại hỏi "Cho phép Aquora đọc tin nhắn này?",
+  /// Android: chờ tin SMS chứa mã (SMS User Consent API của Google). Điện thoại hỏi "Cho phép Tôm Cá Khoẻ đọc tin nhắn này?",
   /// bấm Cho phép thì mã tự điền và tự gửi. Không cần quyền đọc SMS. iPhone tự gợi ý mã trên bàn phím (oneTimeCode).
   Future<void> _listenSms() async {
     if (!Platform.isAndroid) return;

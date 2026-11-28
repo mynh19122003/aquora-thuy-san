@@ -37,6 +37,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/logo.png
   fonts:
     # Arimo (SIL OFL, xem assets/fonts/OFL.txt) đóng gói sẵn để chữ giống hệt nhau trên iOS, Android, Windows và không cần mạng.
     # Là font biến thiên: độ đậm (400/500/600/700) lấy từ trục wght của chính file này.
@@ -47,11 +49,11 @@ flutter:
 flutter_launcher_icons:
   image_path: assets/icon/icon.png
   android: true
-  adaptive_icon_background: "#234B43"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: assets/icon/foreground.png
   ios: true
   remove_alpha_ios: true
-  background_color_ios: "#234B43"
+  background_color_ios: "#FFFFFF"
   windows:
     generate: true
     image_path: assets/icon/icon.png

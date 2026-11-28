@@ -34,7 +34,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const int top = work.top + (work.bottom - work.top - MulDiv(height, dpi, 96)) / 2;
   Win32Window::Point origin(MulDiv(left > 0 ? left : 0, 96, dpi), MulDiv(top > 0 ? top : 0, 96, dpi));
   Win32Window::Size size(width, height);
-  if (!window.Create(L"Aquora", origin, size)) {
+  if (!window.Create(L"T\u00f4m C\u00e1 Kho\u1ebb", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
