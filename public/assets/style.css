@@ -61,7 +61,7 @@ p { margin: 0 0 1em; }
 }
 .site-header .container { display: flex; align-items: center; height: 68px; gap: 32px; }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: .02em; }
-.logo-mark { width: 26px; height: 26px; }
+.logo-mark { width: 32px; height: 32px; object-fit: contain; }
 .logo small { display: block; font-size: .68rem; font-weight: 400; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
 .nav { display: flex; gap: 28px; margin-left: auto; }
 .nav a { text-decoration: none; font-size: .92rem; color: var(--ink-2); padding: 4px 0; border-bottom: 1px solid transparent; }

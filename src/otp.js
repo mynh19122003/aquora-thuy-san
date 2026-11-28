@@ -47,7 +47,7 @@ export const toE164 = (phone) => "+84" + String(phone).replace(/^0/, "");
  * - iPhone: bàn phím tự gợi ý mã (iOS nhận ra tin có chữ "ma"/"code" và một dãy số).
  * Mẫu tin brandname / mẫu ZNS đăng ký với nhà mạng / Zalo phải giữ đúng dạng này.
  */
-export const smsText = (code) => `Aquora: ma xac minh cua ban la ${code}. Ma dung trong 5 phut. Khong chia se ma nay cho bat ky ai.`;
+export const smsText = (code) => `Tom Ca Khoe: ma xac minh cua ban la ${code}. Ma dung trong 5 phut. Khong chia se ma nay cho bat ky ai.`;
 
 /** Gửi mã tới số điện thoại theo OTP_PROVIDER. */
 async function deliver(phone, code, purpose) {

@@ -1,4 +1,4 @@
-# Nộp Aquora lên Google Play
+# Nộp Tôm Cá Khoẻ lên Google Play
 
 Thứ tự: dựng VPS + tên miền (docs/DEPLOY-VPS.md) → đóng gói app trỏ về tên miền → nộp Google Play.
 Google Play duyệt bản đầu thường mất vài ngày; tài khoản nhà phát triển **cá nhân** mới tạo phải cho 12 người
@@ -29,14 +29,14 @@ Mỗi lần nộp bản mới: tăng `version:` trong `app/pubspec.yaml` (ví d�
 
 ## 3. Thông tin trên trang Google Play
 
-- Tên app: **Aquora – Bệnh tôm cá AI** (tối đa 30 ký tự)
+- Tên app: **Tôm Cá Khoẻ - Chẩn đoán bệnh** (28/30 ký tự). Tên dưới biểu tượng trên máy: **Tôm Cá Khoẻ**
 - Mô tả ngắn (≤ 80 ký tự): *Chụp ảnh tôm cá để AI gợi ý bệnh, đo nước ao, tính lượng ăn, hỏi chuyên gia.*
 - Mô tả dài: chẩn đoán bằng ảnh (tối đa 4 ảnh) và giọng nói; đánh giá nước ao theo chỉ số hoặc ảnh; tính lượng ăn,
   nhật ký ao, chi phí, tổng kết vụ; nhắc việc; thư viện bệnh; liên hệ chuyên gia, kết quả xét nghiệm.
   Ghi rõ: *Kết quả AI chỉ mang tính tham khảo, không thay xét nghiệm.*
 - Danh mục: **Kinh doanh** hoặc **Năng suất** (không chọn Y tế: app không phục vụ sức khoẻ con người).
 - Chính sách quyền riêng tư: `https://<tên miền>/chinh-sach-rieng-tu.html`
-- Ảnh: biểu tượng 512×512, ảnh bìa 1024×500, ít nhất 2 ảnh chụp điện thoại (dùng ảnh trong báo cáo kiểm thử).
+- Ảnh: biểu tượng 512×512 có sẵn ở `app/assets/icon/google-play-512.png` (logo gốc: `app/assets/icon/logo-goc.png`), ảnh bìa 1024×500, ít nhất 2 ảnh chụp điện thoại (dùng ảnh trong báo cáo kiểm thử).
 
 ## 4. Khai báo An toàn dữ liệu (Data safety)
 
@@ -52,7 +52,7 @@ Mỗi lần nộp bản mới: tăng `version:` trong `app/pubspec.yaml` (ví d�
 - Người dùng yêu cầu xoá được: **Có**. Trong app: Tài khoản → Xoá tài khoản. Trên web:
   `https://<tên miền>/xoa-tai-khoan.html` (Google Play bắt buộc có đường dẫn web này).
 - Giọng nói: app dùng bộ nhận giọng nói của điện thoại để chuyển thành chữ; app không lưu, không gửi âm thanh về
-  máy chủ Aquora.
+  máy chủ của app.
 - Ảnh gửi tới Gemini không kèm tên, số điện thoại. Ảnh chỉ vào kho dữ liệu AI khi người dùng chọn đồng ý.
 
 ## 5. Quyền app xin (giải thích khi Google hỏi)

@@ -1,12 +1,8 @@
 // Phần dùng chung cho các trang còn lại trên máy chủ: trang quản trị, chính sách, điều khoản, xoá tài khoản.
-// Aquora không có website cho người nuôi: mọi chức năng nằm trong ứng dụng.
-const BRAND = "Aquora";
+// Tôm Cá Khoẻ không có website cho người nuôi: mọi chức năng nằm trong ứng dụng.
+const BRAND = "Tôm Cá Khoẻ";
 
-const LOGO_SVG = `<svg class="logo-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-  <circle cx="16" cy="16" r="15" stroke="currentColor" stroke-width="1.5"/>
-  <path d="M6 17c3-3 6-3 10 0s7 3 10 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-  <path d="M8 22c2.5-2 5-2 8 0s5.5 2 8 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>
-</svg>`;
+const LOGO_SVG = `<img class="logo-mark" src="/assets/logo.png" alt="" width="32" height="32">`;
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
