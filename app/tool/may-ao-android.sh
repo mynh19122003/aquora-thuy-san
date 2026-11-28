@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Máy ảo Android cho Mac Intel 8 GB RAM (MacBook Air i5 10 W).
-#   tool/may-ao-android.sh tao     tạo máy ảo nhẹ "TomCa_API28" (Android 9 không dịch vụ Google, 360×780 dp, 1,5 GB RAM)
+#   tool/may-ao-android.sh tao     tạo máy ảo nhẹ "TomCa_API28" (Android 9 không dịch vụ Google, 360×780 dp, 2 GB RAM, 3 nhân)
 #   tool/may-ao-android.sh chay    build APK debug (lúc máy ảo còn tắt) → tắt Gradle → bật máy ảo → cài và chạy app
 #                                  (có hot reload nhưng giật: máy ảo yếu, bản debug dịch mã lúc chạy)
 #   tool/may-ao-android.sh muot    như trên nhưng bản profile: biên dịch sẵn, mượt, cài nhanh; không có hot reload
@@ -41,9 +41,9 @@ tao() {
 hw.lcd.width=540
 hw.lcd.height=1170
 hw.lcd.density=240
-hw.ramSize=1536
+hw.ramSize=2048
 vm.heapSize=128
-hw.cpu.ncore=2
+hw.cpu.ncore=3
 hw.gpu.enabled=yes
 hw.gpu.mode=swiftshader_indirect
 hw.keyboard=yes

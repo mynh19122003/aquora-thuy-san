@@ -2,6 +2,10 @@
 
 > File này để **bất kỳ trợ lý AI nào** (Claude, ChatGPT, Codex…) hoặc lập trình viên mới đọc một lần là làm tiếp được.
 > Đọc **toàn bộ** file trước khi sửa gì. Cập nhật lần cuối: 28/11/2026. Mã nguồn: https://github.com/mynh19122003/aquora-thuy-san (nhánh `main`).
+>
+> **Lưu ý nhánh:** file này và bản sửa test Android nằm ở nhánh `test-android-va-ban-giao`, PR
+> https://github.com/mynh19122003/aquora-thuy-san/pull/1 (chưa gộp vào `main`). Việc đầu tiên: gộp PR này (hoặc
+> `git switch test-android-va-ban-giao`) rồi làm tiếp từ đó.
 
 ---
 
@@ -198,8 +202,19 @@ File `app/integration_test/app_flow_test.dart`. Chạy với máy chủ thử ri
 - Lần chạy đầu: 4/14 đạt, từ kịch bản 04 hỏng dây chuyền. Nguyên nhân ở **bộ test**, không phải app: test tích hợp
   không bật sẵn bộ giả lập bàn phím nên `t.enterText()` không tới ô nhập trên Android. Đã sửa bằng
   `binding.testTextInput.register()` ở đầu `app_flow_test.dart`; thêm hệ số chờ `SLOW` (mặc định 1, script Android dùng 3).
-- Lần chạy lại sau khi sửa: kịch bản 01–04 đạt, các kịch bản sau đang chạy (máy ảo rất chậm, mỗi kịch bản vài phút).
-  **Việc cần làm tiếp:** xem kết quả cuối, sửa kịch bản nào còn hỏng, cập nhật mục này.
+- Lần 3: Android trong máy ảo **sập** ở kịch bản 05 (`am_low_memory`, Watchdog giết system_server) vì máy ảo chỉ có
+  1,5 GB RAM. Đã nâng máy ảo lên **2 GB RAM, 3 nhân** (`tool/may-ao-android.sh`) → chạy trọn, nhanh hơn (6,5 phút).
+- Lần 4: **10/14 đạt** (01–04, 06–09, 14). Hỏng 05, 10 (+11–13 hỏng theo vì 10 không tạo được tài khoản). Cả hai do
+  **bộ test lỗi thời**, không phải lỗi app:
+  - 05: màn 780 dp thấp hơn iPhone, cuộn xuống xem kết quả thì ô pH bị bỏ khỏi cây widget → đã thêm `toTop()` cuộn lên
+    trước khi gõ lại.
+  - 10: ô số điện thoại giờ có sẵn `+84` nên chỉ hiện 9 số (`984…`), test còn chờ `0984…` → đã sửa thành
+    `testPhone.substring(1)`.
+- Lần 5 (xác nhận sau khi sửa 05, 10): **chưa có kết quả** — kẹt ở bước cài APK lên máy ảo hơn 5 phút, đã dừng theo yêu
+  cầu chủ dự án. **Việc cần làm tiếp:** chạy lại `app/tool/test-android.sh` (khởi động lại máy ảo nếu cài APK bị kẹt:
+  `app/tool/may-ao-android.sh tat` rồi chạy lại), mong đợi 14/14; nếu kịch bản nào còn hỏng thì xem lỗi trong log
+  (`grep -E "\[E\]|Expected|Không thấy|Không cuộn"`) và sửa. Có thể chạy cùng bộ test trên iPhone ảo (lệnh ở trên) để
+  đối chiếu: trước các thay đổi ngày 28/11 iPhone ảo đạt 14/14.
 
 ---
 

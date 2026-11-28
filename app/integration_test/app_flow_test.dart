@@ -87,6 +87,15 @@ Future<void> tap(WidgetTester t, Finder f) async {
   await settle(t);
 }
 
+/// Cuộn danh sách đang thấy về đầu trang (ô nhập ở đầu trang bị bỏ khỏi cây widget khi đã cuộn xa trên màn thấp).
+Future<void> toTop(WidgetTester t) async {
+  final scrollable =
+      find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable();
+  if (scrollable.evaluate().isEmpty) return;
+  await t.drag(scrollable.last, const Offset(0, 3000));
+  await settle(t, 14);
+}
+
 Future<void> scrollTo(WidgetTester t, Finder f) async {
   await t.scrollUntilVisible(f, 300,
       scrollable:
@@ -251,12 +260,14 @@ void main() {
     await settle(t);
     await reveal(t, find.text('Cần xử lý ngay'));
     expect(find.text('Cần xử lý ngay'), findsOneWidget);
+    await toTop(t);
     await t.enterText(fields.at(1), '8,0'); // dấu phẩy kiểu Việt Nam
     await settle(t);
     await reveal(t, find.text('Môi trường tốt'));
     expect(find.text('Môi trường tốt'), findsOneWidget);
     expect(find.text('Sản phẩm hỗ trợ'), findsNothing);
     await scrollTo(t, find.text('Liên hệ chuyên gia'));
+    await toTop(t);
     await t.enterText(fields.at(1), '');
     await settle(t);
   });
@@ -340,7 +351,9 @@ void main() {
     await tap(t, onHome('N'));
     await tap(t, find.text('Đăng nhập / Đăng ký'));
     await tap(t, find.text('Đăng ký').first);
-    expect(find.widgetWithText(TextFormField, testPhone), findsOneWidget, reason: 'điền sẵn số điện thoại đã lưu');
+    // Ô số có sẵn +84, chỉ hiện 9 số phía sau.
+    expect(find.widgetWithText(TextFormField, testPhone.substring(1)), findsOneWidget,
+        reason: 'điền sẵn số điện thoại đã lưu');
     final password = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Mật khẩu *');
     await enter(t, password, '123');
     await tap(t, find.widgetWithText(FilledButton, 'Đăng ký'));
