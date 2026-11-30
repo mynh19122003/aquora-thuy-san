@@ -1,0 +1,9 @@
+app/
+data/
+deploy/
+docs/
+test/
+scripts/
+.claude/
+.env*
+*.md
