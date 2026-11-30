@@ -120,7 +120,7 @@ Cấu hình riêng cho máy này (không nằm trong repo): `~/.gradle/gradle.pr
 
 ---
 
-## 4. Triển khai thật (CHƯA làm — chờ chủ dự án)
+## 4. Triển khai thật (khách đã mua VPS 30/11/2026, chưa có tên miền → làm theo `docs/HUONG-DAN-CODEX-VPS.md`)
 
 Hướng dẫn từng bước: **`docs/DEPLOY-VPS.md`**. Tóm tắt:
 
@@ -246,7 +246,8 @@ File `app/integration_test/app_flow_test.dart`. Chạy với máy chủ thử ri
 | `API.md` | Toàn bộ API máy chủ, quyền, biến môi trường, lưu trữ, giới hạn gọi |
 | `DEPLOY-VPS.md` | Dựng VPS, tên miền, HTTPS, sao lưu, khôi phục, cập nhật |
 | `CHPLAY.md` | Nộp Google Play từ A đến Z |
-| `HUONG-DAN-TEST-NOI-BO-VERCEL.md` | Dựng bản test nội bộ trên Vercel + MongoDB Atlas miễn phí (trước khi có VPS) |
+| `HUONG-DAN-CODEX-VPS.md` | **Đang dùng:** đưa lên VPS của khách khi chưa có tên miền (DuckDNS + HTTPS), từng bước cho Codex |
+| `HUONG-DAN-TEST-NOI-BO-VERCEL.md` | Dựng bản test nội bộ trên Vercel + MongoDB Atlas miễn phí (trước khi có VPS) | — không dùng nữa
 | `CAI-DAT-MAC.md` | Hướng dẫn cài môi trường trên Mac cho chủ dự án (không tự sửa) |
 | `PHUONG-AN-APP.md`, `KE-HOACH-HOAN-THIEN.md` | Kế hoạch ban đầu (một phần đã lỗi thời: Vercel/Redis không còn dùng) |
 | `HANDOFF-MAC.md` | Bàn giao cũ khi chuyển từ Windows sang Mac (lỗi thời, giữ để tham khảo) |

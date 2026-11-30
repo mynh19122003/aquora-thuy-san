@@ -1,5 +1,7 @@
 # Hướng dẫn dựng bản TEST NỘI BỘ trên Vercel (MongoDB Atlas miễn phí)
 
+> **KHÔNG DÙNG NỮA (30/11/2026):** khách đã mua VPS. Làm theo `docs/HUONG-DAN-CODEX-VPS.md`. Giữ file này để tham khảo.
+
 > **Dành cho trợ lý AI (ChatGPT, Claude…) làm cùng chủ dự án.** Đọc `docs/BAN-GIAO.md` trước (quy tắc làm việc, kiến
 > trúc), rồi làm theo file này **từng bước, theo thứ tự**. Trả lời chủ dự án bằng **tiếng Việt**, ngắn gọn, mỗi lệnh một
 > khối code. Viết ngày 30/11/2026.
