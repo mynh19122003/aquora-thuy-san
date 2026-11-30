@@ -324,10 +324,24 @@ Cập nhật `docs/BAN-GIAO.md` mục 4 và 6 (đã triển khai, tên đang dù
 
 ## 13. Khi có tên miền thật
 
-1. Tạo bản ghi `A` trỏ tên miền (vd `api.tomcakhoe.vn`) về IP VPS, chờ `dig` đúng.
-2. Đổi `DOMAIN` trong `deploy/.env`, `docker compose up -d` — Caddy tự xin chứng chỉ mới.
-3. Build lại app với `API_BASE=https://<tên miền thật>`, phát bản mới. (Hoặc giữ tên DuckDNS cho API để khỏi build lại —
-   chỉ trang web/chính sách dùng tên miền thật.)
+App đã cài gọi **đúng tên lúc build**, nên phải chạy **song song hai tên** một thời gian, không tắt tên DuckDNS ngay.
+Dữ liệu, tài khoản, ảnh nằm trên VPS nên giữ nguyên.
+
+1. Tạo bản ghi `A` trỏ tên miền (vd `api.tomcakhoe.vn`) về IP VPS, chờ `dig +short api.tomcakhoe.vn` ra đúng IP.
+2. Trong `deploy/.env` ghi **cả hai tên**, cách nhau dấu phẩy (Caddyfile thay `{$DOMAIN}` nguyên văn trước khi đọc, nên
+   thành một khối site cho hai tên, không cần sửa Caddyfile):
+   ```text
+   DOMAIN=api.tomcakhoe.vn, tomcakhoe.duckdns.org
+   ```
+   rồi `cd /opt/aquora/deploy && docker compose up -d`. Kiểm tra cả hai: `curl -s https://api.tomcakhoe.vn/api/health`
+   và tên DuckDNS.
+3. Build app bản mới với `API_BASE=https://api.tomcakhoe.vn`, tăng `version:` trong `app/pubspec.yaml`, phát bản mới
+   (APK cho người test / Google Play).
+4. Google Play Console: đổi đường dẫn chính sách quyền riêng tư và trang xoá tài khoản sang tên miền mới.
+5. Sau 2–3 tháng (hầu hết người dùng đã cập nhật), bỏ tên DuckDNS khỏi `DOMAIN`, `docker compose up -d`.
+
+Cách khác: giữ tên DuckDNS làm địa chỉ API mãi (khỏi phát bản app mới), tên miền thật chỉ cho trang web/chính sách.
+Kém chuyên nghiệp hơn khi khách thấy địa chỉ; khuyên chuyển hẳn như trên.
 
 ## 14. Tham khảo
 
