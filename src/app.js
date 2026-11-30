@@ -15,8 +15,7 @@ import { securityHeaders } from "./http/security.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export function createApp() {
-  const app = express();
+export function createApp(app = express()) {
   // Sau Caddy (VPS) đặt TRUST_PROXY=1 để req.ip là IP thật của người dùng; chạy thẳng trên máy thì không cần.
   if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
   app.disable("x-powered-by");
