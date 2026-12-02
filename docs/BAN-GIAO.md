@@ -220,6 +220,10 @@ File `app/integration_test/app_flow_test.dart`. Chạy với máy chủ thử ri
   (`grep -E "\[E\]|Expected|Không thấy|Không cuộn"`) và sửa. Có thể chạy cùng bộ test trên iPhone ảo (lệnh ở trên) để
   đối chiếu: trước các thay đổi ngày 28/11 iPhone ảo đạt 14/14.
 
+**Xác nhận ngày 02/12/2026: 14/14 đạt** trên Android 9 với MongoDB thử trên Mac, OTP cố định và AI giả lập.
+Hai kịch bản chẩn đoán đã được sửa để bắt đúng thông báo ngắn và cuộn tới nhãn kết quả thử. Android Emulator
+36.3.10 chạy không mở cửa sổ mất khoảng 5 phút cho bộ test sau khi cài APK.
+
 ---
 
 ## 8. Quy ước mã

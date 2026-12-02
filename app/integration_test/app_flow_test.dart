@@ -1,7 +1,6 @@
-// Test tích hợp: chạy app thật trên simulator/thiết bị, nối với máy chủ chạy cục bộ (AI thật).
+// Test tích hợp: chạy app thật trên simulator/thiết bị, nối với máy chủ thử chạy cục bộ.
 //
-//   (cd .. && ADMIN_PASSWORD=<mật-khẩu-thử> OTP_FIXED_CODE=246810 npm start)   # máy chủ ở http://localhost:3000,
-//                                                   # cần .env có GEMINI_API_KEY; OTP chế độ thử với mã cố định
+//   app/tool/test-android.sh   # dùng máy chủ thử cổng 3200, AI demo, OTP cố định; xem hướng dẫn đầu script
 //   flutter test integration_test -d <thiết bị> \
 //     --dart-define=API_BASE=http://localhost:3000 --dart-define=ADMIN_KEY=<mật-khẩu-thử> --dart-define=OTP_CODE=246810
 //
@@ -79,12 +78,12 @@ Future<void> clearOfBottomBar(WidgetTester t, Finder f) async {
   await settle(t, 14);
 }
 
-Future<void> tap(WidgetTester t, Finder f) async {
+Future<void> tap(WidgetTester t, Finder f, {int settleFrames = 8}) async {
   await reveal(t, f);
   await t.ensureVisible(f);
   await clearOfBottomBar(t, f);
   await t.tap(f);
-  await settle(t);
+  await settle(t, settleFrames);
 }
 
 /// Cuộn danh sách đang thấy về đầu trang (ô nhập ở đầu trang bị bỏ khỏi cây widget khi đã cuộn xa trên màn thấp).
@@ -92,8 +91,9 @@ Future<void> toTop(WidgetTester t) async {
   final scrollable =
       find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable();
   if (scrollable.evaluate().isEmpty) return;
-  await t.drag(scrollable.last, const Offset(0, 3000));
-  await settle(t, 14);
+  final position = t.state<ScrollableState>(scrollable.last).position;
+  position.jumpTo(position.minScrollExtent);
+  await t.pump();
 }
 
 Future<void> scrollTo(WidgetTester t, Finder f) async {
@@ -140,9 +140,10 @@ void dumpTexts(WidgetTester t, String where) {
 
 T read<T>(WidgetTester t) => Provider.of<T>(t.element(find.byType(MaterialApp)), listen: false);
 
-/// Gửi chẩn đoán bằng mô tả ở tab Chẩn đoán và đợi màn kết quả (AI thật).
+/// Gửi chẩn đoán bằng mô tả ở tab Chẩn đoán và đợi màn kết quả.
 Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678', bool verifyDecline = false}) async {
   await goTab(t, 'Chẩn đoán');
+  await toTop(t);
   await tap(t, find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
   await enter(t, find.widgetWithText(TextFormField, 'Mô tả tình trạng'),
       'Tôm thẻ 35 ngày tuổi, bỏ ăn, gan tuỵ nhạt màu, ruột rỗng, chết rải rác ở đáy ao sau hai ngày mưa lớn');
@@ -165,6 +166,7 @@ Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678', bool v
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
   // Test tích hợp không bật sẵn bộ giả lập bàn phím: không bật thì t.enterText() không tới được ô nhập trên Android
   // (iOS tình cờ vẫn chạy). Bật thì bàn phím thật không hiện trong lúc test.
   binding.testTextInput.register();
@@ -286,29 +288,34 @@ void main() {
     await scrollTo(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
     await tap(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
     expect(find.text('Vui lòng nhập số điện thoại'), findsOneWidget);
+    // Kiểm tra thông báo tiếp theo riêng để thông báo trước không che mất kết quả lần bấm thứ hai.
+    t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
     final phoneField = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Số điện thoại *');
     await enter(t, phoneField.first, '0912345678');
-    await tap(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
-    expect(find.textContaining('Vui lòng chụp ảnh hoặc mô tả'), findsOneWidget);
+    await tap(t, find.widgetWithText(FilledButton, 'Chẩn đoán'), settleFrames: 0);
+    await pumpUntil(t, find.textContaining('Vui lòng chụp ảnh hoặc mô tả'), seconds: 5);
   });
 
-  testWidgets('07 Chẩn đoán bằng mô tả (chưa đăng nhập): AI thật, Liên hệ chuyên gia gửi được', (t) async {
+  testWidgets('07 Chẩn đoán bằng mô tả (chưa đăng nhập), Liên hệ chuyên gia gửi được', (t) async {
     await launchToHome(t);
     await diagnoseByText(t, verifyDecline: true);
     final result = find.byType(DiagnosisResultScreen);
     expect(find.descendant(of: result, matching: find.textContaining('Độ tin cậy:')), findsOneWidget);
-    expect(find.textContaining('chế độ thử'), findsNothing, reason: 'AI phải trả lời thật');
+    final catalog = read<CatalogModel>(t).catalog!;
     expect(find.text('Thuốc theo phác đồ'), findsNothing, reason: 'cửa hàng tắt thì không hiện thuốc kèm giá');
     expect(read<HistoryModel>(t).entries.length, 1);
 
     // Thẻ gửi mẫu chỉ hiện khi AI không chắc (≤ ngưỡng): kiểm tra đúng theo kết quả AI lần này.
     final res = read<HistoryModel>(t).entries.first.raw;
     final confidence = (res['result'] as Map)['confidence'] as int;
-    final threshold = read<CatalogModel>(t).catalog!.labThreshold;
+    final threshold = catalog.labThreshold;
     expect(find.text('Nên gửi mẫu xét nghiệm').evaluate().isNotEmpty, confidence <= threshold,
         reason: 'độ tin cậy $confidence%, ngưỡng $threshold%');
+    final demoNotice = find.textContaining('Kết quả chế độ thử');
+    if (!catalog.aiEnabled) await reveal(t, demoNotice);
+    expect(demoNotice, catalog.aiEnabled ? findsNothing : findsOneWidget);
 
-    await tap(t, find.widgetWithText(FilledButton, 'Liên hệ chuyên gia'));
+    await tap(t, find.widgetWithText(FilledButton, 'Liên hệ chuyên gia').first);
     expect(find.textContaining('Mã ca: ${res['id']}'), findsOneWidget, reason: 'yêu cầu gắn đúng mã ca');
     await tap(t, find.widgetWithText(FilledButton, 'Gửi yêu cầu'));
     await pumpUntil(t, find.textContaining('Đã gửi yêu cầu'), seconds: 20);

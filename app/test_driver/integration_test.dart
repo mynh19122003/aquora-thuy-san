@@ -2,4 +2,5 @@
 // Xem tool/test-android.sh.
 import 'package:integration_test/integration_test_driver.dart';
 
-Future<void> main() => integrationDriver();
+// Máy ảo đồ hoạ phần mềm có thể chạy chậm hơn giới hạn 20 phút mặc định.
+Future<void> main() => integrationDriver(timeout: const Duration(minutes: 45));
