@@ -34,6 +34,7 @@ router.get("/api/catalog", async (_req, res) => {
     contact: {
       hotline: process.env.CONTACT_HOTLINE || "",
       zalo: process.env.CONTACT_ZALO || "",
+      email: process.env.CONTACT_EMAIL || "",
       labAddress: process.env.LAB_ADDRESS || "",
       labNote: process.env.LAB_NOTE || "",
     },

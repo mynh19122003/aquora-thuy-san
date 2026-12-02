@@ -17,15 +17,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lên lịch giả: ghi lại các lần gọi thay vì tạo thông báo thật.
 class _FakeScheduler implements ReminderScheduler {
-  _FakeScheduler({this.supported = true, this.grant = true});
+  _FakeScheduler({this.supported = true, this.grant = true, bool? permitted}) : permitted = permitted ?? grant;
 
   @override
   final bool supported;
   final bool grant;
+  bool permitted;
+  int permissionRequests = 0;
   final calls = <String>[];
 
   @override
-  Future<bool> requestPermission() async => grant;
+  Future<bool> hasPermission() async => permitted;
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return permitted = grant;
+  }
+
   @override
   Future<void> cancelAll() async => calls.add('cancelAll');
   @override
@@ -96,7 +104,34 @@ void main() {
       m.update((x) => x.waterOn = true);
       await _flush();
       expect(m.permissionDenied, isTrue);
+      expect(s.permissionRequests, 0);
       expect(s.calls, ['cancelAll']);
+    });
+
+    testWidgets('bật nhắc việc chỉ xin quyền hệ điều hành sau khi người dùng bấm Tiếp tục', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final s = _FakeScheduler(permitted: false);
+      final m = ReminderModel(await SharedPreferences.getInstance(), s);
+      addTearDown(m.dispose);
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: m,
+        child: const MaterialApp(home: RemindersScreen()),
+      ));
+      await tester.tap(find.text('Nhắc giờ cho ăn'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bật thông báo nhắc việc?'), findsOneWidget);
+      await tester.tap(find.text('Để sau'));
+      await tester.pumpAndSettle();
+      expect(m.feedOn, isFalse);
+      expect(s.permissionRequests, 0);
+
+      await tester.tap(find.text('Nhắc giờ cho ăn'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(m.feedOn, isTrue);
+      expect(s.permissionRequests, 1);
+      expect(s.calls.where((c) => c.startsWith('daily')), hasLength(4));
     });
 
     test('máy không hỗ trợ (Windows): không gọi lên lịch', () async {

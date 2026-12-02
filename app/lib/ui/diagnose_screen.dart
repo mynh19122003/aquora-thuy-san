@@ -12,6 +12,7 @@ import 'analyzing_screen.dart';
 import 'diagnosis_result_screen.dart';
 import 'history_screen.dart';
 import 'media.dart';
+import 'permissions.dart';
 import 'voice.dart';
 import 'widgets.dart';
 
@@ -50,6 +51,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
       showSnack(context, 'Vui lòng chụp ảnh hoặc mô tả tình trạng (ít nhất 10 ký tự).');
       return;
     }
+    if (!await confirmAiSharing(context, 'ảnh và thông tin về tình trạng ao nuôi bạn cung cấp') || !mounted) return;
     setState(() => _sending = true);
     final phone = normalizePhone(_phone.text);
     context.read<ProfileModel>().save(name: _name.text, phone: phone, region: _region.text);
@@ -283,7 +285,8 @@ class _PendingBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = context.watch<PendingModel?>();
     if (pending == null) return const SizedBox.shrink();
-    final waiting = pending.items.where((c) => c.error == null).length;
+    final waiting = pending.items.where((c) => c.error == null && c.hasAiConsent).length;
+    final needsConsent = pending.items.where((c) => c.error == null && !c.hasAiConsent);
     final failed = pending.items.where((c) => c.error != null).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (pending.sentUnseen > 0)
@@ -311,6 +314,26 @@ class _PendingBanner extends StatelessWidget {
               onPressed: pending.sending ? null : pending.trySend,
               child: Text(pending.sending ? 'Đang gửi…' : 'Gửi ngay'),
             ),
+          ]),
+        ),
+      for (final c in needsConsent)
+        SectionCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Ca "${c.title}" đang chờ bạn đồng ý gửi cho AI.', maxLines: 3, overflow: TextOverflow.ellipsis),
+            Wrap(children: [
+              TextButton(onPressed: () => pending.remove(c), child: const Text('Xoá')),
+              TextButton(
+                onPressed: pending.sending
+                    ? null
+                    : () async {
+                        if (await confirmAiSharing(context, 'ảnh và thông tin ao nuôi của ca đang chờ') &&
+                            context.mounted) {
+                          await pending.approveAiSharing(c);
+                        }
+                      },
+                child: const Text('Xác nhận gửi'),
+              ),
+            ]),
           ]),
         ),
       for (final c in failed)

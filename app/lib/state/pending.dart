@@ -22,6 +22,8 @@ class PendingCase {
   /// Máy chủ từ chối (lỗi dữ liệu, không phải mất mạng): giữ lại để người dùng xem và xoá.
   String? error;
 
+  bool get hasAiConsent => fields['aiConsent'] == '1';
+
   String get title =>
       fields['description']?.trim().isNotEmpty == true ? fields['description']!.trim() : 'Ca có ${files.length} ảnh';
 
@@ -59,6 +61,7 @@ class PendingModel extends ChangeNotifier {
   bool sending = false;
   Directory? _dir;
   Timer? _timer;
+  Future<void> _writes = Future.value();
 
   Future<Directory> get _folder async => _dir ??= await (await _directory()).create(recursive: true);
   Future<File> get _index async => File('${(await _folder).path}${Platform.pathSeparator}queue.json');
@@ -86,25 +89,26 @@ class PendingModel extends ChangeNotifier {
       await File('${dir.path}${Platform.pathSeparator}$name').writeAsBytes(img.bytes, flush: true);
       files.add(name);
     }
-    items.add(PendingCase(ref: ref, createdAt: DateTime.now(), fields: fields, files: files));
+    items.add(PendingCase(ref: ref, createdAt: DateTime.now(), fields: {...fields, 'aiConsent': '1'}, files: files));
     await _save();
     _schedule();
   }
 
   /// Gửi lần lượt các ca chờ. Mất mạng thì dừng, chờ lần sau.
   Future<void> trySend() async {
-    if (sending || items.every((c) => c.error != null)) return;
+    if (sending || !items.any((c) => c.error == null && c.hasAiConsent)) return;
     sending = true;
     notifyListeners();
     try {
       final dir = await _folder;
       for (final c in [...items]) {
-        if (c.error != null) continue;
+        if (c.error != null || !c.hasAiConsent) continue;
         final images = [
           for (final f in c.files)
             if (File('${dir.path}${Platform.pathSeparator}$f') case final file when file.existsSync())
               PickedImage(await file.readAsBytes(), f),
         ];
+        if (!items.contains(c)) continue;
         try {
           final res = await _api.diagnose(
             phone: c.fields['phone'] ?? '',
@@ -118,10 +122,12 @@ class PendingModel extends ChangeNotifier {
             clientRef: c.ref,
             trainConsent: c.fields['trainConsent'] == '1',
           );
+          if (!items.contains(c)) continue;
           _history.add(HistoryKind.disease, res.raw);
           await _drop(c);
           sentUnseen++;
         } on ApiException catch (e) {
+          if (!items.contains(c)) continue;
           if (e.network) break; // vẫn mất mạng: thử lại sau
           c.error = e.message;
           await _save();
@@ -134,9 +140,25 @@ class PendingModel extends ChangeNotifier {
     }
   }
 
+  Future<void> approveAiSharing(PendingCase c) async {
+    if (!items.contains(c)) return;
+    c.fields['aiConsent'] = '1';
+    await _save();
+    await trySend();
+  }
+
   Future<void> remove(PendingCase c) async {
     await _drop(c);
     notifyListeners();
+  }
+
+  Future<void> clearLocal() async {
+    final files = items.expand((c) => c.files).toList();
+    items.clear();
+    sentUnseen = 0;
+    _schedule();
+    await _deleteFiles(files);
+    await _save();
   }
 
   void markSeen() {
@@ -147,23 +169,31 @@ class PendingModel extends ChangeNotifier {
 
   Future<void> _drop(PendingCase c) async {
     items.remove(c);
+    await _deleteFiles(c.files);
+    await _save();
+  }
+
+  Future<void> _deleteFiles(List<String> files) async {
+    if (files.isEmpty) return;
     final dir = await _folder;
-    for (final f in c.files) {
+    for (final f in files) {
       try {
         await File('${dir.path}${Platform.pathSeparator}$f').delete();
       } catch (_) {}
     }
-    await _save();
   }
 
-  Future<void> _save() async {
-    await (await _index).writeAsString(jsonEncode(items.map((c) => c.toJson()).toList()), flush: true);
-    notifyListeners();
+  Future<void> _save() {
+    _writes = _writes.catchError((Object _) {}).then((_) async {
+      await (await _index).writeAsString(jsonEncode(items.map((c) => c.toJson()).toList()), flush: true);
+      notifyListeners();
+    });
+    return _writes;
   }
 
   /// Thử lại định kỳ khi còn ca chờ gửi.
   void _schedule() {
-    final waiting = items.any((c) => c.error == null);
+    final waiting = items.any((c) => c.error == null && c.hasAiConsent);
     if (!waiting) {
       _timer?.cancel();
       _timer = null;

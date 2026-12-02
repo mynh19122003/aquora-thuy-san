@@ -159,7 +159,7 @@ class _DiagnoseCard extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -170,7 +170,7 @@ class _DiagnoseCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -215,7 +215,7 @@ class _NutritionCard extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -226,7 +226,7 @@ class _NutritionCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),

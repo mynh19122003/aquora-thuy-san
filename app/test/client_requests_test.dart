@@ -17,6 +17,7 @@ import 'package:aquora_app/ui/library_screen.dart';
 import 'package:aquora_app/ui/shell.dart';
 import 'package:aquora_app/ui/water_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,11 +52,46 @@ final _disease = {
 };
 
 Catalog _catalog({bool shop = false, String labAddress = ''}) => Catalog.fromJson({
-      'species': {'tom-the': 'Tôm thẻ chân trắng', 'ca-chep': 'Cá chép', 'tram-co': 'Cá trắm cỏ', 'oc-buou': 'Ốc bươu, ốc nhồi'},
+      'species': {
+        'tom-the': 'Tôm thẻ chân trắng',
+        'ca-chep': 'Cá chép',
+        'tram-co': 'Cá trắm cỏ',
+        'oc-buou': 'Ốc bươu, ốc nhồi'
+      },
       'groups': [
-        {'id': 'ca', 'name': 'Cá', 'subgroups': [{'id': 'ca', 'name': 'Cá', 'species': ['ca-chep', 'tram-co']}]},
-        {'id': 'tom', 'name': 'Tôm', 'subgroups': [{'id': 'tom', 'name': 'Tôm', 'species': ['tom-the']}]},
-        {'id': 'oc', 'name': 'Ốc', 'subgroups': [{'id': 'oc', 'name': 'Ốc', 'species': ['oc-buou']}]},
+        {
+          'id': 'ca',
+          'name': 'Cá',
+          'subgroups': [
+            {
+              'id': 'ca',
+              'name': 'Cá',
+              'species': ['ca-chep', 'tram-co']
+            }
+          ]
+        },
+        {
+          'id': 'tom',
+          'name': 'Tôm',
+          'subgroups': [
+            {
+              'id': 'tom',
+              'name': 'Tôm',
+              'species': ['tom-the']
+            }
+          ]
+        },
+        {
+          'id': 'oc',
+          'name': 'Ốc',
+          'subgroups': [
+            {
+              'id': 'oc',
+              'name': 'Ốc',
+              'species': ['oc-buou']
+            }
+          ]
+        },
       ],
       'diseases': [_disease],
       'products': [_product],
@@ -67,7 +103,12 @@ Catalog _catalog({bool shop = false, String labAddress = ''}) => Catalog.fromJso
 DiagnoseResponse _diagnosis(int confidence, {String diseaseId = 'ems'}) =>
     DiagnoseResponse.fromJson(jsonDecode(jsonEncode({
       'id': 'ca12345',
-      'result': {'species': 'Tôm thẻ chân trắng', 'disease_id': diseaseId, 'confidence': confidence, 'summary': 'Nhận định.'},
+      'result': {
+        'species': 'Tôm thẻ chân trắng',
+        'disease_id': diseaseId,
+        'confidence': confidence,
+        'summary': 'Nhận định.'
+      },
       'disease': diseaseId == 'ems' ? _disease : null,
       'products': [_product],
     })) as Map<String, dynamic>);
@@ -82,7 +123,8 @@ Future<void> _pump(WidgetTester tester, Widget home, {bool shop = false, String 
   await tester.pumpWidget(MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: api),
-      ChangeNotifierProvider<CatalogModel>(create: (_) => _FakeCatalog(api, _catalog(shop: shop, labAddress: labAddress))),
+      ChangeNotifierProvider<CatalogModel>(
+          create: (_) => _FakeCatalog(api, _catalog(shop: shop, labAddress: labAddress))),
       ChangeNotifierProvider(create: (_) => NavModel()),
       ChangeNotifierProvider(create: (_) => CartModel(prefs)),
       ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),
@@ -222,7 +264,8 @@ void main() {
   });
 
   group('phản hồi khách 20/11', () {
-    testWidgets('chọn đối tượng nuôi: có cá chép, trắm; "Đối tượng khác" thay "Chưa rõ" và cho ghi tên', (tester) async {
+    testWidgets('chọn đối tượng nuôi: có cá chép, trắm; "Đối tượng khác" thay "Chưa rõ" và cho ghi tên',
+        (tester) async {
       await _pump(tester, const DiagnoseScreen());
       expect(find.widgetWithText(ChoiceChip, 'Cá chép'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Cá trắm cỏ'), findsOneWidget);
@@ -241,6 +284,33 @@ void main() {
       expect(find.widgetWithText(TextFormField, 'Vùng nuôi (tỉnh, huyện)'), findsOneWidget);
       // Chưa có ảnh thật: băng ảnh không chiếm chỗ (khung chụp ảnh lên ngay đầu màn); có ảnh thì hiện (xem test bên dưới).
       expect(find.byType(PageView), findsNothing);
+    });
+
+    testWidgets('chỉ xin quyền micro khi người dùng chọn tiếp tục', (tester) async {
+      const channel = MethodChannel('plugin.csdcorp.com/speech_to_text');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var requests = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'initialize') requests++;
+        return false;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await _pump(tester, const DiagnoseScreen());
+      final mic = find.byTooltip('Nói triệu chứng');
+      await tester.ensureVisible(mic);
+      await tester.tap(mic);
+      await tester.pumpAndSettle();
+      expect(find.text('Dùng micro để nhập bằng giọng nói?'), findsOneWidget);
+      expect(requests, 0);
+      await tester.tap(find.text('Để sau'));
+      await tester.pumpAndSettle();
+      expect(requests, 0);
+      await tester.tap(mic);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(find.textContaining('Kiểm tra quyền micro'), findsOneWidget);
     });
 
     testWidgets('thư viện và chi tiết bệnh có chỗ ảnh minh hoạ', (tester) async {

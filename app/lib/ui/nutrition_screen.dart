@@ -8,9 +8,11 @@ import '../data/models.dart';
 import '../data/water_standards.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'ai_report.dart';
 import 'expert.dart';
 import 'charts.dart';
 import 'media.dart';
+import 'permissions.dart';
 import 'reminders_screen.dart';
 import 'voice.dart';
 import 'widgets.dart';
@@ -1140,6 +1142,7 @@ class _AskTabState extends State<_AskTab> with AutomaticKeepAliveClientMixin {
       showSnack(context, 'Nhập câu hỏi rõ hơn một chút');
       return;
     }
+    if (!await confirmAiSharing(context, 'câu hỏi, loài nuôi và vùng nuôi bạn cung cấp') || !mounted) return;
     final qa = _QA(text, _species);
     setState(() {
       _history.insert(0, qa);
@@ -1253,6 +1256,7 @@ class _AnswerCard extends StatelessWidget {
             const Notice('Nên hỏi thêm chuyên gia để được hướng dẫn cụ thể.', tone: NoticeTone.warn),
             ContactExpertButton(topic: qa.question),
           ],
+          ReportAiButton(kind: 'nutrition', resultId: a.id),
         ],
       ]),
     );

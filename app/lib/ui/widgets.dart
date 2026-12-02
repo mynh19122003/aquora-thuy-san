@@ -1,6 +1,7 @@
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -399,6 +400,20 @@ Uint8List? _shrinkImage(Uint8List bytes) {
   return img.encodeJpg(resized, quality: 85);
 }
 
+void _showImagePickerError(BuildContext context, ImageSource source, Object error) {
+  final code = error is PlatformException ? error.code : null;
+  final message = switch (code) {
+    'camera_access_denied' =>
+      'Máy chưa cho dùng camera. Bạn có thể bật quyền Camera trong Cài đặt hoặc chọn ảnh có sẵn.',
+    'camera_access_restricted' => 'Camera bị giới hạn trên thiết bị này. Bạn có thể chọn ảnh có sẵn.',
+    'photo_access_denied' => 'Máy chưa cho chọn ảnh. Kiểm tra quyền Ảnh trong Cài đặt.',
+    'photo_access_restricted' => 'Thiết bị này giới hạn quyền chọn ảnh.',
+    _ =>
+      source == ImageSource.camera ? 'Không mở được camera. Bạn có thể chọn ảnh có sẵn.' : 'Không mở được bộ chọn ảnh.',
+  };
+  showSnack(context, message);
+}
+
 class _ImagePickerFieldState extends State<ImagePickerField> {
   static const _imageExts = {'jpg', 'jpeg', 'png', 'webp', 'gif'};
   bool _dragging = false;
@@ -429,9 +444,10 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
 
   Future<void> _pick(ImageSource source) async {
     try {
-      await _use(await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85));
-    } catch (_) {
-      if (mounted) showSnack(context, 'Không mở được ảnh. Hãy cho phép app dùng camera / thư viện ảnh.');
+      await _use(await ImagePicker()
+          .pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85, requestFullMetadata: false));
+    } catch (error) {
+      if (mounted) _showImagePickerError(context, source, error);
     }
   }
 
@@ -573,27 +589,33 @@ class _MultiImagePickerFieldState extends State<MultiImagePickerField> {
 
   Future<void> _camera() async {
     try {
-      final f =
-          await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+      final f = await ImagePicker().pickImage(
+          source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600, imageQuality: 85, requestFullMetadata: false);
       if (f != null) await _add([f]);
-    } catch (_) {
-      if (mounted) showSnack(context, 'Không mở được máy ảnh. Hãy cho phép app dùng camera.');
+    } catch (error) {
+      if (mounted) _showImagePickerError(context, ImageSource.camera, error);
     }
   }
 
   Future<void> _gallery() async {
     try {
       final files = _left > 1
-          ? await ImagePicker().pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 85, limit: _left)
+          ? await ImagePicker().pickMultiImage(
+              maxWidth: 1600, maxHeight: 1600, imageQuality: 85, limit: _left, requestFullMetadata: false)
           : [
-              if (await ImagePicker()
-                      .pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 85)
+              if (await ImagePicker().pickImage(
+                source: ImageSource.gallery,
+                maxWidth: 1600,
+                maxHeight: 1600,
+                imageQuality: 85,
+                requestFullMetadata: false,
+              )
                   case final f?)
                 f
             ];
       await _add(files);
-    } catch (_) {
-      if (mounted) showSnack(context, 'Không mở được thư viện ảnh. Hãy cho phép app dùng thư viện ảnh.');
+    } catch (error) {
+      if (mounted) _showImagePickerError(context, ImageSource.gallery, error);
     }
   }
 

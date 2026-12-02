@@ -1,12 +1,16 @@
 // Điểm khởi động máy chủ Aquora. Toàn bộ API nằm trong src/routes (xem docs/API.md).
 import "dotenv/config";
+import express from "express";
 import { pathToFileURL } from "node:url";
 import { createApp } from "./src/app.js";
 import { aiConfigured, aiProvider } from "./src/ai.js";
 import { storageKind } from "./src/store.js";
 import { otpProvider } from "./src/otp.js";
 
-const app = createApp();
+const app = createApp(express());
+
+// Vercel đọc cấu hình từ điểm khởi động của hàm Express.
+export const config = { maxDuration: 120 };
 
 /** Lắng nghe cổng PORT. Gọi trực tiếp (node server.js) hoặc từ từng tiến trình con của cluster.js. */
 export function start({ quiet = false } = {}) {

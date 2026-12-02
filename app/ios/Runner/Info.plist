@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Chụp ảnh tôm, cá và nước ao để chẩn đoán.</string>
+	<string>Tôm Cá Khoẻ dùng camera khi bạn bấm Chụp ảnh để chụp vật nuôi, nước ao hoặc que test.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Chọn ảnh có sẵn để chẩn đoán.</string>
+	<string>Tôm Cá Khoẻ dùng ảnh bạn chọn về vật nuôi, nước ao hoặc que test để phân tích.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Nói triệu chứng của tôm, cá để không phải gõ chữ.</string>
+	<string>Tôm Cá Khoẻ dùng micro khi bạn bấm nút micro để nói triệu chứng hoặc câu hỏi về thức ăn.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Chuyển lời nói về triệu chứng thành chữ để chẩn đoán.</string>
+	<string>Tôm Cá Khoẻ dùng nhận dạng giọng nói để chuyển lời bạn nói thành chữ và điền vào ô đang nhập.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

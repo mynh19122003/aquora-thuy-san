@@ -173,6 +173,12 @@ class ApiClient {
         return NutritionAnswer.fromJson(_decode(res));
       });
 
+  Future<void> reportAiResult({required String kind, required String resultId, required String reason}) =>
+      _guard(() async {
+        _decode(await _postJson('/api/ai-reports', {'kind': kind, 'resultId': resultId, 'reason': reason},
+            authenticated: false));
+      });
+
   /// Gửi mã OTP tới số điện thoại. [purpose]: 'register' (đăng ký) hoặc 'reset' (quên mật khẩu).
   /// Trả số giây phải chờ trước khi được gửi lại.
   Future<int> requestOtp({required String phone, required String purpose}) => _guard(() async {
@@ -233,8 +239,9 @@ class ApiClient {
   ({String token, AppUser user}) _session(Map<String, dynamic> body) =>
       (token: '${body['token']}', user: AppUser.fromJson((body['user'] as Map).cast<String, dynamic>()));
 
-  Future<http.Response> _postJson(String path, Map<String, dynamic> body) => _http
-      .post(_uri(path), headers: {'content-type': 'application/json', ...authHeaders}, body: jsonEncode(body))
+  Future<http.Response> _postJson(String path, Map<String, dynamic> body, {bool authenticated = true}) => _http
+      .post(_uri(path),
+          headers: {'content-type': 'application/json', if (authenticated) ...authHeaders}, body: jsonEncode(body))
       .timeout(const Duration(seconds: 30));
 
   Future<Map<String, dynamic>> _send(http.MultipartRequest req) async {

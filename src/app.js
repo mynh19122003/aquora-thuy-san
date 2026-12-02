@@ -11,12 +11,12 @@ import accountRoutes from "./routes/account.js";
 import adminAccountRoutes from "./routes/admin-accounts.js";
 import adminContentRoutes from "./routes/admin-content.js";
 import adminCaseRoutes from "./routes/admin-cases.js";
+import aiReportRoutes from "./routes/ai-reports.js";
 import { securityHeaders } from "./http/security.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export function createApp() {
-  const app = express();
+export function createApp(app = express()) {
   // Sau Caddy (VPS) đặt TRUST_PROXY=1 để req.ip là IP thật của người dùng; chạy thẳng trên máy thì không cần.
   if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
   app.disable("x-powered-by");
@@ -28,6 +28,7 @@ export function createApp() {
 
   app.use(publicRoutes); // /api/health, /api/catalog, /api/media/:file
   app.use(nutritionRoutes); // /api/nutrition/ask
+  app.use(aiReportRoutes); // /api/ai-reports, /api/admin/ai-reports
   app.use(caseRoutes); // /api/diagnose, /api/water/diagnose, /api/contact
   app.use(orderRoutes); // /api/orders
   app.use(accountRoutes); // /api/auth/*, /api/me/*

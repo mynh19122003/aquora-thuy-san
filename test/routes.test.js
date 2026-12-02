@@ -342,6 +342,28 @@ test("quên mật khẩu: chuyên gia đặt mật khẩu tạm, người nuôi 
   assert.equal((await store.findOne("users", { phone: "0977000111" })).passResetBy, "Kỹ sư Hà (0909000999)");
 });
 
+test("báo cáo AI: nhận cả khách, kiểm tra mã và lý do, chỉ quản trị được xem và đánh dấu", async () => {
+  const cases = [
+    ["diagnosis", "001122334455", "leads", { type: "chan-doan", phone: "0980000000", ai: { result: { summary: "Chẩn đoán thử" } } }],
+    ["water", "001122334456", "leads", { type: "nuoc", ai: { result: { summary: "Nước thử" } } }],
+    ["nutrition", "0011223344", "nutrition-questions", { answer: "Câu trả lời thử", question: "Câu hỏi riêng", tips: [] }],
+  ];
+  for (const [kind, resultId, collection, payload] of cases) {
+    await store.add(collection, { ...payload, id: resultId, createdAt: new Date().toISOString() });
+    assert.equal((await call("POST", "/api/ai-reports", { body: { kind, resultId, reason: "offensive" } })).status, 201);
+  }
+  assert.equal((await call("POST", "/api/ai-reports", { body: { kind: "water", resultId: cases[0][1], reason: "unsafe" } })).status, 404);
+  assert.equal((await call("POST", "/api/ai-reports", { body: { kind: "water", resultId: cases[1][1], reason: "tự nhập" } })).status, 400);
+  assert.equal((await call("GET", "/api/admin/ai-reports", { token: user })).status, 403);
+  const rows = (await call("GET", "/api/admin/ai-reports", { token: admin })).d;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.find((row) => row.kind === "diagnosis").content, { summary: "Chẩn đoán thử" });
+  assert.deepEqual(rows.find((row) => row.kind === "nutrition").content, { answer: "Câu trả lời thử", tips: [] });
+  assert.equal((await call("PATCH", `/api/admin/ai-reports/${rows[0].id}/review`, { token: user })).status, 403);
+  assert.equal((await call("PATCH", `/api/admin/ai-reports/${rows[0].id}/review`, { token: admin })).status, 200);
+  assert.ok((await store.get("ai-reports", rows[0].id)).reviewedAt);
+});
+
 test("xoá tài khoản: cần đúng mật khẩu; xoá tài khoản, ca và ảnh; quản trị chính không tự xoá được", async () => {
   const myId = (await call("GET", "/api/me", { token: user })).d.user.id;
   assert.ok(await store.get("user-data", myId), "có dữ liệu đồng bộ trước khi xoá");

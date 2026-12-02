@@ -14,7 +14,7 @@ dùng thử kín 14 ngày trước khi phát hành công khai (tài khoản **t�
 - [ ] Dịch vụ gửi mã OTP thật (Zalo ZNS hoặc SMS). Chưa có thì người dùng **không đăng ký được**.
       Đăng ký mẫu tin đúng như `smsText` trong `src/otp.js` (không dấu, mã 6 số tách riêng) để Android tự điền mã
       (SMS User Consent, không cần quyền đọc SMS) và iPhone tự gợi ý mã. Máy chủ gửi số dạng +84.
-- [ ] Email hỗ trợ hiện trên trang Google Play.
+- [ ] Email hỗ trợ hiện trên trang Google Play và `CONTACT_EMAIL` cho người cần xoá tài khoản mà quên mật khẩu.
 
 ## 2. Đóng gói
 
@@ -36,24 +36,29 @@ Mỗi lần nộp bản mới: tăng `version:` trong `app/pubspec.yaml` (ví d�
   Ghi rõ: *Kết quả AI chỉ mang tính tham khảo, không thay xét nghiệm.*
 - Danh mục: **Kinh doanh** hoặc **Năng suất** (không chọn Y tế: app không phục vụ sức khoẻ con người).
 - Chính sách quyền riêng tư: `https://<tên miền>/chinh-sach-rieng-tu.html`
-- Ảnh: biểu tượng 512×512 có sẵn ở `app/assets/icon/google-play-512.png` (logo gốc: `app/assets/icon/logo-goc.png`), ảnh bìa 1024×500, ít nhất 2 ảnh chụp điện thoại (dùng ảnh trong báo cáo kiểm thử).
+- Ảnh: biểu tượng 512×512 ở `app/assets/icon/google-play-512.png`. Ảnh bìa 1024×500 và ảnh chụp điện thoại để nộp nằm trong `docs/google-play/`.
 
 ## 4. Khai báo An toàn dữ liệu (Data safety)
 
 | Loại dữ liệu | Thu thập | Chia sẻ | Mục đích | Bắt buộc |
 |---|---|---|---|---|
 | Họ tên | Có | Không | Chức năng app, quản lý tài khoản | Không bắt buộc |
-| Số điện thoại | Có | Không | Chức năng app, quản lý tài khoản, liên lạc | Bắt buộc khi gửi chẩn đoán |
-| Ảnh | Có | Có: dịch vụ AI (Google Gemini) để phân tích | Chức năng app | Không bắt buộc (có thể chỉ mô tả) |
-| Nội dung khác do người dùng nhập (mô tả triệu chứng, ao nuôi, câu hỏi) | Có | Có: dịch vụ AI | Chức năng app | Không bắt buộc |
+| Số điện thoại | Có | Xác nhận với nhà cung cấp OTP trước khi khai | Chức năng app, quản lý tài khoản, liên lạc | Bắt buộc khi đăng ký, gửi chẩn đoán hoặc yêu cầu gọi lại |
+| Mã tài khoản | Có | Không | Quản lý tài khoản, đồng bộ ca và nhật ký | Khi dùng tài khoản |
+| Ảnh | Có | Dịch vụ AI đã cấu hình | Chức năng app | Tuỳ tính năng; chẩn đoán bệnh có thể dùng mô tả |
+| Nội dung người dùng nhập (mô tả triệu chứng, câu hỏi và số liệu ao gửi để phân tích) | Có | Dịch vụ AI đã cấu hình | Chức năng app | Tuỳ tính năng |
+| Ao, nhật ký và lịch sử đồng bộ | Có khi đăng nhập | Không | Đồng bộ giữa các máy | Tuỳ chọn |
+| Báo cáo nội dung AI | Có khi gửi | Không | Xem xét nội dung AI | Tuỳ chọn |
 | Vị trí, danh bạ, tài chính, sức khoẻ con người | Không | | | |
 
 - Dữ liệu được mã hoá khi truyền: **Có** (HTTPS).
 - Người dùng yêu cầu xoá được: **Có**. Trong app: Tài khoản → Xoá tài khoản. Trên web:
-  `https://<tên miền>/xoa-tai-khoan.html` (Google Play bắt buộc có đường dẫn web này).
+  `https://<tên miền>/xoa-tai-khoan.html`. Điền URL HTTPS thật vào Data safety sau khi trang hoạt động công khai.
+- Xoá trong app dọn cả bản cục bộ trên thiết bị đang dùng. Bản sao lưu xoay vòng theo cấu hình, mặc định 14 ngày trên máy chủ và 60 ngày ở kho ngoài.
 - Giọng nói: app dùng bộ nhận giọng nói của điện thoại để chuyển thành chữ; app không lưu, không gửi âm thanh về
   máy chủ của app.
-- Ảnh gửi tới Gemini không kèm tên, số điện thoại. Ảnh chỉ vào kho dữ liệu AI khi người dùng chọn đồng ý.
+- App xin đồng ý trước khi gửi ảnh, mô tả hoặc câu hỏi cho dịch vụ AI. Các trường tên và số điện thoại không gửi tới dịch vụ AI. Quyền dùng ảnh cho kho dữ liệu AI là một lựa chọn riêng.
+- Đối chiếu mục «Chia sẻ» với thoả thuận của nhà cung cấp AI và OTP thực tế trước khi gửi biểu mẫu. Xem xét cả dịch vụ nhận dạng giọng nói trên bản phát hành.
 
 ## 5. Quyền app xin (giải thích khi Google hỏi)
 
@@ -72,6 +77,7 @@ Mỗi lần nộp bản mới: tăng `version:` trong `app/pubspec.yaml` (ví d�
 - Quảng cáo: **Không**. Mua trong app: **Không** (cửa hàng đang tắt).
 - Tài khoản để Google duyệt: tạo sẵn một tài khoản thử trên máy chủ thật và ghi vào mục "App access"
   (khi OTP thật đã chạy, Google cần đăng nhập được mà không phải nhận mã).
+- Từ kết quả chẩn đoán, đánh giá ảnh nước hoặc trả lời dinh dưỡng, người dùng có thể báo cáo nội dung. Quản trị viên xem và đánh dấu xử lý trong tab **Báo cáo AI**.
 
 ## 7. Kiểm tra cuối trước khi bấm phát hành
 

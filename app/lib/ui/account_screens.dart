@@ -368,8 +368,8 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text(
-              'Tài khoản, các ca đã gửi khi đăng nhập kèm ảnh, cùng ao nuôi, nhật ký, lịch sử đã lưu vào tài khoản sẽ bị xoá vĩnh viễn, '
-              'không khôi phục được. Ao nuôi, nhật ký, lịch sử lưu trên điện thoại này vẫn giữ nguyên.',
+              'Tài khoản, các ca và ảnh đã gửi khi đăng nhập cùng dữ liệu đã đồng bộ sẽ bị xoá và không khôi phục được. '
+              'Thao tác này cũng xoá ao nuôi, nhật ký, lịch sử, thông tin liên hệ và ca chờ gửi trên điện thoại này.',
               style: TextStyle(height: 1.45),
             ),
             const SizedBox(height: 14),

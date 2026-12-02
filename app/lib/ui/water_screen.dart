@@ -6,8 +6,10 @@ import '../data/models.dart';
 import '../data/water_standards.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'ai_report.dart';
 import 'expert.dart';
 import 'media.dart';
+import 'permissions.dart';
 import 'share.dart';
 import 'widgets.dart';
 
@@ -51,6 +53,7 @@ class _WaterScreenState extends State<WaterScreen> {
       return;
     }
     if (!_form.currentState!.validate()) return;
+    if (!await confirmAiSharing(context, 'ảnh nước ao và các chỉ số bạn nhập') || !mounted) return;
     setState(() => _sending = true);
     final phone = normalizePhone(_phone.text);
     context.read<ProfileModel>().save(name: _name.text, phone: phone, region: _region.text);
@@ -322,8 +325,10 @@ class WaterResultScreen extends StatelessWidget {
       _ => (Level.warn, 'Cần theo dõi'),
     };
     return Scaffold(
-      appBar:
-          AppBar(title: const Text('Kết quả đánh giá nước'), actions: [ShareButton(text: waterShareText(response))]),
+      appBar: AppBar(title: const Text('Kết quả đánh giá nước'), actions: [
+        ReportAiButton(kind: 'water', resultId: response.id, iconOnly: true),
+        ShareButton(text: waterShareText(response)),
+      ]),
       body: PageList(children: [
         SectionCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -402,7 +407,9 @@ class _NotWaterResult extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Kết quả đánh giá nước')),
+        appBar: AppBar(title: const Text('Kết quả đánh giá nước'), actions: [
+          ReportAiButton(kind: 'water', resultId: caseId, iconOnly: true),
+        ]),
         body: PageList(children: [
           SectionCard(
             padding: const EdgeInsets.all(22),

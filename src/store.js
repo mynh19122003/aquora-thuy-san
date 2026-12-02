@@ -1,5 +1,6 @@
 // Lưu dữ liệu và ảnh. Chọn theo biến môi trường:
-//   MONGODB_URI   → MongoDB (chạy trên máy và trên VPS). Ảnh lưu ra ổ đĩa (AQUORA_UPLOAD_DIR), không nằm trong cơ sở dữ liệu.
+//   MONGODB_URI   → MongoDB. Mặc định ảnh lưu ra ổ đĩa (AQUORA_UPLOAD_DIR).
+//   IMAGE_STORE=mongo → ảnh lưu trong MongoDB (Vercel).
 //   không có      → file JSON trong data/ (hoặc AQUORA_DATA_DIR), chỉ để thử nhanh và chạy test.
 // Redis chỉ còn dùng làm NGUỒN cho script chuyển dữ liệu cũ (scripts/migrate-to-mongo.js).
 //
@@ -84,6 +85,31 @@ function diskImages(dir) {
         } catch {}
       }
       return null;
+    },
+  };
+}
+
+/** Ảnh đã qua prepareImage(), lưu trong collection "images" khi chạy trên Vercel. */
+function mongoImages(col) {
+  return {
+    async saveImage(name, buffer, mime) {
+      const file = path.basename(name);
+      await (await col("images")).replaceOne(
+        { _id: file },
+        { _id: file, mime: mime || MIME[file.split(".").pop()] || "application/octet-stream", data: buffer, createdAt: new Date() },
+        { upsert: true }
+      );
+    },
+    async removeImage(name) {
+      const file = path.basename(name);
+      if (!file || file.startsWith(".")) return;
+      await (await col("images")).deleteOne({ _id: file });
+    },
+    async getImage(name) {
+      const file = path.basename(name);
+      if (!file || file.startsWith(".")) return null;
+      const doc = await (await col("images")).findOne({ _id: file }, { promoteBuffers: true });
+      return doc ? { mime: doc.mime, buffer: doc.data } : null;
     },
   };
 }
@@ -173,7 +199,9 @@ export function mongoStore(uri, { dbName = process.env.MONGODB_DB || "aquora", u
       }
       throw new Error(`Không ghi được ${kind}/${id}: quá nhiều yêu cầu sửa cùng lúc.`);
     },
-    ...diskImages(uploadDir || process.env.AQUORA_UPLOAD_DIR || path.join(ROOT, "data", "uploads")),
+    ...(process.env.IMAGE_STORE === "mongo"
+      ? mongoImages(col)
+      : diskImages(uploadDir || process.env.AQUORA_UPLOAD_DIR || path.join(ROOT, "data", "uploads"))),
   };
 }
 

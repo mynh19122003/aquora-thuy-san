@@ -72,6 +72,14 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 | POST | `/api/me/sync` | 👤 | Gửi toàn bộ ao, nhật ký, lịch sử trên máy (tối đa 3 MB); máy chủ gộp (`src/user-data.js`) và trả bản gộp |
 | GET | `/api/me/uploads/:file` | 👤 | Ảnh của chính mình (ảnh người khác trả 404) |
 
+## Báo cáo nội dung AI
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| POST | `/api/ai-reports` | — | `kind` (`diagnosis`, `water`, `nutrition`), `resultId`, `reason` (`unsafe`, `offensive`, `incorrect`, `other`); 20 lượt mỗi giờ theo IP |
+| GET | `/api/admin/ai-reports` | 🛠 | Danh sách báo cáo cùng nội dung AI còn trên máy chủ; nhận `limit` và trả `X-Total-Count` |
+| PATCH | `/api/admin/ai-reports/:id/review` | 🛠 | Đánh dấu quản trị đã xem báo cáo |
+
 ## Quản trị: tài khoản và quyền
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
