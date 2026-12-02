@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'ai_report.dart';
+
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
@@ -44,6 +46,7 @@ class DiagnosisResultScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kết quả chẩn đoán'), actions: [
+        ReportAiButton(kind: 'diagnosis', resultId: response.id, iconOnly: true),
         ShareButton(
           text: diagnosisShareText(response, speciesName: r.species),
           image: image,

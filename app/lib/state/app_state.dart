@@ -143,6 +143,14 @@ class ProfileModel extends ChangeNotifier {
     if (region != null) _prefs.setString('profile.region', this.region = region.trim());
     notifyListeners();
   }
+
+  Future<void> clearLocal() async {
+    name = phone = address = region = '';
+    await Future.wait([
+      for (final field in ['name', 'phone', 'address', 'region']) _prefs.remove('profile.$field'),
+    ]);
+    notifyListeners();
+  }
 }
 
 class HistoryModel extends ChangeNotifier {
@@ -175,10 +183,11 @@ class HistoryModel extends ChangeNotifier {
   }
 
   /// Xoá lịch sử trên máy (khi một tài khoản khác đăng nhập trên máy này), không ghi dấu xoá.
-  void clearLocal() {
+  Future<void> clearLocal() async {
     entries.clear();
     deletedIds.clear();
-    _save();
+    await Future.wait([_prefs.remove(_key), _prefs.remove(_deletedKey)]);
+    notifyListeners();
   }
 
   /// Dữ liệu gửi lên máy chủ khi đồng bộ.
@@ -226,7 +235,7 @@ class SettingsModel extends ChangeNotifier {
 class AuthModel extends ChangeNotifier {
   /// [vault]: kho bảo mật giữ mã phiên, [token] là mã đã đọc sẵn từ kho khi mở app (xem loadToken). Không truyền
   /// [vault] (test) thì mã phiên lưu trong SharedPreferences như cũ.
-  AuthModel(this._prefs, this._api, {TokenVault? vault, String? token}) : _vault = vault {
+  AuthModel(this._prefs, this._api, {TokenVault? vault, String? token, this.onAccountDeleted}) : _vault = vault {
     token = vault != null ? token : _prefs.getString(_tokenKey);
     final raw = _prefs.getString(_userKey);
     if (token != null && raw != null) {
@@ -242,6 +251,7 @@ class AuthModel extends ChangeNotifier {
   final SharedPreferences _prefs;
   final ApiClient _api;
   final TokenVault? _vault;
+  final Future<void> Function()? onAccountDeleted;
   AppUser? user;
 
   Future<void> _storeToken(String? token) async {
@@ -267,13 +277,20 @@ class AuthModel extends ChangeNotifier {
   Future<void> changePassword(String current, String next) async =>
       _save(await _api.changePassword(current: current, password: next));
 
-  /// Xoá tài khoản trên máy chủ rồi xoá phiên trên máy.
+  /// Xoá tài khoản trên máy chủ rồi xoá phiên và dữ liệu trên máy này.
   Future<void> deleteAccount(String password) async {
+    final owner = user?.id;
     await _api.deleteAccount(password);
-    // Dữ liệu trên máy vẫn là của người này (như hộp xác nhận đã báo). Quên chủ cũ để nếu họ đăng ký tài khoản mới,
-    // app đưa ao và lịch sử đang có lên tài khoản mới thay vì coi là của người khác và xoá đi.
-    await _prefs.remove(SyncModel.ownerKey);
+    // Giữ dấu chủ cũ cho tới khi dọn xong, kể cả nếu app đóng giữa chừng.
+    if (owner != null && !_prefs.containsKey(SyncModel.ownerKey)) {
+      await _prefs.setString(SyncModel.ownerKey, owner);
+    }
     await expire();
+    if (onAccountDeleted != null) {
+      await onAccountDeleted!();
+      await _prefs.remove(SyncModel._atKey);
+      await _prefs.remove(SyncModel.ownerKey);
+    }
   }
 
   Future<void> logout() async {
@@ -362,9 +379,10 @@ class PondModel extends ChangeNotifier {
   }
 
   /// Xoá toàn bộ dữ liệu ao trên máy (khi một tài khoản khác đăng nhập trên máy này).
-  void clearLocal() {
+  Future<void> clearLocal() async {
     _all.clear();
-    _save();
+    await _prefs.remove(_key);
+    notifyListeners();
   }
 
   void addFeed(String id, double kg, {DateTime? date, String note = ''}) => update(id, (p) {
@@ -483,12 +501,13 @@ class SyncModel extends ChangeNotifier {
     notifyListeners();
     try {
       final owner = _prefs.getString(_ownerKey);
-      if (owner != null && owner != user.id) {
+      // Bản cũ từng bỏ mã chủ sau khi xoá tài khoản nhưng vẫn giữ ngày đồng bộ và dữ liệu.
+      if (owner != user.id && (owner != null || _prefs.containsKey(_atKey))) {
         _applying = true;
-        _ponds.clearLocal();
-        _history.clearLocal();
+        await Future.wait([_ponds.clearLocal(), _history.clearLocal()]);
         _applying = false;
       }
+      if (_auth.user?.id != user.id) return;
       final merged = await _api.sync({..._ponds.syncJson(), ..._history.syncJson()});
       if (_auth.user?.id != user.id) return; // đã đăng xuất / đổi tài khoản trong lúc chờ
       _applying = true;
@@ -503,7 +522,7 @@ class SyncModel extends ChangeNotifier {
       await _prefs.setString(_ownerKey, user.id);
     } on ApiException catch (e) {
       error = e.message;
-      if (e.expired) {
+      if (e.expired && _auth.user?.id == user.id) {
         error = null;
         await _auth.expire(); // phiên không còn hợp lệ: đăng xuất để người dùng đăng nhập lại
       }

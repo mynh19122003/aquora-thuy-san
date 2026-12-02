@@ -35,6 +35,7 @@ class ClockTime {
 abstract class ReminderScheduler {
   /// Máy này có hỗ trợ thông báo lặp lại không (Android, iOS; Windows chỉ hẹn được một lần nên không dùng).
   bool get supported;
+  Future<bool> hasPermission();
   Future<bool> requestPermission();
   Future<void> cancelAll();
   Future<void> daily(int id, String title, String body, ClockTime at);
@@ -69,6 +70,21 @@ class LocalNotificationScheduler implements ReminderScheduler {
       ),
     );
     _ready = true;
+  }
+
+  @override
+  Future<bool> hasPermission() async {
+    if (!supported) return false;
+    await _init();
+    if (Platform.isAndroid) {
+      return await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.areNotificationsEnabled() ??
+          false;
+    }
+    final permissions =
+        await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.checkPermissions();
+    return permissions?.isEnabled ?? false;
   }
 
   @override
@@ -171,7 +187,7 @@ class ReminderModel extends ChangeNotifier {
 
   bool get anyOn => feedOn || waterOn || weighOn;
 
-  void update(void Function(ReminderModel m) edit) {
+  void update(void Function(ReminderModel m) edit, {bool askPermission = false}) {
     edit(this);
     feedTimes = ({...feedTimes}.toList()..sort((a, b) => a.minutes.compareTo(b.minutes))).take(maxFeedTimes).toList();
     _prefs.setString(
@@ -186,15 +202,15 @@ class ReminderModel extends ChangeNotifier {
           'weighTime': weighTime.label,
         }));
     notifyListeners();
-    apply();
+    apply(askPermission: askPermission);
   }
 
-  /// Đặt lại toàn bộ lịch nhắc theo cài đặt hiện tại (xin quyền thông báo nếu có nhắc nào đang bật).
-  Future<void> apply() async {
+  /// Đặt lại lịch nhắc. Chỉ hiện hộp xin quyền khi người dùng chủ động yêu cầu.
+  Future<void> apply({bool askPermission = false}) async {
     if (!scheduler.supported) return;
     await scheduler.cancelAll();
     if (!anyOn) return;
-    final granted = await scheduler.requestPermission();
+    final granted = askPermission ? await scheduler.requestPermission() : await scheduler.hasPermission();
     if (permissionDenied != !granted) {
       permissionDenied = !granted;
       notifyListeners();

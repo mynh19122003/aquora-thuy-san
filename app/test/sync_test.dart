@@ -76,8 +76,10 @@ Future<({SharedPreferences prefs, AuthModel auth, PondModel ponds, HistoryModel 
   });
   final prefs = await SharedPreferences.getInstance();
   final api = ApiClient(client: server.client, baseUrl: 'http://test');
-  final auth = AuthModel(prefs, api);
   final ponds = PondModel(prefs), history = HistoryModel(prefs);
+  final auth = AuthModel(prefs, api, onAccountDeleted: () async {
+    await Future.wait([ponds.clearLocal(), history.clearLocal()]);
+  });
   final sync = SyncModel(api, auth, ponds, history, prefs, debounce: const Duration(milliseconds: 10));
   return (prefs: prefs, auth: auth, ponds: ponds, history: history, sync: sync);
 }
@@ -170,8 +172,7 @@ void main() {
       expect(s.prefs.getString('sync.owner'), 'u1');
     });
 
-    test('xoá tài khoản rồi đăng ký tài khoản mới trên cùng máy: ao và lịch sử trên máy chuyển sang tài khoản mới',
-        () async {
+    test('xoá tài khoản rồi đăng nhập tài khoản khác trên cùng máy: dữ liệu cũ không được gửi lại', () async {
       final server = _Server();
       final s = await _setup(server, extra: {
         'sync.owner': 'u1',
@@ -181,18 +182,31 @@ void main() {
       await _settle();
       await s.auth.deleteAccount('matkhau');
       expect(s.auth.loggedIn, isFalse);
-      expect(s.ponds.ponds.single.name, 'Ao của tôi', reason: 'xoá tài khoản vẫn giữ dữ liệu trên máy');
+      expect(s.ponds.ponds, isEmpty);
+      expect(s.history.entries, isEmpty);
+      expect(s.prefs.containsKey('ponds'), isFalse);
+      expect(s.prefs.containsKey('history'), isFalse);
       server
         ..stored = {'ponds': <dynamic>[], 'history': <dynamic>[], 'historyDeleted': <dynamic>[]}
         ..sent.clear()
         ..loginId = 'u2';
       await s.auth.login('0912345678', 'matkhaumoi');
       await _settle();
-      expect(s.ponds.ponds.single.name, 'Ao của tôi', reason: 'không coi là dữ liệu của người khác mà xoá');
-      expect(s.history.entries, hasLength(1));
-      expect(((server.sent.single['ponds'] as List).single as Map)['name'], 'Ao của tôi',
-          reason: 'đưa lên tài khoản mới');
+      expect(server.sent.single['ponds'], isEmpty);
+      expect(server.sent.single['history'], isEmpty);
       expect(s.prefs.getString('sync.owner'), 'u2');
+    });
+
+    test('sau khi cập nhật, dữ liệu của tài khoản đã xoá bằng bản cũ không gửi lên tài khoản khác', () async {
+      final server = _Server()..loginId = 'u2';
+      final s = await _setup(server, loggedIn: false, extra: {
+        'sync.at': '2026-11-28T00:00:00Z',
+        'ponds': jsonEncode([_pondJson('ao-cu', 'Ao cũ')]),
+      });
+      await s.auth.login('0912345678', 'matkhau');
+      await _settle();
+      expect(server.sent.single['ponds'], isEmpty);
+      expect(s.ponds.ponds, isEmpty);
     });
 
     test('máy chủ không nhận phiên (tài khoản đã xoá / đăng xuất nơi khác): app tự đăng xuất, giữ dữ liệu trên máy',

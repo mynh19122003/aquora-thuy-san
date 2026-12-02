@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -186,6 +187,45 @@ void main() {
       await m.remove(m.items.single);
       expect(m.items, isEmpty);
     });
+
+    test('ca cũ chỉ được gửi sau khi người dùng đồng ý chia sẻ cho AI', () async {
+      final old = PendingCase(ref: 'ca-cu', createdAt: DateTime.now(), fields: fields('ca-cu'), files: []);
+      await File('${dir.path}/queue.json').writeAsString(jsonEncode([old.toJson()]));
+      var calls = 0;
+      final (m, _) = await make((req) async {
+        calls++;
+        return _json(_diagnoseReply('ca-da-gui'));
+      });
+      addTearDown(m.dispose);
+      await m.trySend();
+      expect(calls, 0);
+      expect(m.items.single.hasAiConsent, isFalse);
+
+      await m.approveAiSharing(m.items.single);
+      expect(calls, 1);
+      expect(m.items, isEmpty);
+    });
+
+    test('dọn ca chờ khi xoá tài khoản bỏ cả ảnh và phản hồi đến muộn', () async {
+      final started = Completer<void>();
+      final response = Completer<http.Response>();
+      final (m, history) = await make((_) {
+        started.complete();
+        return response.future;
+      });
+      addTearDown(m.dispose);
+      await m.enqueue(fields('ca-cu'), [PickedImage(_jpg, 'a.jpg')]);
+      final sending = m.trySend();
+      await started.future;
+      await m.clearLocal();
+      response.complete(_json(_diagnoseReply('ca-da-gui')));
+      await sending;
+
+      expect(history.entries, isEmpty);
+      expect(m.items, isEmpty);
+      expect(dir.listSync().where((file) => file.path.endsWith('.jpg')), isEmpty);
+      expect(await File('${dir.path}/queue.json').readAsString(), '[]');
+    });
   });
 
   testWidgets('màn Chẩn đoán: chọn ao thì tự điền loài và thông tin ao; có ca chờ thì hiện dải báo', (tester) async {
@@ -199,8 +239,8 @@ void main() {
     final pending =
         PendingModel(api, history, directory: () async => Directory.systemTemp, retryEvery: const Duration(hours: 1));
     // Đưa thẳng ca chờ vào danh sách (phần ghi file đã có test riêng ở nhóm "hàng chờ khi mất mạng").
-    pending.items
-        .add(PendingCase(ref: 'c3cccccccc', createdAt: DateTime.now(), fields: {'phone': '0912345678'}, files: []));
+    pending.items.add(PendingCase(
+        ref: 'c3cccccccc', createdAt: DateTime.now(), fields: {'phone': '0912345678', 'aiConsent': '1'}, files: []));
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

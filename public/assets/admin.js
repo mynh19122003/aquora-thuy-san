@@ -267,6 +267,20 @@ let labCase = null;
 const labdlg = document.getElementById("labdlg");
 document.getElementById("labcancel").addEventListener("click", () => labdlg.close());
 document.getElementById("table").addEventListener("click", async (e) => {
+  const reportId = e.target.dataset?.aiReview;
+  if (reportId) {
+    e.target.disabled = true;
+    try {
+      const r = await api(`/api/admin/ai-reports/${encodeURIComponent(reportId)}/review`, { method: "PATCH" });
+      if (!r.ok) throw new Error("Không cập nhật được báo cáo.");
+      toast("Đã đánh dấu đã xem.");
+      if (tab === "ai-reports") load();
+    } catch {
+      e.target.disabled = false;
+      toast("Không cập nhật được báo cáo. Vui lòng thử lại.");
+    }
+    return;
+  }
   const id = e.target.dataset && e.target.dataset.lab;
   if (!id) return;
   if (!actor()) { toast("Nhập tên người thao tác trước (để ghi nhật ký)"); return; }
@@ -607,6 +621,20 @@ document.getElementById("gdform").addEventListener("submit", async (e) => {
 });
 
 const PANES = { overview: "overview", library: "lib", staff: "staff", nutrition: "nutri" };
+const reportKinds = { diagnosis: "Chẩn đoán", water: "Ảnh nước", nutrition: "Hỏi đáp dinh dưỡng" };
+const reportReasons = { unsafe: "Có thể gây hại", offensive: "Phản cảm", incorrect: "Sai hoặc gây hiểu lầm", other: "Lý do khác" };
+
+function renderAiReports(table, rows, time) {
+  table.innerHTML = `<thead><tr><th>Thời gian</th><th>Kết quả</th><th>Lý do</th><th>Nội dung AI</th><th>Trạng thái</th></tr></thead>
+    <tbody>${rows.length ? rows.map((r) => `<tr>
+      <td>${time(r.createdAt)}</td>
+      <td>${esc(reportKinds[r.kind] || r.kind)}<br><code>${esc(r.resultId)}</code></td>
+      <td>${esc(reportReasons[r.reason] || r.reason)}</td>
+      <td>${r.content ? `<details><summary>Xem nội dung</summary><pre style="white-space:pre-wrap;max-height:18rem;overflow:auto">${esc(JSON.stringify(r.content, null, 2))}</pre></details>` : "Kết quả đã xoá"}</td>
+      <td>${r.reviewedAt ? `Đã xem<br><span class="small muted">${time(r.reviewedAt)}</span>` : `<button class="chip" type="button" data-ai-review="${esc(r.id)}">Đánh dấu đã xem</button>`}</td>
+    </tr>`).join("") : '<tr><td colspan="5">Chưa có báo cáo AI.</td></tr>'}</tbody>`;
+}
+
 let pageLimit = 200;
 document.getElementById("more").addEventListener("click", () => { pageLimit += 200; load(); });
 async function load() {
@@ -625,10 +653,12 @@ async function load() {
   document.getElementById("aiusage").hidden = document.getElementById("aiacc").hidden = tab !== "dataset";
   if (tab === "dataset") renderAiUsage();
   if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
-  const paged = tab === "leads" || tab === "orders";
-  const r = await api(paged ? `/api/admin/${tab}?limit=${pageLimit}` : `/api/admin/${tab}`);
-  if (!r.ok) return;
+  const requestedTab = tab;
+  const paged = tab === "leads" || tab === "orders" || tab === "ai-reports";
+  const r = await api(paged ? `/api/admin/${requestedTab}?limit=${pageLimit}` : `/api/admin/${requestedTab}`);
+  if (!r.ok || tab !== requestedTab) return;
   const rows = await r.json();
+  if (tab !== requestedTab) return;
   // Ca và đơn chia trang: hiện nút "Tải thêm" khi còn bản ghi cũ hơn.
   const total = Number(r.headers.get("X-Total-Count") || rows.length);
   const more = document.getElementById("more");
@@ -637,6 +667,7 @@ async function load() {
   const t = document.getElementById("table");
   const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
   const time = (s) => new Date(s).toLocaleString("vi-VN");
+  if (tab === "ai-reports") { renderAiReports(t, rows, time); return; }
   if (tab === "knowledge") { renderKnowledge(t, rows, time); return; }
   if (tab === "dataset") { renderDataset(t, rows, time); renderAiAccuracy(); return; }
   if (tab === "leads") {

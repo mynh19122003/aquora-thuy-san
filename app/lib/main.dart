@@ -33,15 +33,29 @@ Widget buildApp(SharedPreferences prefs, {ApiClient? api, TokenVault? vault, Str
       ChangeNotifierProvider(create: (_) => HistoryModel(prefs)),
       ChangeNotifierProvider(create: (_) => SettingsModel(prefs)),
       ChangeNotifierProvider(create: (_) => PondModel(prefs)),
+      ChangeNotifierProvider(create: (c) => PendingModel(client, c.read<HistoryModel>())),
       // Không tạo lười: phiên đăng nhập phải được nạp vào ApiClient ngay khi mở app, nếu không ảnh gửi trước khi
       // có màn nào đọc AuthModel sẽ không gắn vào tài khoản (và "Ảnh của tôi" báo phiên hết hạn rồi đăng xuất nhầm).
-      ChangeNotifierProvider(lazy: false, create: (_) => AuthModel(prefs, client, vault: vault, token: token)),
+      ChangeNotifierProvider(
+        lazy: false,
+        create: (c) {
+          final pending = c.read<PendingModel>();
+          final auth = AuthModel(prefs, client, vault: vault, token: token, onAccountDeleted: () async {
+            await Future.wait([
+              c.read<PondModel>().clearLocal(),
+              c.read<HistoryModel>().clearLocal(),
+              c.read<ProfileModel>().clearLocal(),
+              pending.clearLocal(),
+            ]);
+          });
+          pending.init();
+          return auth;
+        },
+      ),
       // Tin mới từ chuyên gia (lời nhắn, kết quả xét nghiệm): hỏi máy chủ khi mở / quay lại app.
       ChangeNotifierProvider(lazy: false, create: (c) => CaseUpdatesModel(client, c.read<AuthModel>(), prefs)),
       // Nhắc việc trên máy (giờ cho ăn, đo nước, cân mẫu). Đặt lại lịch mỗi lần mở app.
       ChangeNotifierProvider(lazy: false, create: (_) => ReminderModel(prefs, LocalNotificationScheduler())..apply()),
-      // Ca chẩn đoán chờ gửi khi mất mạng (tự gửi lại khi có mạng).
-      ChangeNotifierProvider(lazy: false, create: (c) => PendingModel(client, c.read<HistoryModel>())..init()),
       // Đồng bộ ao, nhật ký, lịch sử với tài khoản (chạy nền khi đã đăng nhập).
       ChangeNotifierProvider(
         lazy: false,

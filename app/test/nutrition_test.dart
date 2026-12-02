@@ -348,6 +348,15 @@ void main() {
       await tester.enterText(find.byKey(const Key('ask-input')), 'Tôm 30 ngày cho ăn mấy cữ?');
       await tester.tap(find.byKey(const Key('ask-send')));
       await tester.pumpAndSettle();
+      expect(sent, isNull, reason: 'chờ người dùng đồng ý trước khi gửi');
+      await tester.tap(find.text('Để sau'));
+      await tester.pumpAndSettle();
+      expect(sent, isNull);
+      expect(find.text('Tôm 30 ngày cho ăn mấy cữ?'), findsWidgets);
+      await tester.tap(find.byKey(const Key('ask-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đồng ý gửi'));
+      await tester.pumpAndSettle();
       expect(sent!['species'], 'tom-the');
       expect(sent!['question'], 'Tôm 30 ngày cho ăn mấy cữ?');
       expect(find.text('Tôm 30 ngày cho ăn 4 cữ.'), findsOneWidget);
@@ -369,6 +378,8 @@ void main() {
       await _pump(tester, const NutritionScreen(initialTab: NutritionScreen.ask), api: api);
       await tester.enterText(find.byKey(const Key('ask-input')), 'Trộn vitamin C cho cá tra thế nào?');
       await tester.tap(find.byKey(const Key('ask-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đồng ý gửi'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Không kết nối được máy chủ'), findsOneWidget);
       await tester.ensureVisible(find.text('Thử lại'));

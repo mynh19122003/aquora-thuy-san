@@ -22,7 +22,8 @@
     <li>Các ca chẩn đoán, đánh giá nước đã gửi khi đăng nhập, cùng ảnh của các ca đó (kể cả ảnh đã đưa vào kho dữ liệu AI).</li>
     <li>Ao nuôi, nhật ký cho ăn, chi phí, lịch sử đã lưu vào tài khoản.</li>
   </ul>
-  <p class="muted small">Câu hỏi dinh dưỡng đã gửi được giữ lại nhưng bỏ liên kết với tài khoản. Bản sao lưu cũ tự xoá sau tối đa 30 ngày.</p>
+  <p class="muted small">Câu hỏi dinh dưỡng đã gửi được giữ lại sau khi bỏ liên kết với tài khoản. Bản sao lưu xoay vòng theo cấu hình máy chủ. Thời hạn mặc định là 14 ngày trên máy chủ và 60 ngày cho bản mã hoá ở kho ngoài.</p>
+  <p class="muted small">Khi xoá bằng ứng dụng, app cũng xoá ao nuôi, nhật ký, lịch sử, thông tin liên hệ và ca chờ gửi trên điện thoại đang dùng. Nếu xoá trên web, bạn có thể xoá dữ liệu ứng dụng trên điện thoại cũ trong Cài đặt của máy.</p>
 
   <form id="delform">
     <input id="dphone" type="tel" inputmode="tel" autocomplete="username" required placeholder="Số điện thoại của tài khoản">
@@ -31,7 +32,7 @@
     <button class="btn" id="dbtn" style="background:#9b3d33">Xoá tài khoản</button>
     <p class="small muted" id="dmsg" role="status"></p>
   </form>
-  <p class="small muted" style="margin-top:16px">Quên mật khẩu? Mở ứng dụng, chọn <b>Đăng nhập → Quên mật khẩu?</b> để lấy lại bằng mã gửi tới điện thoại, hoặc trong ứng dụng chọn <b>Liên hệ chuyên gia</b> (ghi rõ "xoá tài khoản" và số điện thoại); chúng tôi gọi xác minh rồi xoá trong vòng 15 ngày làm việc.</p>
+  <p class="small muted" style="margin-top:16px">Quên mật khẩu? Bạn có thể đặt lại trong ứng dụng qua <b>Đăng nhập → Quên mật khẩu?</b> hoặc <a href="/chinh-sach-rieng-tu.html#contact">yêu cầu xoá qua bộ phận hỗ trợ</a>. Ghi rõ yêu cầu xoá và số điện thoại tài khoản để chúng tôi xác minh.</p>
 </main>
 <footer id="site-footer"></footer>
 <script src="/assets/app.js"></script>

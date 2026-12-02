@@ -141,7 +141,7 @@ void dumpTexts(WidgetTester t, String where) {
 T read<T>(WidgetTester t) => Provider.of<T>(t.element(find.byType(MaterialApp)), listen: false);
 
 /// Gửi chẩn đoán bằng mô tả ở tab Chẩn đoán và đợi màn kết quả (AI thật).
-Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678'}) async {
+Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678', bool verifyDecline = false}) async {
   await goTab(t, 'Chẩn đoán');
   await tap(t, find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
   await enter(t, find.widgetWithText(TextFormField, 'Mô tả tình trạng'),
@@ -151,6 +151,14 @@ Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678'}) async
   await enter(t, phoneField.first, phone);
   await scrollTo(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
   await tap(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
+  await pumpUntil(t, find.text('Gửi dữ liệu cho AI?'));
+  if (verifyDecline) {
+    await tap(t, find.text('Để sau'));
+    expect(find.text('Kết quả chẩn đoán'), findsNothing);
+    await tap(t, find.widgetWithText(FilledButton, 'Chẩn đoán'));
+    await pumpUntil(t, find.text('Gửi dữ liệu cho AI?'));
+  }
+  await tap(t, find.text('Đồng ý gửi'));
   // AI thật mất 5–40 giây (có màn "Đang phân tích"); AI demo trả ngay nên màn chờ có thể chỉ chớp qua.
   await pumpUntil(t, find.text('Kết quả chẩn đoán'), seconds: 90);
 }
@@ -286,7 +294,7 @@ void main() {
 
   testWidgets('07 Chẩn đoán bằng mô tả (chưa đăng nhập): AI thật, Liên hệ chuyên gia gửi được', (t) async {
     await launchToHome(t);
-    await diagnoseByText(t);
+    await diagnoseByText(t, verifyDecline: true);
     final result = find.byType(DiagnosisResultScreen);
     expect(find.descendant(of: result, matching: find.textContaining('Độ tin cậy:')), findsOneWidget);
     expect(find.textContaining('chế độ thử'), findsNothing, reason: 'AI phải trả lời thật');

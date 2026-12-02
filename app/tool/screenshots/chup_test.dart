@@ -8,7 +8,9 @@ import 'dart:io';
 import 'package:aquora_app/data/api_client.dart';
 import 'package:aquora_app/main.dart';
 import 'package:aquora_app/ui/account_screens.dart';
+import 'package:aquora_app/ui/ai_report.dart';
 import 'package:aquora_app/ui/otp_screen.dart';
+import 'package:aquora_app/ui/permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +19,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Đường dẫn ảnh so với file test này; đọc file thì so với thư mục app/.
-const _out = '../../build/screenshots';
+const _play = bool.fromEnvironment('PLAY_SCREENSHOTS');
+const _out = _play ? '../../build/screenshots/play' : '../../build/screenshots';
 const _outFromApp = 'build/screenshots';
 
 /// Nạp font thật (Arimo của app, biểu tượng Material của Flutter) để ảnh có chữ thay vì ô vuông.
@@ -68,10 +71,12 @@ Future<void> _shot(WidgetTester t, String name) async {
 void main() {
   setUpAll(_loadFonts);
 
-  Future<void> start(WidgetTester t, {bool welcomed = true, Size size = const Size(390, 844)}) async {
+  Future<void> start(WidgetTester t,
+      {bool welcomed = true, Size size = _play ? const Size(360, 640) : const Size(390, 844)}) async {
     SharedPreferences.setMockInitialValues({'welcomed': welcomed});
-    t.view.physicalSize = size * 2;
-    t.view.devicePixelRatio = 2;
+    final scale = _play ? 3.0 : 2.0;
+    t.view.physicalSize = size * scale;
+    t.view.devicePixelRatio = scale;
     addTearDown(t.view.reset);
     await t.pumpWidget(buildApp(await SharedPreferences.getInstance(), api: _api()));
     await t.pumpAndSettle(const Duration(milliseconds: 100));
@@ -99,5 +104,28 @@ void main() {
     nav.push(
         MaterialPageRoute(builder: (_) => OtpScreen(phone: '0912345678', purpose: 'register', submit: (_) async {})));
     await _shot(t, '07-nhap-ma');
+  });
+
+  testWidgets('08 xin đồng ý gửi dữ liệu cho AI', (t) async {
+    await start(t, size: const Size(320, 568));
+    final context = t.element(find.byType(Navigator).first);
+    confirmAiSharing(context, 'ảnh và thông tin về tình trạng ao nuôi bạn cung cấp');
+    await _shot(t, '08-dong-y-gui-ai');
+    await t.tap(find.text('Để sau'));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('09 báo cáo nội dung AI', (t) async {
+    await start(t, size: const Size(320, 568));
+    final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(
+        builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('Kết quả chẩn đoán'), actions: const [
+                ReportAiButton(kind: 'diagnosis', resultId: '001122334455', iconOnly: true),
+              ]),
+            )));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Báo cáo nội dung AI'));
+    await _shot(t, '09-bao-cao-noi-dung-ai');
   });
 }

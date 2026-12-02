@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "db",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "db"
+      ],
+      "port": 27017
+    },
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "e2e",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "MONGODB_DB=aquora-e2e",
+        "AQUORA_UPLOAD_DIR=/private/tmp/claude-501/-Users-mac-development-aquora/616f8955-6356-43b2-ab18-4498964005e7/scratchpad/e2e-uploads",
+        "ADMIN_PASSWORD=e2e-thu-local",
+        "PORT=3200",
+        "GEMINI_API_KEY=",
+        "AI_PROVIDER=",
+        "ANTHROPIC_API_KEY=",
+        "OTP_FIXED_CODE=246810",
+        "node",
+        "server.js"
+      ],
+      "port": 3200
+    }
+  ]
+}

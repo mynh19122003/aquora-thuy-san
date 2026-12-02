@@ -3,12 +3,27 @@ import 'package:provider/provider.dart';
 
 import '../state/reminders.dart';
 import '../theme.dart';
+import 'permissions.dart';
 import 'widgets.dart';
 
 /// Nhắc việc: giờ cho ăn (nhiều cữ), đo nước mỗi ngày, cân mẫu mỗi tuần. Thông báo hiện trên điện thoại kể cả khi
 /// không mở app.
 class RemindersScreen extends StatelessWidget {
   const RemindersScreen({super.key});
+
+  static Future<bool> _confirmNotifications(BuildContext context) => confirmPermission(
+        context,
+        title: 'Bật thông báo nhắc việc?',
+        explanation: 'Tôm Cá Khoẻ sẽ nhắc giờ cho ăn, đo nước và cân mẫu theo lịch bạn đặt, kể cả khi app đang đóng.',
+      );
+
+  static Future<void> _toggle(
+      BuildContext context, ReminderModel model, bool enabled, void Function(ReminderModel) edit) async {
+    final askPermission = enabled && model.scheduler.supported && !await model.scheduler.hasPermission();
+    if (!context.mounted) return;
+    if (askPermission && !await _confirmNotifications(context)) return;
+    if (context.mounted) model.update(edit, askPermission: askPermission);
+  }
 
   static Future<ClockTime?> _pick(BuildContext context, ClockTime initial) async {
     final t = await showTimePicker(
@@ -31,11 +46,18 @@ class RemindersScreen extends StatelessWidget {
           const Notice(
               'Nhắc việc chỉ có trên điện thoại (Android, iPhone). Cài đặt ở đây sẽ dùng khi bạn mở app trên điện thoại.',
               tone: NoticeTone.warn)
-        else if (m.permissionDenied)
+        else if (m.permissionDenied && m.anyOn) ...[
           const Notice(
-              'Máy chưa cho Tôm Cá Khoẻ gửi thông báo. Vào Cài đặt của điện thoại → Thông báo → Tôm Cá Khoẻ để bật, rồi mở lại màn này.',
+              'Máy chưa cho Tôm Cá Khoẻ gửi thông báo. Bật quyền trong Cài đặt → Thông báo → Tôm Cá Khoẻ, rồi quay lại và bấm Kiểm tra lại quyền thông báo.',
               tone: NoticeTone.warn,
               icon: Icons.notifications_off_outlined),
+          TextButton(
+            onPressed: () async {
+              if (await _confirmNotifications(context) && context.mounted) await m.apply(askPermission: true);
+            },
+            child: const Text('Kiểm tra lại quyền thông báo'),
+          ),
+        ],
         SectionCard(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -45,7 +67,7 @@ class RemindersScreen extends StatelessWidget {
               title: const Text('Nhắc giờ cho ăn', style: TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${m.feedTimes.length} cữ mỗi ngày'),
               value: m.feedOn,
-              onChanged: (v) => m.update((x) => x.feedOn = v),
+              onChanged: (v) => _toggle(context, m, v, (x) => x.feedOn = v),
             ),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final t in m.feedTimes)
@@ -80,7 +102,7 @@ class RemindersScreen extends StatelessWidget {
             title: const Text('Nhắc đo nước mỗi ngày', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text('Lúc ${m.waterTime.label} · bấm để đổi giờ'),
             value: m.waterOn,
-            onChanged: (v) => m.update((x) => x.waterOn = v),
+            onChanged: (v) => _toggle(context, m, v, (x) => x.waterOn = v),
           ),
         ),
         Align(
@@ -104,7 +126,7 @@ class RemindersScreen extends StatelessWidget {
               title: const Text('Nhắc cân mẫu mỗi tuần', style: TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${ReminderModel.weekdays[m.weighDay - 1]} lúc ${m.weighTime.label}'),
               value: m.weighOn,
-              onChanged: (v) => m.update((x) => x.weighOn = v),
+              onChanged: (v) => _toggle(context, m, v, (x) => x.weighOn = v),
             ),
             Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               DropdownButton<int>(

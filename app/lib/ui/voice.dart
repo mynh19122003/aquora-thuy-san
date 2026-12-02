@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../theme.dart';
+import 'permissions.dart';
 import 'widgets.dart';
 
 /// Nút micro: nói triệu chứng, chữ được điền vào ô [controller] (nối thêm vào phần đã gõ).
@@ -20,7 +21,7 @@ class VoiceInputButton extends StatefulWidget {
 
 class _VoiceInputButtonState extends State<VoiceInputButton> {
   final _speech = SpeechToText();
-  bool _ready = false, _listening = false;
+  bool _ready = false, _listening = false, _starting = false;
   String _before = '';
 
   @override
@@ -38,6 +39,18 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
   Future<bool> _init() async {
     if (_ready) return true;
     try {
+      final permitted = await _speech.hasPermission;
+      if (!mounted) return false;
+      if (!permitted &&
+          !await confirmPermission(
+            context,
+            title: 'Dùng micro để nhập bằng giọng nói?',
+            explanation: 'Điện thoại sẽ chuyển lời bạn nói thành chữ và điền vào ô đang nhập. '
+                'Bạn vẫn có thể gõ bằng bàn phím.',
+          )) {
+        return false;
+      }
+      if (!mounted) return false;
       _ready = await _speech.initialize(
         onStatus: (s) {
           if ((s == 'done' || s == 'notListening') && mounted) setState(() => _listening = false);
@@ -53,23 +66,31 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
     } catch (_) {
       _ready = false;
     }
+    if (!_ready && mounted) {
+      showSnack(context, 'Chưa dùng được nhập giọng nói. Kiểm tra quyền micro và nhận dạng giọng nói trong Cài đặt.');
+    }
     return _ready;
   }
 
   Future<void> _toggle() async {
+    if (!mounted || _starting) return;
     if (_listening) {
       await _speech.stop();
-      setState(() => _listening = false);
+      if (mounted) setState(() => _listening = false);
       return;
     }
-    if (!await _init()) {
-      if (mounted) {
-        showSnack(context, 'Máy chưa cho dùng micro / nhận giọng nói. Mở Cài đặt để cấp quyền, hoặc gõ chữ.');
-      }
-      return;
+    _starting = true;
+    try {
+      if (await _init() && mounted) await _listen();
+    } finally {
+      _starting = false;
     }
+  }
+
+  Future<void> _listen() async {
     // Ưu tiên tiếng Việt nếu máy có; không có thì để máy tự chọn.
     final locales = await _speech.locales();
+    if (!mounted) return;
     final vi = locales.where((l) => l.localeId.toLowerCase().startsWith('vi')).firstOrNull;
     final text = widget.controller.text.trim();
     _before = text.isEmpty ? '' : '$text ';
@@ -83,6 +104,7 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
         pauseFor: const Duration(seconds: 5),
       ),
       onResult: (r) {
+        if (!mounted) return;
         widget.controller.text = '$_before${r.recognizedWords}';
         widget.controller.selection = TextSelection.collapsed(offset: widget.controller.text.length);
       },
