@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:aquora_app/data/api_client.dart';
 import 'package:aquora_app/data/models.dart';
 import 'package:aquora_app/state/app_state.dart';
+import 'package:aquora_app/state/reminders.dart';
 import 'package:aquora_app/theme.dart';
 import 'package:aquora_app/ui/account_screens.dart';
 import 'package:aquora_app/ui/otp_screen.dart';
@@ -31,6 +33,10 @@ Map<String, dynamic> _user({bool temp = false}) =>
 
 /// Máy chủ giả ghi lại các yêu cầu; mật khẩu đúng là "dung123" (hoặc "tam123" cho mật khẩu tạm).
 class _Server {
+  _Server({this.demoCode, this.confirmation});
+
+  final String? demoCode;
+  final Completer<void>? confirmation;
   final requests = <String>[];
   final bodies = <String, Map<String, dynamic>>{};
   late final client = MockClient((req) async {
@@ -40,10 +46,11 @@ class _Server {
     switch (req.url.path) {
       // OTP thử: mã đúng là 123456.
       case '/api/auth/otp':
-        return _json({'ok': true, 'resendIn': 60, 'expiresIn': 300});
+        return _json({'ok': true, 'resendIn': 60, 'expiresIn': 300, if (demoCode != null) 'demoCode': demoCode});
       case '/api/auth/register':
       case '/api/auth/reset':
         if (body['otp'] != '123456') return _json({'error': 'Mã không đúng. Còn 4 lần thử.', 'otp': true}, 400);
+        await confirmation?.future;
         return _json({'token': _token, 'user': _user()});
       case '/api/auth/login':
         if (body['password'] == 'tam123') return _json({'token': _token, 'user': _user(temp: true)});
@@ -64,6 +71,13 @@ class _Server {
   });
 }
 
+class _FakeDemoOtpNotifier implements DemoOtpNotifier {
+  final codes = <String>[];
+
+  @override
+  Future<void> showDemoOtp(String code) async => codes.add(code);
+}
+
 Future<(SharedPreferences, ApiClient)> _setup(_Server server, {bool loggedIn = false}) async {
   SharedPreferences.setMockInitialValues({
     if (loggedIn) 'auth.token': _token,
@@ -73,13 +87,14 @@ Future<(SharedPreferences, ApiClient)> _setup(_Server server, {bool loggedIn = f
 }
 
 Future<void> _pump(WidgetTester tester, Widget home, SharedPreferences prefs, ApiClient api,
-    {Size size = const Size(390, 844), double scale = 1}) async {
+    {Size size = const Size(390, 844), double scale = 1, DemoOtpNotifier? notifications}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: api),
+      if (notifications != null) Provider<DemoOtpNotifier>.value(value: notifications),
       ChangeNotifierProvider<CatalogModel>(create: (_) => _FakeCatalog(api)),
       ChangeNotifierProvider(create: (_) => NavModel()),
       ChangeNotifierProvider(create: (_) => CartModel(prefs)),
@@ -102,6 +117,49 @@ AuthModel _auth(WidgetTester t) => t.element(find.byType(Scaffold).first).read<A
 
 void main() {
   group('mã OTP', () {
+    testWidgets('đăng ký giả lập: hiện thông báo, tự điền 6 số và xác nhận', (tester) async {
+      final confirmation = Completer<void>();
+      final server = _Server(demoCode: '123456', confirmation: confirmation);
+      final notifications = _FakeDemoOtpNotifier();
+      final (prefs, api) = await _setup(server);
+      await _pump(tester, const AuthScreen(startWithRegister: true), prefs, api, notifications: notifications);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại *'), '0912345678');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Mật khẩu *'), 'matkhau1');
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng ký'));
+      await tester.pump();
+      expect(notifications.codes, ['123456']);
+      expect(server.requests, isNot(contains('/api/auth/register')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<TextField>(find.byKey(const Key('otp-code'))).controller!.text, '123456');
+      expect(find.text('Chế độ thử nghiệm: mã đã được điền tự động.'), findsOneWidget);
+      expect(server.bodies['/api/auth/register']!['otp'], '123456');
+      confirmation.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(OtpScreen), findsNothing);
+      expect(tester.element(find.byType(MaterialApp)).read<AuthModel>().loggedIn, isTrue);
+    });
+
+    testWidgets('gửi lại mã giả lập tự điền ngay cả khi không có thông báo', (tester) async {
+      final server = _Server(demoCode: '123456');
+      final (prefs, api) = await _setup(server);
+      String? submitted;
+      await _pump(
+          tester,
+          OtpScreen(
+            phone: '0912345678',
+            purpose: 'reset',
+            resendIn: 0,
+            submit: (code) async => submitted = code,
+          ),
+          prefs,
+          api);
+      await tester.tap(find.widgetWithText(TextButton, 'Gửi lại mã'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(submitted, '123456');
+      expect(server.bodies['/api/auth/otp']!['purpose'], 'reset');
+    });
+
     testWidgets('đăng ký: gửi mã tới số điện thoại, mã sai báo dưới ô, mã đúng thì vào tài khoản', (tester) async {
       final server = _Server();
       final (prefs, api) = await _setup(server);
@@ -178,13 +236,15 @@ void main() {
     });
   });
 
-  testWidgets('đăng nhập tài khoản khác số đang lưu trên máy: hồ sơ đổi theo tài khoản, không hiện số cũ', (tester) async {
+  testWidgets('đăng nhập tài khoản khác số đang lưu trên máy: hồ sơ đổi theo tài khoản, không hiện số cũ',
+      (tester) async {
     final server = _Server();
     final (prefs, api) = await _setup(server);
     await prefs.setString('profile.phone', '0987000111');
     await prefs.setString('profile.name', 'Người cũ');
     await _pump(tester, const AuthScreen(), prefs, api);
-    expect(find.widgetWithText(TextFormField, '987000111'), findsOneWidget, reason: 'điền sẵn số trên máy, dạng sau +84');
+    expect(find.widgetWithText(TextFormField, '987000111'), findsOneWidget,
+        reason: 'điền sẵn số trên máy, dạng sau +84');
     await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại *'), '0912345678');
     await tester.enterText(find.widgetWithText(TextFormField, 'Mật khẩu *'), 'dung123');
     await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));

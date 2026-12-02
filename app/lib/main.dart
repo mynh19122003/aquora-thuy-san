@@ -23,6 +23,7 @@ Future<void> main() async {
 /// Dựng toàn bộ app (các model dùng chung + MaterialApp). Tách riêng để test tích hợp dựng lại app với cùng dữ liệu lưu.
 Widget buildApp(SharedPreferences prefs, {ApiClient? api, TokenVault? vault, String? token}) {
   final client = api ?? ApiClient();
+  final notifications = LocalNotificationScheduler();
   return MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: client),
@@ -55,7 +56,8 @@ Widget buildApp(SharedPreferences prefs, {ApiClient? api, TokenVault? vault, Str
       // Tin mới từ chuyên gia (lời nhắn, kết quả xét nghiệm): hỏi máy chủ khi mở / quay lại app.
       ChangeNotifierProvider(lazy: false, create: (c) => CaseUpdatesModel(client, c.read<AuthModel>(), prefs)),
       // Nhắc việc trên máy (giờ cho ăn, đo nước, cân mẫu). Đặt lại lịch mỗi lần mở app.
-      ChangeNotifierProvider(lazy: false, create: (_) => ReminderModel(prefs, LocalNotificationScheduler())..apply()),
+      Provider<DemoOtpNotifier>.value(value: notifications),
+      ChangeNotifierProvider(lazy: false, create: (_) => ReminderModel(prefs, notifications)..apply()),
       // Đồng bộ ao, nhật ký, lịch sử với tài khoản (chạy nền khi đã đăng nhập).
       ChangeNotifierProvider(
         lazy: false,

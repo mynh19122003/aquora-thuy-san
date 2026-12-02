@@ -3,6 +3,7 @@
 // Cách gửi chọn bằng OTP_PROVIDER:
 //   - "log" (mặc định, CHẾ ĐỘ THỬ): không gửi tin thật, in mã ra nhật ký máy chủ. Dùng khi chưa có dịch vụ gửi tin.
 //     OTP_FIXED_CODE=6 số: dùng mã cố định này (chỉ cho test tự động, bị bỏ qua khi NODE_ENV=production).
+//   - "demo": in mã và trả mã cho app tự điền. Chỉ dùng cho tài khoản thử nội bộ.
 //   - "zalo", "sms": chỗ gắn dịch vụ thật (Zalo ZNS, SMS). Chưa cấu hình thì báo lỗi, không âm thầm bỏ qua.
 //
 // Lưu trong kho (kind "otp"), id là mã băm của mục đích + số điện thoại, chỉ lưu mã băm của OTP. Mỗi mã dùng
@@ -50,12 +51,11 @@ export const toE164 = (phone) => "+84" + String(phone).replace(/^0/, "");
 export const smsText = (code) => `Tom Ca Khoe: ma xac minh cua ban la ${code}. Ma dung trong 5 phut. Khong chia se ma nay cho bat ky ai.`;
 
 /** Gửi mã tới số điện thoại theo OTP_PROVIDER. */
-async function deliver(phone, code, purpose) {
-  const provider = otpProvider();
-  if (provider === "log") {
-    lastTestCodes.set(`${purpose}:${phone}`, code);
+async function deliver(phone, code, purpose, provider) {
+  if (provider === "log" || provider === "demo") {
+    if (process.env.NODE_TEST_CONTEXT) lastTestCodes.set(`${purpose}:${phone}`, code);
     if (!process.env.NODE_TEST_CONTEXT)
-      console.log(`[OTP thử] ${toE164(phone)} · ${PURPOSE_TEXT[purpose]} · mã ${code} (chưa gửi tin thật, OTP_PROVIDER=log)`);
+      console.log(`[OTP thử] ${toE164(phone)} · ${PURPOSE_TEXT[purpose]} · mã ${code} (chưa gửi tin thật, OTP_PROVIDER=${provider})`);
     return;
   }
   // Chỗ gắn Zalo ZNS / SMS khi có tài khoản dịch vụ: gửi tới toE164(phone), nội dung smsText(code).
@@ -63,7 +63,7 @@ async function deliver(phone, code, purpose) {
 }
 
 /**
- * Tạo và gửi mã mới. Trả { resendIn, expiresIn } (giây) hoặc { error, status, retryAfter }.
+ * Tạo và gửi mã mới. Trả { resendIn, expiresIn, demoCode? } hoặc { error, status, retryAfter }.
  */
 export async function sendOtp(phone, purpose, now = Date.now()) {
   const id = otpId(purpose, phone);
@@ -83,7 +83,10 @@ export async function sendOtp(phone, purpose, now = Date.now()) {
     };
   }
   const code = fixedTestCode() || String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+  const provider = otpProvider();
+  const demo = provider === "demo";
   const rec = {
+    demo,
     codeHash: sha256(`${id}:${code}`),
     sentAt: now,
     codeExpiresAt: now + OTP_TTL_MS,
@@ -94,13 +97,13 @@ export async function sendOtp(phone, purpose, now = Date.now()) {
     expiresAt: new Date(Math.max(now + OTP_TTL_MS, dayStart + DAY_MS)).toISOString(),
   };
   try {
-    await deliver(phone, code, purpose);
+    await deliver(phone, code, purpose, provider);
   } catch (e) {
     return { error: e.message, status: e.status || 502 };
   }
   const found = await store.update("otp", id, (x) => Object.assign(x, rec));
   if (!found) await store.add("otp", { id, createdAt: new Date(now).toISOString(), ...rec }).catch(() => store.update("otp", id, (x) => Object.assign(x, rec)));
-  return { resendIn: RESEND_MS / 1000, expiresIn: OTP_TTL_MS / 1000 };
+  return { resendIn: RESEND_MS / 1000, expiresIn: OTP_TTL_MS / 1000, ...(demo ? { demoCode: code } : {}) };
 }
 
 /**
@@ -113,7 +116,8 @@ export async function verifyOtp(phone, purpose, code, now = Date.now()) {
   let rec = null, status = "ok";
   const found = await store.update("otp", id, (x) => {
     rec = { ...x };
-    if (!x.codeHash || now > x.codeExpiresAt) return void (status = "expired");
+    if (!x.codeHash || now > x.codeExpiresAt || (x.demo && otpProvider() !== "demo"))
+      return void (status = "expired");
     if ((x.tries || 0) >= MAX_TRIES) return void (status = "locked");
     status = "ok";
     x.tries = (x.tries || 0) + 1;
@@ -134,5 +138,5 @@ export async function verifyOtp(phone, purpose, code, now = Date.now()) {
     consumed = x.codeHash === rec.codeHash;
     if (consumed) Object.assign(x, { codeHash: null, tries: 0 });
   });
-  return consumed ? { ok: true } : { error: "Mã đã được dùng. Vui lòng bấm Gửi lại mã." };
+  return consumed ? { ok: true, ...(rec.demo ? { demo: true } : {}) } : { error: "Mã đã được dùng. Vui lòng bấm Gửi lại mã." };
 }

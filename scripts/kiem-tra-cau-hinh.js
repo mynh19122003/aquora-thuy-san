@@ -22,8 +22,10 @@ need("ACME_EMAIL", "email nhận thông báo chứng chỉ HTTPS");
 if (/example\.com/.test(env.ACME_EMAIL || "")) errors.push("ACME_EMAIL vẫn là giá trị mẫu");
 for (const k of ["MONGO_ROOT_PASSWORD", "MONGO_APP_PASSWORD", "ADMIN_PASSWORD"]) { need(k, "mật khẩu"); strong(k); }
 need("GEMINI_API_KEY", "khoá Gemini để AI chẩn đoán (trống thì app chạy chế độ thử, kết quả không thật)");
-if ((env.OTP_PROVIDER || "log") === "log")
+const otp = (env.OTP_PROVIDER || "log").trim().toLowerCase();
+if (otp === "log")
   errors.push("OTP_PROVIDER=log (chế độ thử): người dùng sẽ KHÔNG nhận được mã khi đăng ký / quên mật khẩu");
+if (otp === "demo") errors.push("OTP_PROVIDER=demo chỉ dùng để test nội bộ, phải đổi trước khi chạy thật");
 if (env.OTP_FIXED_CODE) errors.push("OTP_FIXED_CODE chỉ dùng để test, phải xoá");
 if (!env.CONTACT_HOTLINE && !env.CONTACT_ZALO) warns.push("Chưa có CONTACT_HOTLINE / CONTACT_ZALO: app không hiện số gọi chuyên gia");
 if (!env.LAB_ADDRESS) warns.push("Chưa có LAB_ADDRESS: hướng dẫn gửi mẫu xét nghiệm không có địa chỉ");

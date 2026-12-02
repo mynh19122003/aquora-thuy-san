@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../config.dart';
+
 /// Giờ trong ngày (giờ Việt Nam).
 class ClockTime {
   const ClockTime(this.hour, this.minute);
@@ -44,8 +46,12 @@ abstract class ReminderScheduler {
   Future<void> weekly(int id, String title, String body, int weekday, ClockTime at);
 }
 
+abstract class DemoOtpNotifier {
+  Future<void> showDemoOtp(String code);
+}
+
 /// Lên lịch bằng flutter_local_notifications, theo giờ Việt Nam (Asia/Ho_Chi_Minh).
-class LocalNotificationScheduler implements ReminderScheduler {
+class LocalNotificationScheduler implements ReminderScheduler, DemoOtpNotifier {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
@@ -101,6 +107,21 @@ class LocalNotificationScheduler implements ReminderScheduler {
             .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
             ?.requestPermissions(alert: true, sound: true) ??
         false;
+  }
+
+  @override
+  Future<void> showDemoOtp(String code) async {
+    if (!supported || !(await hasPermission() || await requestPermission())) return;
+    await _plugin.show(
+      id: 1,
+      title: appName,
+      body: 'Mã xác minh của bạn là $code (thử nghiệm, dùng trong 5 phút).',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails('ma-xac-minh', 'Mã xác minh',
+            importance: Importance.high, priority: Priority.high, visibility: NotificationVisibility.private),
+        iOS: DarwinNotificationDetails(),
+      ),
+    );
   }
 
   @override

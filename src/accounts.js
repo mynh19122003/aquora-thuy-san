@@ -118,7 +118,7 @@ async function newSession(userId) {
   return token;
 }
 
-export async function register({ phone: rawPhone, password, name }) {
+export async function register({ phone: rawPhone, password, name, demo = false }) {
   const phone = normalizePhone(rawPhone);
   if (!PHONE_RE.test(phone)) return { error: "Số điện thoại không hợp lệ." };
   if (typeof password !== "string" || password.length < 6) return { error: "Mật khẩu cần ít nhất 6 ký tự." };
@@ -130,6 +130,7 @@ export async function register({ phone: rawPhone, password, name }) {
     phone,
     name: String(name || "").trim().slice(0, 100),
     passHash: await hashPassword(password),
+    ...(demo ? { demo: true } : {}),
   };
   await store.add("users", user);
   return { token: await newSession(user.id), user: publicUser(user) };
@@ -190,10 +191,11 @@ export async function setPassword({ phone: rawPhone, password, name }) {
  * Quên mật khẩu: tự đặt mật khẩu mới sau khi đã xác minh mã OTP gửi tới số điện thoại (route kiểm mã trước khi gọi).
  * Huỷ mọi phiên cũ, bỏ cờ mật khẩu tạm. Tài khoản quản trị cần mật khẩu từ 8 ký tự.
  */
-export async function resetPasswordByPhone(rawPhone, password) {
+export async function resetPasswordByPhone(rawPhone, password, { demo = false } = {}) {
   const phone = normalizePhone(rawPhone);
   const u = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
   if (!u) return { error: "Số này chưa có tài khoản." };
+  if (demo && (!u.demo || ROLES[u.role])) return { error: "Tài khoản này không hỗ trợ đặt lại mật khẩu bằng mã giả lập." };
   const bad = adminPasswordError(password, ROLES[u.role] ? ADMIN_MIN : USER_MIN);
   if (bad) return { error: bad };
   const patch = { mustChangePassword: false };
@@ -203,6 +205,11 @@ export async function resetPasswordByPhone(rawPhone, password) {
 
 /** Số đã có tài khoản chưa (dùng trước khi gửi mã đăng ký / quên mật khẩu). */
 export const phoneRegistered = async (rawPhone) => Boolean(await findUserByPhone(normalizePhone(rawPhone)));
+
+export async function isDemoAccount(phone) {
+  const u = await findUserByPhone(phone);
+  return u?.demo === true && !ROLES[u.role];
+}
 
 const findUserById = (id) => store.get("users", String(id));
 
@@ -301,6 +308,7 @@ export async function setRole(rawPhone, role, by = "") {
   const u = PHONE_RE.test(phone) ? await findUserByPhone(phone) : null;
   if (!u) return { error: "Số này chưa có tài khoản. Người đó cần đăng ký trước (trong app hoặc ở trang này)." };
   if (u.role === "owner" && role !== "owner") return { error: "Không thể thu hồi quyền của quản trị chính." };
+  if (role && u.demo) return { error: "Tài khoản tạo bằng OTP giả lập không thể được cấp quyền quản trị." };
   await store.update("users", u.id, (x) => {
     if (role) x.role = role;
     else delete x.role;

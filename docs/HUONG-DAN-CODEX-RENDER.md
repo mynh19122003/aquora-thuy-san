@@ -18,7 +18,7 @@
     Gói Free có 750 giờ chạy/tháng — đủ chạy liên tục một dịch vụ.
   - Render Free: RAM 512 MB, CPU yếu → chẩn đoán có ảnh chậm hơn VPS. Đủ cho 5 người.
   - Atlas M0: 512 MB tổng cho dữ liệu + ảnh (mỗi ảnh ~200–400 KB → khoảng 1.000–2.000 ảnh).
-  - OTP chưa gửi tin thật → mã đọc trong nhật ký Render (bước 7).
+  - OTP giả lập hiện mã trên điện thoại và tự điền trong app khi dùng số thử (bước 7).
   - Chỉ để **test nội bộ**, không cho khách thật. Bản chính thức: VPS theo `docs/HUONG-DAN-CODEX-VPS.md`.
   - Chưa xác nhận được từ nguồn chính thức rằng Render **không đòi thẻ** cho gói Free; nếu lúc đăng ký Render đòi thẻ thì
     dừng lại, báo chủ dự án (phương án thay thế: `docs/HUONG-DAN-TEST-NOI-BO-VERCEL.md`, lưu ý điều khoản phi thương mại
@@ -98,7 +98,7 @@ nào đã xong.
 | `ADMIN_PASSWORD` | chuỗi ngẫu nhiên ≥ 16 ký tự | Chủ dự án tự tạo (`openssl rand -base64 24`), lưu lại; dùng một lần để thiết lập quản trị |
 | `AI_PROVIDER` | `gemini` | |
 | `GEMINI_API_KEY` | khoá Gemini | Bí mật. Không có thì AI chạy demo (kết quả giả) |
-| `OTP_PROVIDER` | `log` | Chưa có dịch vụ gửi tin (bước 7) |
+| `OTP_PROVIDER`, `OTP_DEMO_PHONES` | `demo`, danh sách số thử | Chỉ dùng nội bộ (bước 7) |
 | `FEATURE_SHOP` | `false` | |
 | `CONTACT_HOTLINE`, `CONTACT_ZALO`, `CONTACT_EMAIL`, `LAB_ADDRESS` | thông tin của nhóm | Hiện trong app |
 
@@ -118,7 +118,7 @@ Thay `<URL>` bằng địa chỉ Render (vd `tomcakhoe.onrender.com`):
 curl -s https://<URL>/api/health
 ```
 
-Phải trả `"ok":true,"storage":"mongodb"`, `"ai":true` (nếu có khoá Gemini), `"otp":"log"`.
+Phải trả `"ok":true,"storage":"mongodb"`, `"ai":true` (nếu có khoá Gemini), `"otp":"demo"` sau khi bật chế độ thử.
 
 ```bash
 curl -s https://<URL>/api/catalog | head -c 300
@@ -163,14 +163,16 @@ Không làm bước này thì sau 15 phút không ai dùng, Render cho máy ch�
 
 ## 7. Đăng ký tài khoản khi chưa có dịch vụ gửi OTP
 
-`OTP_PROVIDER=log`: máy chủ không gửi tin mà in mã ra nhật ký.
+1. Trong Render, chọn dịch vụ **tomcakhoe → Environment**. Đặt `OTP_PROVIDER=demo` và
+   `OTP_DEMO_PHONES` là danh sách số dành riêng cho đợt thử, cách nhau bằng dấu phẩy. Dùng số thử chưa có tài khoản.
+2. Chọn **Save, rebuild, and deploy**. Khi bản triển khai ở trạng thái **Live**, kiểm tra `/api/health` có `"otp":"demo"`
+   và **Logs** có cảnh báo chế độ giả lập.
+3. Người test bấm **Đăng ký** hoặc **Quên mật khẩu** với tài khoản tạo trong đợt thử. App hiện thông báo nếu được cấp
+   quyền, tự điền 6 số và xác nhận. Mã dùng trong 5 phút, gửi lại sau 60 giây, tối đa 5 mã/ngày/số cho mỗi mục đích.
 
-1. Người test bấm **Đăng ký** → app sang màn nhập 6 ô mã.
-2. Chủ dự án mở Render → dịch vụ → **Logs** → ô tìm kiếm gõ `OTP thử` → dòng
-   `[OTP thử] +84912345678 · đăng ký tài khoản · mã 123456`.
-3. Gửi mã cho người test (hạn 5 phút; gửi lại sau 60 giây; tối đa 5 mã/ngày/số).
-
-Quên mật khẩu: kỹ thuật viên đặt mật khẩu tạm trên trang quản trị, người dùng đăng nhập rồi app bắt đổi.
+Chế độ này không xác minh quyền sở hữu số thử. Chỉ dùng dữ liệu thử và tắt `demo` trước khi có người dùng thật.
+Tài khoản tạo bằng OTP giả lập không được cấp quyền quản trị. Tài khoản có từ trước cần dùng quy trình đặt lại mật khẩu
+hiện hành qua trang quản trị. Với `OTP_PROVIDER=log`, chủ dự án lấy mã từ dòng `OTP thử` trong **Logs**.
 
 ---
 
@@ -179,7 +181,7 @@ Quên mật khẩu: kỹ thuật viên đặt mật khẩu tạm trên trang qu�
 Gửi kèm APK; nhờ ghi lỗi (ảnh chụp màn hình + giờ):
 
 1. Mở app lần đầu → Bắt đầu.
-2. Đăng ký (mã OTP nhận từ chủ dự án).
+2. Đăng ký bằng số thử được cấu hình (app tự điền mã OTP).
 3. Chẩn đoán: chụp 1–4 ảnh / mô tả / "Nói triệu chứng" → xem kết quả.
 4. Nước ao: nhập pH, oxy… → đánh giá; thử chụp ảnh nước.
 5. Dinh dưỡng: tạo ao, tính lượng ăn, ghi cho ăn, biểu đồ.
@@ -200,7 +202,7 @@ Gửi kèm APK; nhờ ghi lỗi (ảnh chụp màn hình + giờ):
 | App báo "Chưa kết nối được máy chủ" lúc mới mở | Render đang ngủ | Làm bước 6; chờ ~1 phút rồi "Thử lại" |
 | Ảnh mất sau khi Render khởi động lại | Thiếu `IMAGE_STORE=mongo` | Thêm biến, triển khai lại |
 | Health check thất bại, Render không chuyển Live | Sai Health Check Path hoặc máy chủ lỗi lúc khởi động | Path là `/api/health`; đọc Logs |
-| Không nhận được mã OTP | Đúng thiết kế | Bước 7 |
+| Số điện thoại chưa được bật chế độ thử nghiệm | Thiếu số trong `OTP_DEMO_PHONES` | Bước 7 |
 | Atlas báo đầy 512 MB | Ảnh tích luỹ | Xoá ca test cũ trên trang quản trị; hoặc lên VPS |
 | Render đòi thẻ khi đăng ký | Chính sách Render thay đổi | Dừng, báo chủ dự án |
 

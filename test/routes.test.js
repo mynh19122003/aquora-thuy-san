@@ -62,6 +62,19 @@ test("công khai: health, catalog, trang tĩnh", async () => {
   assert.equal((await call("GET", "/api/media/khong-co.jpg")).status, 404);
 });
 
+test("health cho biết khi OTP đang chạy chế độ giả lập", async () => {
+  const prior = process.env.OTP_PROVIDER;
+  process.env.OTP_PROVIDER = "demo";
+  try {
+    const h = await call("GET", "/api/health");
+    assert.equal(h.status, 200);
+    assert.equal(h.d.otp, "demo");
+  } finally {
+    if (prior === undefined) delete process.env.OTP_PROVIDER;
+    else process.env.OTP_PROVIDER = prior;
+  }
+});
+
 test("đăng ký, chẩn đoán có ảnh khi đăng nhập, xem ca và ảnh của mình", async () => {
   const reg = await registerUser({ phone: "0977000111", password: "nguoinuoi1", name: "Anh Ba" });
   assert.equal(reg.status, 200);

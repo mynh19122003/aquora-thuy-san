@@ -8,6 +8,7 @@ import 'package:smart_auth/smart_auth.dart';
 
 import '../data/api_client.dart';
 import '../state/app_state.dart';
+import '../state/reminders.dart';
 import '../theme.dart';
 import 'expert.dart';
 import 'widgets.dart';
@@ -27,6 +28,7 @@ class OtpScreen extends StatefulWidget {
     required this.purpose,
     required this.submit,
     this.resendIn = 60,
+    this.demoCode,
   });
 
   final String phone;
@@ -35,6 +37,7 @@ class OtpScreen extends StatefulWidget {
   final String purpose;
   final Future<void> Function(String code) submit;
   final int resendIn;
+  final String? demoCode;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -47,23 +50,51 @@ class _OtpScreenState extends State<OtpScreen> {
   bool _busy = false;
   late int _wait = widget.resendIn;
   Timer? _timer;
+  Timer? _demoTimer;
+  late bool _demo = widget.demoCode != null;
+  bool _demoFilled = false;
+  bool _usedSms = false;
 
   @override
   void initState() {
     super.initState();
     _startCountdown();
-    _listenSms();
+    _receiveCode(widget.demoCode);
+  }
+
+  void _receiveCode(String? demoCode) {
+    _demoTimer?.cancel();
+    if (demoCode == null) {
+      unawaited(_listenSms());
+      return;
+    }
+    unawaited(_showDemoNotification(demoCode));
+    _demoTimer = Timer(const Duration(seconds: 1), () {
+      if (!mounted || _busy || ModalRoute.of(context)?.isCurrent == false || _code.text.isNotEmpty) return;
+      _code.text = demoCode;
+      setState(() => _demoFilled = true);
+      unawaited(_confirm());
+    });
+  }
+
+  Future<void> _showDemoNotification(String code) async {
+    try {
+      await context.read<DemoOtpNotifier?>()?.showDemoOtp(code);
+    } on Exception {
+      // Quyền hoặc dịch vụ thông báo có thể không khả dụng. App vẫn tự điền mã.
+    }
   }
 
   /// Android: chờ tin SMS chứa mã (SMS User Consent API của Google). Điện thoại hỏi "Cho phép Tôm Cá Khoẻ đọc tin nhắn này?",
   /// bấm Cho phép thì mã tự điền và tự gửi. Không cần quyền đọc SMS. iPhone tự gợi ý mã trên bàn phím (oneTimeCode).
   Future<void> _listenSms() async {
     if (!Platform.isAndroid) return;
+    _usedSms = true;
     final r = await SmartAuth.instance.getSmsWithUserConsentApi(matcher: r'(?<!\d)\d{6}(?!\d)');
     final code = r.data?.code;
-    if (!mounted || code == null || _busy) return;
+    if (!mounted || code == null || _busy || _demo) return;
     _code.text = code;
-    _confirm();
+    unawaited(_confirm());
   }
 
   void _startCountdown() {
@@ -78,7 +109,8 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    if (Platform.isAndroid) SmartAuth.instance.removeUserConsentApiListener();
+    _demoTimer?.cancel();
+    if (_usedSms) SmartAuth.instance.removeUserConsentApiListener();
     _code.dispose();
     _focus.dispose();
     super.dispose();
@@ -111,16 +143,18 @@ class _OtpScreenState extends State<OtpScreen> {
   Future<void> _resend() async {
     setState(() => _busy = true);
     try {
-      final wait = await context.read<ApiClient>().requestOtp(phone: widget.phone, purpose: widget.purpose);
+      final otp = await context.read<ApiClient>().requestOtp(phone: widget.phone, purpose: widget.purpose);
       if (!mounted) return;
       _code.clear();
       setState(() {
         _error = null;
-        _wait = wait;
+        _wait = otp.resendIn;
+        _demo = otp.demoCode != null;
+        _demoFilled = false;
       });
       _startCountdown();
-      _listenSms();
-      showSnack(context, 'Đã gửi mã mới tới ${prettyPhone(widget.phone)}');
+      _receiveCode(otp.demoCode);
+      if (!_demo) showSnack(context, 'Đã gửi mã mới tới ${prettyPhone(widget.phone)}');
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } finally {
@@ -134,7 +168,7 @@ class _OtpScreenState extends State<OtpScreen> {
         body: PageList(maxWidth: 520, children: [
           Text.rich(
             TextSpan(children: [
-              const TextSpan(text: 'Mã 6 số đã gửi tới '),
+              TextSpan(text: _demo ? 'Mã xác minh thử nghiệm cho ' : 'Mã 6 số đã gửi tới '),
               TextSpan(text: prettyPhone(widget.phone), style: const TextStyle(fontWeight: FontWeight.w700)),
               const TextSpan(text: '. Mã dùng được 5 phút.'),
             ]),
@@ -147,11 +181,17 @@ class _OtpScreenState extends State<OtpScreen> {
                 controller: _code,
                 focusNode: _focus,
                 error: _error,
+                autofocus: !_demo,
                 onChanged: (v) {
                   if (_error != null) setState(() => _error = null);
                   if (v.length == 6 && !_busy) _confirm(); // đủ 6 số thì tự gửi, đỡ một lần bấm
                 },
               ),
+              if (_demoFilled)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Chế độ thử nghiệm: mã đã được điền tự động.'),
+                ),
               const SizedBox(height: 16),
               FilledButton(onPressed: _busy ? null : _confirm, child: Text(_busy ? 'Đang kiểm tra…' : 'Xác nhận')),
               const SizedBox(height: 4),
@@ -181,12 +221,20 @@ class _OtpScreenState extends State<OtpScreen> {
 /// 6 ô mã riêng. Phía trên là MỘT ô nhập trong suốt phủ cả hàng (một ô thật để dán mã, để iPhone tự gợi ý mã từ SMS
 /// và Android tự điền vẫn chạy); 6 ô chỉ để hiện từng số. Chạm vào đâu cũng mở bàn phím số.
 class OtpBoxes extends StatelessWidget {
-  const OtpBoxes({super.key, required this.controller, required this.focusNode, this.error, this.onChanged});
+  const OtpBoxes({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    this.error,
+    this.onChanged,
+    this.autofocus = true,
+  });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final String? error;
   final ValueChanged<String>? onChanged;
+  final bool autofocus;
 
   static const length = 6;
 
@@ -216,7 +264,7 @@ class OtpBoxes extends StatelessWidget {
                   key: const Key('otp-code'),
                   controller: controller,
                   focusNode: focusNode,
-                  autofocus: true,
+                  autofocus: autofocus,
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.oneTimeCode],
@@ -290,7 +338,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _busy = true);
     final phone = normalizePhone(_phone.text);
     try {
-      final wait = await context.read<ApiClient>().requestOtp(phone: phone, purpose: 'reset');
+      final otp = await context.read<ApiClient>().requestOtp(phone: phone, purpose: 'reset');
       if (!mounted) return;
       final auth = context.read<AuthModel>();
       final password = _next.text;
@@ -298,7 +346,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         builder: (_) => OtpScreen(
           phone: phone,
           purpose: 'reset',
-          resendIn: wait,
+          resendIn: otp.resendIn,
+          demoCode: otp.demoCode,
           submit: (code) => auth.resetPassword(phone, code, password),
         ),
       ));

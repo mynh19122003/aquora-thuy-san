@@ -54,14 +54,15 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       if (_register) {
         // Gửi mã OTP tới số điện thoại, nhập đúng mã mới tạo tài khoản.
-        final wait = await context.read<ApiClient>().requestOtp(phone: phone, purpose: 'register');
+        final otp = await context.read<ApiClient>().requestOtp(phone: phone, purpose: 'register');
         if (!mounted) return;
         final password = _password.text, name = _name.text.trim();
         final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
           builder: (_) => OtpScreen(
             phone: phone,
             purpose: 'register',
-            resendIn: wait,
+            resendIn: otp.resendIn,
+            demoCode: otp.demoCode,
             submit: (code) => auth.register(phone, password, otp: code, name: name),
           ),
         ));

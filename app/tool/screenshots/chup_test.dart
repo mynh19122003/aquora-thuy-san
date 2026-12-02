@@ -2,6 +2,7 @@
 // Chụp màn hình các màn chính KHÔNG cần máy ảo (nhẹ hơn nhiều so với Simulator trên máy ít RAM).
 // Chạy bằng tool/chup-man-hinh.sh; ảnh ra build/screenshots/*.png. Không nằm trong thư mục test/ nên `flutter test`
 // thường không chạy file này (ảnh phụ thuộc font của từng máy, không dùng để so sánh tự động).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -104,6 +105,25 @@ void main() {
     nav.push(
         MaterialPageRoute(builder: (_) => OtpScreen(phone: '0912345678', purpose: 'register', submit: (_) async {})));
     await _shot(t, '07-nhap-ma');
+  });
+
+  testWidgets('mã OTP giả lập tự điền ở màn hình Android 360 dp', (t) async {
+    await start(t, size: const Size(360, 780));
+    final confirmed = Completer<void>();
+    final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(
+      builder: (_) => OtpScreen(
+        phone: '0912345678',
+        purpose: 'register',
+        demoCode: '123456',
+        submit: (_) => confirmed.future,
+      ),
+    ));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1));
+    await _shot(t, '07b-ma-gia-lap');
+    confirmed.complete();
+    await t.pumpAndSettle();
   });
 
   testWidgets('08 xin đồng ý gửi dữ liệu cho AI', (t) async {

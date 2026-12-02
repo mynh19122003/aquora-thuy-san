@@ -147,6 +147,10 @@ Hướng dẫn: **`docs/CHPLAY.md`** (checklist, mô tả cửa hàng, bảng Da
 
 **Đã xong và đã test:** toàn bộ tính năng ở mục 1 (trừ cửa hàng đang tắt), rà soát bảo mật backend (async crash, ghi song song, brute-force OTP/đăng nhập, mật khẩu mặc định, ảnh hỏng, thời gian chờ AI), sao lưu mã hoá ra ngoài, nhật ký đăng nhập quản trị, OTP 6 ô + tự điền + số +84, rà UX (nội dung chính lên đầu màn, hồ sơ theo đúng tài khoản, tự hết báo mất kết nối), đổi tên + biểu tượng mới, công cụ test nhẹ cho máy yếu, máy ảo Android chạy được.
 
+**Máy chủ thử nội bộ (02/12/2026):** [tomcakhoe.onrender.com](https://tomcakhoe.onrender.com), triển khai từ `main`
+với MongoDB Atlas. Chủ dự án bật `OTP_PROVIDER=demo` và điền `OTP_DEMO_PHONES` theo mục 7 của hướng dẫn Render để
+nhóm thử nhận mã qua thông báo và tự điền. Dùng dữ liệu thử và tắt `demo` trước khi có người dùng thật.
+
 **Chủ dự án phải tự làm / quyết định (đang chờ):**
 1. Mua VPS + tên miền, gửi IP và tên miền để triển khai.
 2. Tài khoản Google Play Console (nên loại **Tổ chức** — cần mã D-U-N-S — để khỏi chạy thử kín 12 người × 14 ngày).

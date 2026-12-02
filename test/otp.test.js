@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-otp-"));
 process.env.AQUORA_DATA_DIR = dir;
@@ -37,6 +39,7 @@ test("đăng ký cần mã OTP: không có mã, mã sai thì từ chối; mã đ
   const sent = await post("/api/auth/otp", { phone, purpose: "register" });
   assert.equal(sent.status, 200, JSON.stringify(sent.d));
   assert.equal(sent.d.resendIn, 60);
+  assert.equal(Object.hasOwn(sent.d, "demoCode"), false);
   const code = lastTestCode("register", phone);
   assert.match(code, /^\d{6}$/);
   const bad = await post("/api/auth/register", { phone, password: "matkhau1", otp: wrong(code) });
@@ -115,16 +118,65 @@ test("chưa cấu hình dịch vụ gửi tin thật thì báo lỗi rõ, không
   }
 });
 
-test("OTP_FIXED_CODE (chỉ cho test tự động) bị bỏ qua trên máy chủ thật", async () => {
+test("OTP_FIXED_CODE bị bỏ qua và log không trả mã trên máy chủ thật", async (t) => {
   process.env.OTP_FIXED_CODE = "246810";
+  t.mock.method(crypto, "randomInt", () => 1234);
   try {
     await sendOtp("0911000006", "register", Date.now());
     assert.equal(lastTestCode("register", "0911000006"), "246810");
     process.env.NODE_ENV = "production";
-    await sendOtp("0911000007", "register", Date.now());
-    assert.notEqual(lastTestCode("register", "0911000007"), "246810");
+    const r = await post("/api/auth/otp", { phone: "0911000007", purpose: "register" });
+    assert.deepEqual(r, { status: 200, d: { ok: true, resendIn: 60, expiresIn: 300 } });
+    assert.equal(lastTestCode("register", "0911000007"), "001234");
   } finally {
     delete process.env.OTP_FIXED_CODE;
     delete process.env.NODE_ENV;
   }
+});
+
+test("demo trên Render: chỉ cấp mã cho số thử, giữ thời gian chờ và bảo vệ tài khoản cũ", async () => {
+  const phone = "0911000010";
+  const old = "0911000001";
+  process.env.OTP_PROVIDER = "demo";
+  process.env.NODE_ENV = "production";
+  try {
+    assert.equal((await post("/api/auth/otp", { phone, purpose: "register" })).status, 403);
+    process.env.OTP_DEMO_PHONES = `+84${phone.slice(1)}, ${old}`;
+    assert.equal((await post("/api/auth/otp", { phone: "0911000011", purpose: "register" })).status, 403);
+    assert.equal((await post("/api/auth/otp", { phone: old, purpose: "reset" })).status, 403);
+
+    const sent = await post("/api/auth/otp", { phone, purpose: "register" });
+    assert.equal(sent.status, 200);
+    assert.match(sent.d.demoCode, /^\d{6}$/);
+    assert.equal(sent.d.resendIn, 60);
+    assert.equal(sent.d.expiresIn, 300);
+    const again = await post("/api/auth/otp", { phone, purpose: "register" });
+    assert.equal(again.status, 429);
+    assert.equal(Object.hasOwn(again.d, "demoCode"), false);
+    const used = await post("/api/auth/register", { phone, password: "thu-demo-1", otp: sent.d.demoCode });
+    assert.equal(used.status, 200);
+    const { setRole } = await import("../src/accounts.js");
+    assert.ok((await setRole(phone, "admin")).error);
+    const reset = await post("/api/auth/otp", { phone, purpose: "reset" });
+    assert.equal(reset.status, 200);
+    assert.equal((await post("/api/auth/reset", { phone, password: "thu-demo-2", otp: reset.d.demoCode })).status, 200);
+    const unusedPhone = "0911000012";
+    process.env.OTP_DEMO_PHONES += `,${unusedPhone}`;
+    const unused = await post("/api/auth/otp", { phone: unusedPhone, purpose: "register" });
+    assert.equal(unused.status, 200);
+    process.env.OTP_PROVIDER = "log";
+    assert.equal((await post("/api/auth/register", { phone: unusedPhone, password: "thu-demo-1", otp: unused.d.demoCode })).status, 400);
+  } finally {
+    process.env.OTP_PROVIDER = "log";
+    delete process.env.NODE_ENV;
+    delete process.env.OTP_DEMO_PHONES;
+  }
+});
+
+test("trình kiểm tra cấu hình VPS từ chối OTP demo", () => {
+  const sample = path.join(dir, "demo.env");
+  fs.writeFileSync(sample, "OTP_PROVIDER=demo\n");
+  const r = spawnSync(process.execPath, ["scripts/kiem-tra-cau-hinh.js", sample], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /LỖI +OTP_PROVIDER=demo/);
 });

@@ -180,10 +180,15 @@ class ApiClient {
       });
 
   /// Gửi mã OTP tới số điện thoại. [purpose]: 'register' (đăng ký) hoặc 'reset' (quên mật khẩu).
-  /// Trả số giây phải chờ trước khi được gửi lại.
-  Future<int> requestOtp({required String phone, required String purpose}) => _guard(() async {
+  /// Trả số giây phải chờ và mã nếu máy chủ đang chạy chế độ giả lập.
+  Future<({int resendIn, String? demoCode})> requestOtp({required String phone, required String purpose}) =>
+      _guard(() async {
         final body = _decode(await _postJson('/api/auth/otp', {'phone': toE164(phone), 'purpose': purpose}));
-        return body['resendIn'] is num ? (body['resendIn'] as num).round() : 60;
+        final code = body['demoCode'];
+        return (
+          resendIn: body['resendIn'] is num ? (body['resendIn'] as num).round() : 60,
+          demoCode: code is String && RegExp(r'^\d{6}$').hasMatch(code) ? code : null,
+        );
       });
 
   /// Đăng ký, cần mã OTP vừa gửi tới số điện thoại.

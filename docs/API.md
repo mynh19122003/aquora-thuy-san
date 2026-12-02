@@ -41,7 +41,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/api/health` | — | `{ ok, storage, ai }`: kiểm tra máy chủ còn sống |
+| GET | `/api/health` | — | `{ ok, storage, ai, otp }`: kiểm tra máy chủ còn sống và xem chế độ gửi OTP |
 | GET | `/api/catalog` | — | Loài, nhóm loài, bệnh (kèm `advisorNotes`), sản phẩm, `aiEnabled`, `features.shop`, `contact`, `labThreshold`, `galleries`, `nutrition` (`feeding`, `guides`) |
 | GET | `/api/media/:file` | — | Ảnh minh hoạ do chuyên gia tải lên (chỉ file `m-…`). Không bao giờ trả ảnh khách gửi |
 
@@ -59,7 +59,7 @@ Ký hiệu quyền: — công khai · 👤 người dùng đã đăng nhập · 
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| POST | `/api/auth/otp` | — | `phone`, `purpose` (`register` / `reset`) → `{ ok, resendIn, expiresIn }`. Gửi mã 6 số; gửi lại sau 60 giây, tối đa 5 mã/số/24 giờ (429). Đăng ký: số đã có tài khoản thì 400; quên mật khẩu: số chưa có thì 400 |
+| POST | `/api/auth/otp` | — | `phone`, `purpose` (`register` / `reset`) → `{ ok, resendIn, expiresIn, demoCode? }`. Gửi mã 6 số; gửi lại sau 60 giây, tối đa 5 mã/số/24 giờ (429). Chỉ trả `demoCode` khi `OTP_PROVIDER=demo`; trên máy chủ production, chế độ này chỉ cấp mã cho số trong `OTP_DEMO_PHONES` (phân cách bằng dấu phẩy) và chỉ cho đặt lại mật khẩu của tài khoản tạo với OTP giả lập |
 | POST | `/api/auth/register` | — | `phone`, `password` (≥ 6), `name`, `otp` → `{ token, user }`. Mã sai/hết hạn: 400 kèm `otp: true`; sai 5 lần phải gửi lại mã |
 | POST | `/api/auth/reset` | — | Quên mật khẩu: `phone`, `otp`, `password` (≥ 6, quản trị ≥ 8) → `{ token, user }`. Đăng xuất mọi máy cũ |
 | POST | `/api/auth/login` | — | `phone`, `password` → `{ token, user }`. Sai 5 lần khoá 10 phút (429) |

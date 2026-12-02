@@ -16,14 +16,16 @@ export const config = { maxDuration: 120 };
 export function start({ quiet = false } = {}) {
   const PORT = process.env.PORT || 3000;
   const server = app.listen(PORT, () => {
+    if (!quiet && otpProvider() === "demo")
+      console.warn("CẢNH BÁO: OTP chế độ GIẢ LẬP (demo) — không xác minh quyền sở hữu số thử. Chỉ dùng test nội bộ.");
     if (quiet) return;
     console.log(`Máy chủ đang chạy: http://localhost:${PORT}`);
     console.log(aiConfigured() ? `AI: đã kết nối ${aiProvider()}` : "AI: chế độ DEMO (chưa có GEMINI_API_KEY / ANTHROPIC_API_KEY)");
     console.log(`Lưu trữ: ${storageKind}`);
-    console.log(otpProvider() === "log" ? "Mã OTP: CHẾ ĐỘ THỬ, in mã ra nhật ký này (OTP_PROVIDER=log)" : `Mã OTP: gửi qua ${otpProvider()}`);
+    console.log(`Mã OTP: OTP_PROVIDER=${otpProvider()}`);
     if (otpProvider() === "log" && process.env.NODE_ENV === "production")
       console.warn("CẢNH BÁO: máy chủ thật đang để OTP chế độ thử, người dùng không nhận được mã. Đặt OTP_PROVIDER khi có dịch vụ gửi tin.");
-    if (!process.env.ADMIN_PASSWORD) console.warn("Cảnh báo: đang dùng mật khẩu quản trị mặc định 'admin123'.");
+    if (!process.env.ADMIN_PASSWORD) console.warn("Cảnh báo: đang dùng mật khẩu quản trị mặc định.");
   });
   // Tắt êm khi Docker dừng container: không nhận yêu cầu mới, chờ yêu cầu đang chạy (tối đa 10 giây).
   process.once("SIGTERM", () => {
