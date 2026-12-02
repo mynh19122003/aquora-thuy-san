@@ -246,6 +246,7 @@ File `app/integration_test/app_flow_test.dart`. Chạy với máy chủ thử ri
 | `API.md` | Toàn bộ API máy chủ, quyền, biến môi trường, lưu trữ, giới hạn gọi |
 | `DEPLOY-VPS.md` | Dựng VPS, tên miền, HTTPS, sao lưu, khôi phục, cập nhật |
 | `CHPLAY.md` | Nộp Google Play từ A đến Z |
+| `HUONG-DAN-CODEX-RENDER.md` | **Test nội bộ miễn phí, không cần thẻ** (~5 người): Render + MongoDB Atlas M0 + UptimeRobot |
 | `HUONG-DAN-CODEX-VPS.md` | **Đang dùng:** đưa lên VPS của khách khi chưa có tên miền (DuckDNS + HTTPS), từng bước cho Codex |
 | `HUONG-DAN-TEST-NOI-BO-VERCEL.md` | Dựng bản test nội bộ trên Vercel + MongoDB Atlas miễn phí (trước khi có VPS) | — không dùng nữa
 | `CAI-DAT-MAC.md` | Hướng dẫn cài môi trường trên Mac cho chủ dự án (không tự sửa) |
