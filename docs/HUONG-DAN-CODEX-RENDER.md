@@ -98,6 +98,7 @@ nào đã xong.
 | `ADMIN_PASSWORD` | chuỗi ngẫu nhiên ≥ 16 ký tự | Chủ dự án tự tạo (`openssl rand -base64 24`), lưu lại; dùng một lần để thiết lập quản trị |
 | `AI_PROVIDER` | `gemini` | |
 | `GEMINI_API_KEY` | khoá Gemini | Bí mật. Không có thì AI chạy demo (kết quả giả) |
+| `GEMINI_BASE_URL`, `GEMINI_PROXY_KEY` | địa chỉ và mật khẩu Cloudflare Worker | **Bắt buộc trên Render**: Google chặn Gemini từ IP Render ("User location is not supported"). Xem `docs/HUONG-DAN-GEMINI-CLOUDFLARE.md` |
 | `OTP_PROVIDER`, `OTP_DEMO_PHONES` | `demo`, danh sách số thử | Chỉ dùng nội bộ (bước 7) |
 | `FEATURE_SHOP` | `false` | |
 | `CONTACT_HOTLINE`, `CONTACT_ZALO`, `CONTACT_EMAIL`, `LAB_ADDRESS` | thông tin của nhóm | Hiện trong app |

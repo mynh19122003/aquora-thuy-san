@@ -24,8 +24,20 @@ const client = new Anthropic({
 });
 // Mỗi lần gọi Gemini tối đa 40 giây: Gemini treo thì bỏ, không giữ chỗ chạy AI mãi (chỉ có AI_CONCURRENCY chỗ).
 const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 40_000);
+// Google chặn Gemini API theo vị trí IP ("User location is not supported"), kể cả IP của một số máy chủ đám mây
+// (Render Singapore). Khi đó gọi qua trạm trung chuyển Cloudflare Worker (deploy/cloudflare/gemini-proxy.js):
+// GEMINI_BASE_URL là địa chỉ Worker, GEMINI_PROXY_KEY là mật khẩu riêng để người khác không dùng ké Worker.
+export function geminiHttpOptions(env = process.env) {
+  const options = { timeout: AI_TIMEOUT_MS };
+  const baseUrl = (env.GEMINI_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (baseUrl) {
+    options.baseUrl = baseUrl;
+    if (env.GEMINI_PROXY_KEY) options.headers = { "x-proxy-key": env.GEMINI_PROXY_KEY.trim() };
+  }
+  return options;
+}
 const gemini = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: AI_TIMEOUT_MS } })
+  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: geminiHttpOptions() })
   : null;
 
 // Danh mục bệnh lấy từ thư viện hiện hành (gồm bệnh chuyên gia thêm / sửa trong trang quản trị).

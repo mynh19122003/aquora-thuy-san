@@ -138,6 +138,7 @@ Khi chưa có quản trị chính, header `x-admin-key: <ADMIN_PASSWORD>` (chỉ
 | `PORT` | Cổng (mặc định 3000) |
 | `ADMIN_PASSWORD` | Mật khẩu chung để thiết lập quản trị chính |
 | `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | AI (mặc định Gemini Flash, dự phòng Flash Lite) |
+| `GEMINI_BASE_URL`, `GEMINI_PROXY_KEY` | Gọi Gemini qua Cloudflare Worker khi Google chặn IP máy chủ (`docs/HUONG-DAN-GEMINI-CLOUDFLARE.md`) |
 | `ANTHROPIC_API_KEY` | AI dự phòng (Claude) |
 | `AI_CONCURRENCY` (2), `AI_RPM` (10), `AI_QUEUE_WAIT_MS` (45000) | Cổng gọi AI (`src/ai-gate.js`): số lần gọi cùng lúc, số lần mỗi phút, thời gian xếp hàng tối đa. Tính theo từng tiến trình: chạy N tiến trình thì đặt `AI_RPM` = hạn mức Gemini / N |
 | `MONGODB_URI`, `MONGODB_DB` (mặc định `aquora`), `MONGODB_POOL` (mặc định 20) | Lưu trữ MongoDB (máy chủ riêng), ưu tiên cao nhất |
