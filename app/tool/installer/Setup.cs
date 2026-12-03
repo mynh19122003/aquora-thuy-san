@@ -126,14 +126,19 @@ static class Setup
 
     static void CreateShortcut(string path, string target)
     {
+        // WScript.Shell đổi ký tự ngoài bảng mã ANSI (như "ẻ") thành "?" khi lưu, nên tên có dấu bị lỗi
+        // "Unable to save shortcut". Lưu bằng tên ASCII tạm trong cùng thư mục rồi đổi sang tên tiếng Việt.
+        string temp = Path.Combine(Path.GetDirectoryName(path), "TomCaKhoe-" + Guid.NewGuid().ToString("N") + ".lnk");
         var shellType = Type.GetTypeFromProgID("WScript.Shell");
         dynamic shell = Activator.CreateInstance(shellType);
-        dynamic link = shell.CreateShortcut(path);
+        dynamic link = shell.CreateShortcut(temp);
         link.TargetPath = target;
         link.WorkingDirectory = Path.GetDirectoryName(target);
         link.IconLocation = target + ",0";
-        link.Description = "Chẩn đoán bệnh và quản lý nước nuôi thuỷ sản";
+        link.Description = "Chan doan benh va quan ly nuoc nuoi thuy san";
         link.Save();
+        if (File.Exists(path)) File.Delete(path);
+        File.Move(temp, path);
     }
 
     static long DirSize(DirectoryInfo d)
