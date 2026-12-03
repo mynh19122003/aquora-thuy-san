@@ -1,0 +1,82 @@
+# GitHub tự build bộ cài Windows của Tôm Cá Khoẻ và đưa lên link tải cố định:
+#   https://github.com/mynh19122003/aquora-thuy-san/releases/download/windows-moi-nhat/TomCaKhoe-Windows.exe
+# Chạy khi main có thay đổi trong app/, hoặc bấm tay: tab Actions → "Build Windows" → Run workflow
+# (ô "api_base" để đổi máy chủ, mặc định Render).
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+    inputs:
+      api_base:
+        description: "Địa chỉ máy chủ app sẽ kết nối"
+        default: "https://tomcakhoe.onrender.com"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-windows
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      API_BASE: ${{ inputs.api_base || 'https://tomcakhoe.onrender.com' }}
+      TAG: windows-moi-nhat
+      FILE: TomCaKhoe-Windows.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Tải thư viện
+        working-directory: app
+        run: flutter pub get
+
+      # Windows PowerShell (không phải pwsh) vì script dùng csc.exe của .NET Framework.
+      - name: Build và đóng gói bộ cài
+        working-directory: app
+        shell: powershell
+        run: |
+          & .\tool\package_windows.ps1 -ApiBase $env:API_BASE
+          $exe = Get-ChildItem dist\TomCaKhoe-*-Windows.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Không thấy file cài trong dist' }
+          Copy-Item $exe.FullName "dist\$env:FILE" -Force
+          "VERSION=$($exe.BaseName -replace '^TomCaKhoe-|-Windows$','')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Lưu bản build (giữ 14 ngày)
+        uses: actions/upload-artifact@v4
+        with:
+          name: TomCaKhoe-Windows
+          path: app/dist/${{ env.FILE }}
+          retention-days: 14
+
+      - name: Đưa lên link tải cố định
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTE="Bản Windows mới nhất, tự build từ commit ${GITHUB_SHA::7} lúc $(date -u '+%H:%M %d/%m/%Y') UTC.
+          Phiên bản: ${VERSION}. Máy chủ: ${API_BASE}.
+
+          Tải: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${FILE}
+
+          File chưa ký số: khi Windows báo \"Windows protected your PC\", bấm More info → Run anyway."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Windows mới nhất (${VERSION})" --notes "$NOTE" --prerelease --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" --title "Windows mới nhất (${VERSION})" --notes "$NOTE" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload "$TAG" "app/dist/${FILE}" --clobber
