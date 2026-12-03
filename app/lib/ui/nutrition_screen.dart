@@ -1198,8 +1198,10 @@ class _AskTabState extends State<_AskTab> with AutomaticKeepAliveClientMixin {
         textInputAction: TextInputAction.newline,
         decoration: InputDecoration(
           labelText: 'Câu hỏi về thức ăn, cách cho ăn',
-          hintText: 'Gõ hoặc bấm micro để nói',
-          suffixIcon: Padding(padding: const EdgeInsets.all(6), child: VoiceInputButton(controller: _q)),
+          hintText: VoiceInputButton.supported ? 'Gõ hoặc bấm micro để nói' : 'Nhập câu hỏi',
+          suffixIcon: VoiceInputButton.supported
+              ? Padding(padding: const EdgeInsets.all(6), child: VoiceInputButton(controller: _q))
+              : null,
         ),
       ),
       Wrap(spacing: 8, runSpacing: 8, children: [

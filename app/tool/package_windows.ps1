@@ -1,12 +1,28 @@
 ﻿# Đóng gói app Windows thành 1 file .exe cài đặt để gửi khách.
 # Lệnh (từ thư mục app):  powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1
-# Kết quả: dist\Aquora-<phiên bản>-Windows.exe
+# Kết quả: dist\TomCaKhoe-<phiên bản>-Windows.exe
 #
 # Bộ cài (tool\installer\Setup.cs) được biên dịch bằng csc của .NET Framework có sẵn trong Windows,
-# chứa sẵn app bên trong. Khi chạy: cài vào %LOCALAPPDATA%\Programs\Aquora, tạo lối tắt Desktop + Start,
+# chứa sẵn app bên trong. Khi chạy: cài vào %LOCALAPPDATA%\Programs\TomCaKhoe, tạo lối tắt Desktop + Start,
 # đăng ký gỡ cài đặt trong Settings > Apps. Không cần quyền quản trị, máy khách không cần cài thêm gì.
-param([switch]$SkipBuild)
+[CmdletBinding()]
+param(
+  [string]$ApiBase = 'https://tomcakhoe.onrender.com',
+  [switch]$Local
+)
 $ErrorActionPreference = 'Stop'
+
+$apiUri = $null
+if (-not [Uri]::TryCreate($ApiBase, [UriKind]::Absolute, [ref]$apiUri) -or
+    $apiUri.Scheme -notin 'http', 'https' -or -not $apiUri.Host -or
+    $apiUri.UserInfo -or $apiUri.Query -or $apiUri.Fragment) {
+  throw 'Nhập địa chỉ HTTP hoặc HTTPS của máy chủ, ví dụ https://tomcakhoe.onrender.com.'
+}
+if (($apiUri.IsLoopback -or $apiUri.IdnHost.TrimEnd('.') -ieq 'localhost') -and -not $Local) {
+  throw 'Địa chỉ trỏ về máy này. Thêm -Local nếu chỉ build để thử trên máy này.'
+}
+$ApiBase = $apiUri.AbsoluteUri.TrimEnd('/')
+
 $app = Split-Path $PSScriptRoot -Parent
 Set-Location $app
 
@@ -14,13 +30,13 @@ $version = ((Select-String pubspec.yaml -Pattern '^version:\s*([\d.]+)').Matches
 $release = Join-Path $app 'build\windows\x64\runner\Release'
 $staging = Join-Path $app 'build\windows\installer'
 $dist = Join-Path $app 'dist'
-$target = Join-Path $dist "Aquora-$version-Windows.exe"
+$target = Join-Path $dist "TomCaKhoe-$version-Windows.exe"
 
-Write-Host "1/4 Build Windows release $version"
-if (-not $SkipBuild) {
-  if (Test-Path $release) { Remove-Item $release -Recurse -Force } # bỏ file cũ (ví dụ exe đã đổi tên)
-  flutter build windows --release
-  if ($LASTEXITCODE) { throw 'flutter build windows lỗi' }
+Write-Host "1/4 Build Windows release $version với máy chủ $ApiBase"
+if (Test-Path $release) { Remove-Item $release -Recurse -Force } # bỏ file cũ (ví dụ exe đã đổi tên)
+flutter build windows --release "--dart-define=API_BASE=$ApiBase"
+if ($LASTEXITCODE -or -not (Test-Path (Join-Path $release 'TomCaKhoe.exe'))) {
+  throw 'Build Windows lỗi hoặc không tìm thấy TomCaKhoe.exe.'
 }
 
 Write-Host '2/4 Kèm thư viện Visual C++ (máy khách chưa cài vẫn chạy được)'

@@ -1,5 +1,5 @@
-﻿// Bộ cài Aquora cho Windows: một file .exe chứa sẵn app (app.zip nhúng làm resource).
-// Cài cho người dùng hiện tại vào %LOCALAPPDATA%\Programs\Aquora, không cần quyền quản trị.
+﻿// Bộ cài Tôm Cá Khoẻ cho Windows: một file .exe chứa sẵn app (app.zip nhúng làm resource).
+// Cài cho người dùng hiện tại vào %LOCALAPPDATA%\Programs\TomCaKhoe, không cần quyền quản trị.
 // Biên dịch bằng csc của .NET Framework có sẵn trong Windows (xem tool\package_windows.ps1).
 // Tham số: /S = cài im lặng (không hiện cửa sổ, không mở app sau khi cài).
 using System;
@@ -12,18 +12,19 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Aquora Setup")]
-[assembly: AssemblyProduct("Aquora")]
+[assembly: AssemblyTitle("Cài đặt Tôm Cá Khoẻ")]
+[assembly: AssemblyProduct("Tôm Cá Khoẻ")]
 [assembly: AssemblyCompany("Aquora")]
-[assembly: AssemblyDescription("Cài đặt Aquora — chẩn đoán bệnh và quản lý nước nuôi thuỷ sản")]
+[assembly: AssemblyDescription("Cài đặt Tôm Cá Khoẻ")]
 
 static class Setup
 {
-    const string AppName = "Aquora";
-    const string ExeName = "Aquora.exe";
-    const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Aquora";
+    const string AppName = "Tôm Cá Khoẻ";
+    const string AppId = "TomCaKhoe";
+    const string ExeName = AppId + ".exe";
+    const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + AppId;
 
-    static string Dest { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Aquora"); } }
+    static string Dest { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", AppId); } }
     static string Version { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
 
     [STAThread]
@@ -104,9 +105,9 @@ static class Setup
             "Set-Location $env:TEMP\r\n" +
             "Get-Process " + Path.GetFileNameWithoutExtension(ExeName) + " | Stop-Process -Force\r\n" +
             "Start-Sleep -Milliseconds 500\r\n" +
-            "Remove-Item -LiteralPath '" + startMenu + "', '" + desktop + "'\r\n" +
+            "Remove-Item -LiteralPath '" + startMenu.Replace("'", "''") + "', '" + desktop.Replace("'", "''") + "'\r\n" +
             "Remove-Item -LiteralPath 'HKCU:\\" + UninstallKey + "' -Recurse\r\n" +
-            "Remove-Item -LiteralPath '" + Dest + "' -Recurse -Force\r\n",
+            "Remove-Item -LiteralPath '" + Dest.Replace("'", "''") + "' -Recurse -Force\r\n",
             new System.Text.UTF8Encoding(true));
 
         using (var key = Registry.CurrentUser.CreateSubKey(UninstallKey))

@@ -11,6 +11,7 @@ import 'history_screen.dart';
 import 'media.dart';
 import 'nutrition_screen.dart';
 import 'profile_screen.dart';
+import 'voice.dart';
 import 'widgets.dart';
 
 /// Trang chủ: lối vào nhanh tới các tính năng, kết quả gần đây và sản phẩm hay dùng.
@@ -154,8 +155,11 @@ class _DiagnoseCard extends StatelessWidget {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 FilledButton.icon(
                   onPressed: onCapture,
-                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                  label: const Text('Chụp ảnh'),
+                  icon: Icon(
+                    ImagePickerField.hasCamera ? Icons.photo_camera_outlined : Icons.photo_library_outlined,
+                    size: 18,
+                  ),
+                  label: Text(ImagePickerField.hasCamera ? 'Chụp ảnh' : 'Chọn ảnh từ máy'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -163,17 +167,19 @@ class _DiagnoseCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: onVoice,
-                  icon: const Icon(Icons.mic_none_rounded, size: 18),
-                  label: const Text('Nói triệu chứng'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                if (VoiceInputButton.supported)
+                  OutlinedButton.icon(
+                    onPressed: onVoice,
+                    icon: const Icon(Icons.mic_none_rounded, size: 18),
+                    label: const Text('Nói triệu chứng'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      textStyle:
+                          const TextStyle(fontFamily: appFontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
-                ),
               ]),
             ]),
           ),

@@ -151,6 +151,9 @@ Hướng dẫn: **`docs/CHPLAY.md`** (checklist, mô tả cửa hàng, bảng Da
 với MongoDB Atlas. Chủ dự án bật `OTP_PROVIDER=demo` và điền `OTP_DEMO_PHONES` theo mục 7 của hướng dẫn Render để
 nhóm thử nhận mã qua thông báo và tự điền. Dùng dữ liệu thử và tắt `demo` trước khi có người dùng thật.
 
+**Bản Windows (03/12/2026).** Script tạo bộ cài `TomCaKhoe-<phiên bản>-Windows.exe` kết nối Render theo mặc định.
+Xem [hướng dẫn tạo bộ cài và 10 mục thử trên Windows](HUONG-DAN-BUILD-WINDOWS.md).
+
 **Chủ dự án phải tự làm / quyết định (đang chờ):**
 1. Mua VPS + tên miền, gửi IP và tên miền để triển khai.
 2. Tài khoản Google Play Console (nên loại **Tổ chức** — cần mã D-U-N-S — để khỏi chạy thử kín 12 người × 14 ngày).
@@ -255,6 +258,7 @@ Hai kịch bản chẩn đoán đã được sửa để bắt đúng thông bá
 | `DEPLOY-VPS.md` | Dựng VPS, tên miền, HTTPS, sao lưu, khôi phục, cập nhật |
 | `CHPLAY.md` | Nộp Google Play từ A đến Z |
 | `HUONG-DAN-CODEX-RENDER.md` | **Test nội bộ miễn phí, không cần thẻ** (~5 người): Render + MongoDB Atlas M0 + UptimeRobot |
+| `HUONG-DAN-BUILD-WINDOWS.md` | Cài công cụ, tạo bộ cài Tôm Cá Khoẻ và thử trên Windows |
 | `HUONG-DAN-CODEX-VPS.md` | **Đang dùng:** đưa lên VPS của khách khi chưa có tên miền (DuckDNS + HTTPS), từng bước cho Codex |
 | `HUONG-DAN-TEST-NOI-BO-VERCEL.md` | Dựng bản test nội bộ trên Vercel + MongoDB Atlas miễn phí (trước khi có VPS) | — không dùng nữa
 | `CAI-DAT-MAC.md` | Hướng dẫn cài môi trường trên Mac cho chủ dự án (không tự sửa) |

@@ -84,7 +84,10 @@ class _WaterScreenState extends State<WaterScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Quản lý nước ao'),
-            bottom: const TabBar(tabs: [Tab(text: 'Nhập chỉ số'), Tab(text: 'Chụp ảnh nước')]),
+            bottom: TabBar(tabs: [
+              const Tab(text: 'Nhập chỉ số'),
+              Tab(text: ImagePickerField.hasCamera ? 'Chụp ảnh nước' : 'Ảnh nước ao'),
+            ]),
           ),
           body: TabBarView(children: [_paramsTab(), _photoTab()]),
         ),

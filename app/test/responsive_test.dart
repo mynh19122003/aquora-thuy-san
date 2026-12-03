@@ -4,6 +4,7 @@ import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/theme.dart';
 import 'package:aquora_app/ui/cart_screen.dart';
 import 'package:aquora_app/ui/shell.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -54,6 +55,7 @@ void main() {
     'điện thoại ngang': Size(844, 390), // đủ rộng cho thanh bên nhưng không đủ cao
     'máy tính bảng ngang': Size(1024, 768),
     'máy tính': Size(1440, 900),
+    'Windows': Size(1280, 800),
   };
 
   for (final entry in sizes.entries) {
@@ -61,6 +63,7 @@ void main() {
       // tab 0-4 là các tab của thanh điều hướng, 5 là màn Giỏ hàng (mở từ biểu tượng túi hàng).
       for (var tab = 0; tab < 6; tab++) {
         testWidgets('tab $tab · ${entry.key} · chữ x$scale', (tester) async {
+          final windows = entry.key == 'Windows';
           SharedPreferences.setMockInitialValues({});
           final prefs = await SharedPreferences.getInstance();
           final api = ApiClient();
@@ -91,7 +94,17 @@ void main() {
           ));
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.takeException(), isNull);
-        });
+          if (windows && (tab == NavModel.home || tab == NavModel.diagnose)) {
+            expect(find.byType(NavigationRail), findsOneWidget);
+            expect(find.text('Chọn ảnh từ máy'), findsOneWidget);
+            expect(find.text('Chụp ảnh'), findsNothing);
+            expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+            if (tab == NavModel.diagnose) expect(find.byType(DropTarget), findsOneWidget);
+          }
+        },
+            variant: entry.key == 'Windows'
+                ? const TargetPlatformVariant({TargetPlatform.windows})
+                : const DefaultTestVariant());
       }
     }
   }

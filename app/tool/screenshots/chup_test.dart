@@ -97,6 +97,13 @@ void main() {
     }
   });
 
+  testWidgets('Trang chủ và Chẩn đoán ở bố cục Windows 1280×800', (t) async {
+    await start(t, size: const Size(1280, 800));
+    await _shot(t, 'windows-trang-chu');
+    await t.tap(find.widgetWithText(FilledButton, 'Chọn ảnh từ máy'));
+    await _shot(t, 'windows-chan-doan');
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
   testWidgets('06-07 đăng nhập, nhập mã OTP', (t) async {
     await start(t);
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);

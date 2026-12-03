@@ -10,6 +10,7 @@ import 'package:aquora_app/ui/account_screens.dart';
 import 'package:aquora_app/ui/otp_screen.dart';
 import 'package:aquora_app/ui/profile_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -160,8 +161,15 @@ void main() {
       expect(server.bodies['/api/auth/otp']!['purpose'], 'reset');
     });
 
-    testWidgets('đăng ký: gửi mã tới số điện thoại, mã sai báo dưới ô, mã đúng thì vào tài khoản', (tester) async {
-      final server = _Server();
+    testWidgets('đăng ký: mã sai báo dưới ô, Ctrl+V trên Windows điền đủ 6 số và xác nhận', (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') return {'text': '123456'};
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final confirmation = Completer<void>();
+      final server = _Server(confirmation: confirmation);
       final (prefs, api) = await _setup(server);
       await _pump(tester, const AuthScreen(startWithRegister: true), prefs, api);
       await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại *'), '0912345678');
@@ -185,13 +193,21 @@ void main() {
       expect(find.text('1'), findsNothing, reason: 'mã sai thì xoá 6 ô để gõ lại ngay');
       expect(tester.element(find.byType(MaterialApp)).read<AuthModel>().loggedIn, isFalse);
 
-      await tester.enterText(find.byKey(const Key('otp-code')), '123456');
+      await tester.tap(find.byKey(const Key('otp-code')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft, platform: 'windows');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV, platform: 'windows');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft, platform: 'windows');
+      await tester.pump();
+      for (final digit in '123456'.split('')) {
+        expect(find.text(digit), findsOneWidget);
+      }
+      confirmation.complete();
       await tester.pumpAndSettle();
       expect(server.bodies['/api/auth/register']!['otp'], '123456');
       expect(server.bodies['/api/auth/register']!['password'], 'matkhau1');
       expect(find.byType(OtpScreen), findsNothing);
       expect(tester.element(find.byType(MaterialApp)).read<AuthModel>().loggedIn, isTrue);
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
     testWidgets('gửi lại mã: chờ hết 60 giây mới bấm được', (tester) async {
       final server = _Server();

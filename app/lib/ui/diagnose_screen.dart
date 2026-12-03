@@ -148,7 +148,9 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
               MultiImagePickerField(
                 images: _images,
                 onChanged: (imgs) => setState(() => _images = imgs),
-                hint: 'Chụp 1–4 ảnh: toàn thân, mang, gan tuỵ hoặc phân. Chụp gần, đủ sáng, có thể đặt trên nền trắng.',
+                hint: ImagePickerField.hasCamera
+                    ? 'Chụp 1–4 ảnh: toàn thân, mang, gan tuỵ hoặc phân. Chụp gần, đủ sáng, có thể đặt trên nền trắng.'
+                    : 'Chọn 1–4 ảnh rõ nét, đủ sáng: toàn thân, mang, gan tuỵ hoặc phân.',
               ),
               _PondPicker(
                 selected: _pondId,
@@ -183,19 +185,23 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
                     controller: _description,
                     minLines: 3,
                     maxLines: 6,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Mô tả tình trạng',
-                      hintText: 'Gõ hoặc bấm micro để nói. Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…',
+                      hintText: VoiceInputButton.supported
+                          ? 'Gõ hoặc bấm micro để nói. Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…'
+                          : 'Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…',
                       alignLabelWithHint: true,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: VoiceInputButton(
-                      key: ValueKey(_voiceNonce), controller: _description, autoStart: _voiceNonce > 0),
-                ),
+                if (VoiceInputButton.supported) ...[
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: VoiceInputButton(
+                        key: ValueKey(_voiceNonce), controller: _description, autoStart: _voiceNonce > 0),
+                  ),
+                ],
               ]),
               const SizedBox(height: 12),
               TextFormField(

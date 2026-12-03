@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -6,9 +7,12 @@ import 'permissions.dart';
 import 'widgets.dart';
 
 /// Nút micro: nói triệu chứng, chữ được điền vào ô [controller] (nối thêm vào phần đã gõ).
-/// Dùng bộ nhận dạng giọng nói có sẵn của máy (iOS, Android, Windows), tiếng Việt.
+/// Dùng bộ nhận dạng giọng nói có sẵn của máy, ưu tiên tiếng Việt.
 class VoiceInputButton extends StatefulWidget {
   const VoiceInputButton({super.key, required this.controller, this.autoStart = false});
+
+  // Plugin Windows đang ở bản beta và chỉ liệt kê ngôn ngữ tiếng Anh.
+  static bool get supported => defaultTargetPlatform != TargetPlatform.windows;
 
   final TextEditingController controller;
 
