@@ -140,6 +140,7 @@ class _WaterScreenState extends State<WaterScreen> {
                         }()),
                       ),
                       helperText: 'Tối ưu ${rangeText(std[p.key]!)}',
+                      helperMaxLines: 2,
                       // Gõ nhầm (vd. "3,53,5") thì báo ngay, không âm thầm bỏ qua chỉ số đó khi đánh giá.
                       errorText: _values[p.key]!.text.trim().isNotEmpty && parseNumber(_values[p.key]!.text) == null
                           ? 'Số không hợp lệ'
