@@ -70,7 +70,7 @@ class _WaterScreenState extends State<WaterScreen> {
       if (!mounted) return;
       context.read<HistoryModel>().add(HistoryKind.water, res.raw);
       setState(() => _image = null);
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaterResultScreen(res)));
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaterResultScreen(res, image: image)));
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } finally {
@@ -83,7 +83,7 @@ class _WaterScreenState extends State<WaterScreen> {
         length: 2,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Quản lý nước ao'),
+            title: const BrandBar(),
             bottom: TabBar(tabs: [
               const Tab(text: 'Nhập chỉ số'),
               Tab(text: ImagePickerField.hasCamera ? 'Chụp ảnh nước' : 'Ảnh nước ao'),
@@ -96,10 +96,18 @@ class _WaterScreenState extends State<WaterScreen> {
   Widget _paramsTab() {
     final std = waterStandards[_species]!;
     return PageList(children: [
+      const ScreenHeader('Đo nước ao', subtitle: 'Chụp màu nước hoặc nhập chỉ số'),
       _waterGallery(),
-      const Text('Nên đo pH và oxy 2 lần/ngày (6 giờ sáng, 14 giờ chiều); kiềm và khí độc 2–3 lần/tuần.',
-          style: TextStyle(color: AppColors.muted, fontSize: 13)),
-      const SizedBox(height: 12),
+      SectionCard(
+          tint: true,
+          padding: EdgeInsets.zero,
+          child: Builder(
+              builder: (tabContext) => ListRowH(
+                    title: 'Ảnh màu nước',
+                    icon: Icons.water_drop_outlined,
+                    subtitle: 'Dùng ảnh mặt nước hoặc que thử',
+                    onTap: () => DefaultTabController.of(tabContext).animateTo(1),
+                  ))),
       SectionCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SectionTitle('Đối tượng nuôi'),
@@ -144,6 +152,7 @@ class _WaterScreenState extends State<WaterScreen> {
           }),
         ]),
       ),
+      const CheckLine('Nên đo pH và oxy vào buổi sáng và buổi chiều.'),
       _WaterEvaluation(species: _species, values: {
         for (final p in waterParams)
           if (parseNumber(_values[p.key]!.text) case final v?) p.key: v,
@@ -162,10 +171,15 @@ class _WaterScreenState extends State<WaterScreen> {
   Widget _photoTab() => Form(
         key: _form,
         child: PageList(children: [
-          _waterGallery(),
+          const ScreenHeader('Ảnh màu nước', subtitle: 'Chụp nước ao hoặc que thử'),
+          if ((context.watch<CatalogModel>().catalog?.galleries['water'] ?? const []).isEmpty)
+            const WaveHero(asset: AppPhotos.water, semanticLabel: AppPhotos.waterLabel, height: 108)
+          else
+            _waterGallery(),
+          const SizedBox(height: 8),
           const Text(
               'Chụp mặt nước ao lúc 9–15 giờ (đủ sáng, không ngược nắng), hoặc chụp que / lọ test cạnh bảng màu.',
-              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              style: AppType.body),
           const SizedBox(height: 12),
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -193,14 +207,13 @@ class _WaterScreenState extends State<WaterScreen> {
             TrainConsentTile(value: _trainConsent, onChanged: (v) => setState(() => _trainConsent = v)),
           const Notice(
               'Màu nước chỉ cho biết tình trạng tảo, độ đục và nguy cơ — không thay được việc đo pH, oxy, khí độc. Độ tin cậy của mỗi kết quả được ghi rõ.'),
-          FilledButton.icon(
+          PrimaryButton(
             onPressed: _sending ? null : _sendPhoto,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             icon: _sending
                 ? const SizedBox(
                     width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : const Icon(Icons.water_drop_outlined),
-            label: Text(_sending ? 'Đang phân tích…' : 'Đánh giá nước'),
+            child: Text(_sending ? 'Đang phân tích…' : 'Đánh giá nước'),
           ),
         ]),
       );
@@ -311,9 +324,20 @@ class _WaterEvaluation extends StatelessWidget {
 }
 
 class WaterResultScreen extends StatelessWidget {
-  const WaterResultScreen(this.response, {super.key});
+  const WaterResultScreen(this.response, {super.key, this.image});
 
   final WaterDiagnoseResponse response;
+  final PickedImage? image;
+
+  int? _colorIndex(String value) {
+    final color = value.trim().toLowerCase();
+    if (color == 'trong' || color == 'nước trong') return 0;
+    if (color.contains('xanh nhạt')) return 1;
+    if (color.contains('xanh nâu') || color.contains('nâu xanh')) return 4;
+    if (color.contains('xanh đậm')) return 3;
+    if (color == 'xanh' || color.contains('xanh lá vừa') || color.contains('xanh vừa')) return 2;
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -328,34 +352,47 @@ class WaterResultScreen extends StatelessWidget {
       _ => (Level.warn, 'Cần theo dõi'),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Kết quả đánh giá nước'), actions: [
-        ReportAiButton(kind: 'water', resultId: response.id, iconOnly: true),
-        ShareButton(text: waterShareText(response)),
-      ]),
-      body: PageList(children: [
+      body: SafeArea(
+          child: PageList(children: [
+        const BrandBar(),
+        ScreenHeader('Màu nước ao',
+            subtitle: 'Kết quả đánh giá qua ảnh',
+            showBack: true,
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              ReportAiButton(kind: 'water', resultId: response.id, iconOnly: true),
+              ShareButton(text: waterShareText(response)),
+            ])),
+        if (image != null) ...[
+          ClipRRect(
+              borderRadius: BorderRadius.circular(AppShape.hero),
+              child: SizedBox(
+                height: 108,
+                child: Image.memory(image!.bytes, fit: BoxFit.cover, semanticLabel: 'Ảnh nước người nuôi gửi'),
+              )),
+          const SizedBox(height: 12),
+        ],
         SectionCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Eyebrow(r.imageType == 'que-test' ? 'Ảnh que test' : 'Ảnh màu nước'),
-            Row(children: [
-              StatusDot(levelColor(level), size: 12),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(title,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
-              ),
-            ]),
-            if (r.waterColor.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text('Màu nước: ${r.waterColor}', style: const TextStyle(color: AppColors.muted)),
-            ],
-            const SizedBox(height: 16),
-            ConfidenceMeter(r.confidence),
-            if (r.summary.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text(r.summary, style: const TextStyle(height: 1.45)),
-            ],
-          ]),
-        ),
+            tint: true,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Eyebrow('Kết quả màu nước'),
+              Align(
+                  alignment: Alignment.centerLeft,
+                  child: StatusPill(title,
+                      tone: switch (level) {
+                        Level.ok => NoticeTone.ok,
+                        Level.warn => NoticeTone.warn,
+                        Level.bad => NoticeTone.bad,
+                      })),
+              const SizedBox(height: 8),
+              if (r.waterColor.isNotEmpty) Text('Màu nước: ${r.waterColor}', style: AppType.screenTitle),
+              if (r.summary.isNotEmpty) ...[const SizedBox(height: 8), Text(r.summary, style: AppType.body)],
+              const SizedBox(height: 8),
+              ConfidenceMeter(r.confidence),
+              if (r.imageType != 'que-test' && r.waterColor.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                WaterColorScale(selected: _colorIndex(r.waterColor)),
+              ],
+            ])),
         if (needsLab) LabSampleCard(caseId: response.id, confidence: r.confidence, isWater: true),
         if (r.demo || r.aiError)
           const Notice('Chưa phân tích được ảnh bằng AI. Kỹ thuật viên sẽ xem ảnh và gọi lại cho bạn.',
@@ -363,14 +400,11 @@ class WaterResultScreen extends StatelessWidget {
         if (r.readings.isNotEmpty)
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SectionTitle('Giá trị đọc từ que test'),
+              const SectionTitle('Chỉ số đọc được từ ảnh'),
               for (final x in r.readings)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(children: [
-                    Expanded(child: Text(x.param)),
-                    Text(x.value, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ]),
+                  child: ListRowH(title: x.param, subtitle: x.value, icon: Icons.water_drop_outlined),
                 ),
             ]),
           ),
@@ -385,7 +419,7 @@ class WaterResultScreen extends StatelessWidget {
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SectionTitle('Việc cần làm'),
-              BulletList(r.actions, numbered: true),
+              for (final action in r.actions) CheckLine(action),
             ]),
           ),
         if (response.products.isNotEmpty && shop) ...[
@@ -397,7 +431,7 @@ class WaterResultScreen extends StatelessWidget {
           'Kỹ thuật viên sẽ gọi lại tư vấn.${callHotlineSuffix(context, ' Cần gấp gọi ')}',
           icon: Icons.support_agent,
         ),
-      ]),
+      ])),
     );
   }
 }
