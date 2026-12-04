@@ -77,7 +77,7 @@ class OrderDoneScreen extends StatelessWidget {
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   ]),
                 ),
-                const StatusTag('Chờ xác nhận'),
+                const Flexible(child: StatusTag('Chờ xác nhận')),
               ]),
               const SizedBox(height: 18),
               _Step('Đã đặt hàng', _time(order['createdAt'] as String?), state: _StepState.done, last: false),
@@ -131,7 +131,10 @@ class OrderDoneScreen extends StatelessWidget {
                   color: bold ? null : AppColors.muted)),
         ),
         const SizedBox(width: 12),
-        Text(value, style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+        Flexible(
+            child: Text(value,
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 16, fontWeight: bold ? FontWeight.w700 : FontWeight.w500))),
       ]);
 }
 

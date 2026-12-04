@@ -24,9 +24,9 @@ const _play = bool.fromEnvironment('PLAY_SCREENSHOTS');
 const _out = _play ? '../../build/screenshots/play' : '../../build/screenshots';
 const _outFromApp = 'build/screenshots';
 
-/// Nạp font thật (Arimo của app, biểu tượng Material của Flutter) để ảnh có chữ thay vì ô vuông.
+/// Nạp font thật (Inter của app, biểu tượng Material của Flutter) để ảnh có chữ thay vì ô vuông.
 Future<void> _loadFonts() async {
-  final arimo = FontLoader('Arimo')..addFont(rootBundle.load('assets/fonts/Arimo-Variable.ttf'));
+  final arimo = FontLoader('Inter')..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
   await arimo.load();
   final root = Platform.environment['FLUTTER_ROOT'] ?? '';
   final dir = '$root/bin/cache/artifacts/material_fonts';

@@ -1,46 +1,108 @@
 import 'package:flutter/material.dart';
 
-/// Font chữ của toàn app (đóng gói trong assets/fonts).
-const appFontFamily = 'Arimo';
+const appFontFamily = 'Inter';
 
-/// Bảng màu theo bản thiết kế mới (xám xanh trầm, nền trắng ngà, màu cát và đồng thau).
 class AppColors {
-  static const brand = Color(0xFF2E454B);
-  static const brandSoft = Color(0xFFE6ECEC);
-  static const mist = Color(0xFFEDF1F0);
-  static const sand = Color(0xFFF0EADF);
-  static const bg = Color(0xFFF4F3EF);
+  static const brand = Color(0xFF0B6E6B);
+  static const brandBright = Color(0xFF12A99C);
+  static const brandSoft = Color(0xFFD8F0EC);
+  static const brandWash = Color(0xFFEAF7F5);
+  static const navy = Color(0xFF0F3B57);
+  static const bgTop = Color(0xFFE4F3F6);
+  static const bg = Color(0xFFF2F8F9);
   static const surface = Colors.white;
-  static const accent = Color(0xFF85663B);
-  static const text = Color(0xFF1D2326);
-  static const muted = Color(0xFF66706F);
-  static const line = Color(0xFFE5E2DB);
-  static const ok = Color(0xFF3F7258);
-  static const okSoft = Color(0xFFE3EEE7);
-  static const warn = Color(0xFF87590F);
-  static const warnSoft = Color(0xFFF5EBD8);
-  static const bad = Color(0xFF9B3D33);
-  static const badSoft = Color(0xFFF6E4E1);
+  static const text = Color(0xFF0F2E3D);
+  static const muted = Color(0xFF3D5560);
+  static const line = Color(0xFFE3ECEE);
+  static const border = Color(0xFFC3D3D8);
+  static const controlBorder = Color(0xFF65838D);
+  static const ok = Color(0xFF14783A);
+  static const okSoft = Color(0xFFE3F5E8);
+  static const warn = Color(0xFF9A5B00);
+  static const warnSoft = Color(0xFFFFF1D6);
+  static const bad = Color(0xFFB42318);
+  static const badSoft = Color(0xFFFDE8E8);
+  static const danger = Color(0xFFC0262D);
+  static const dangerSoft = Color(0xFFFDECEC);
+  static const wave = Color(0xFF8FD3CC);
+  static const brandDivider = Color(0xFF9DB8C0);
+  static const waterClear = Color(0xFFD9ECEF);
+  static const waterPale = Color(0xFFB4DDA0);
+  static const waterGreen = Color(0xFF7FBE75);
+  static const waterDeep = Color(0xFF3F8E4A);
+  static const waterBrown = Color(0xFF596535);
+
+  static const mist = brandWash;
+  static const sand = warnSoft;
+  static const accent = brand;
+
+  static const pageGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [bgTop, bg, bg],
+    stops: [0, .22, 1],
+  );
+  static const cardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [surface, brandWash],
+  );
+  // Điểm cuối đủ tương phản với chữ trắng trên cả nút.
+  static const buttonGradient = LinearGradient(colors: [brand, Color(0xFF0F7E76)]);
 }
 
-/// Bo góc và đổ bóng dùng chung.
 class AppShape {
   static const double card = 20;
-  static const double control = 16;
+  static const double hero = 22;
+  static const double control = 14;
   static const double field = 14;
+  static const double tile = 12;
+  static const double nav = 16;
+  static const double pill = 999;
 
-  static const shadow = [
-    BoxShadow(color: Color(0x0A1D2326), blurRadius: 2, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x0F1D2326), blurRadius: 24, offset: Offset(0, 8)),
-  ];
+  static const shadow = [BoxShadow(color: Color(0x140E505A), blurRadius: 18, offset: Offset(0, 6))];
+  static const buttonShadow = [BoxShadow(color: Color(0x470B6E6B), blurRadius: 14, offset: Offset(0, 6))];
 }
 
-/// Điểm ngắt bề rộng: dưới [compact] là điện thoại, từ [wide] trở lên dùng thanh bên.
+class AppSpace {
+  static const double gutter = 16;
+  static const double gap = 12;
+  static const double cardPad = 14;
+  static const double touch = 48;
+  static const double button = 54;
+}
+
+class AppType {
+  static const body = TextStyle(fontFamily: appFontFamily, fontSize: 16, color: AppColors.text, height: 1.4);
+  static const caption = TextStyle(fontFamily: appFontFamily, fontSize: 14, color: AppColors.muted, height: 1.38);
+  static const label =
+      TextStyle(fontFamily: appFontFamily, fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.w700);
+  static const cardTitle = TextStyle(
+      fontFamily: appFontFamily, fontSize: 17, color: AppColors.navy, fontWeight: FontWeight.w800, height: 1.24);
+  static const screenTitle = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 25,
+      color: AppColors.navy,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.75,
+      height: 1.16);
+  static const button = TextStyle(fontFamily: appFontFamily, fontSize: 17, fontWeight: FontWeight.w800, height: 1.24);
+}
+
+class AppPhotos {
+  static const pond = 'assets/photos/ao.webp';
+  static const fish = 'assets/photos/ca.webp';
+  static const water = 'assets/photos/nuoc.webp';
+  static const feeding = 'assets/photos/an.webp';
+  static const pondLabel = 'Nhìn từ trên cao xuống các ao nuôi';
+  static const fishLabel = 'Cá rô phi đang bơi';
+  static const waterLabel = 'Gợn sóng trên mặt nước';
+  static const feedingLabel = 'Đàn cá ăn trên mặt ao';
+}
+
 class Breakpoints {
   static const double compact = 600;
   static const double wide = 840;
-
-  /// Chiều cao tối thiểu để đặt thanh điều hướng bên trái (5 mục + tên app).
   static const double railMinHeight = 520;
 }
 
@@ -49,8 +111,13 @@ ThemeData buildTheme() {
     seedColor: AppColors.brand,
     primary: AppColors.brand,
     onPrimary: Colors.white,
-    secondary: AppColors.accent,
+    secondary: AppColors.brand,
+    secondaryContainer: AppColors.brandSoft,
+    onSecondaryContainer: AppColors.brand,
     surface: AppColors.surface,
+    onSurface: AppColors.text,
+    onSurfaceVariant: AppColors.muted,
+    outline: AppColors.controlBorder,
     error: AppColors.bad,
   );
   final base = ThemeData(
@@ -58,24 +125,34 @@ ThemeData buildTheme() {
     useMaterial3: true,
     fontFamily: appFontFamily,
     scaffoldBackgroundColor: AppColors.bg,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
   );
-  // Arimo là font không chân cùng kích thước chữ với Arial. Android/iOS không có sẵn Arial nên dùng Arimo cho mọi nền tảng.
-  final text = base.textTheme.apply(fontFamily: appFontFamily, bodyColor: AppColors.text, displayColor: AppColors.text);
-
-  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+  final text = base.textTheme.apply(fontFamily: appFontFamily, bodyColor: AppColors.text, displayColor: AppColors.navy);
+  OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppShape.field),
-        borderSide: BorderSide(color: c, width: w),
+        borderSide: BorderSide(color: color, width: width),
       );
+  final controlShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.control));
 
   return base.copyWith(
-    textTheme: text,
-    appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.bg,
+    textTheme: text.copyWith(
+      bodyLarge: AppType.body,
+      bodyMedium: AppType.body,
+      bodySmall: AppType.caption,
+      titleLarge: AppType.screenTitle,
+      titleMedium: AppType.cardTitle,
+      titleSmall: AppType.cardTitle,
+      labelLarge: AppType.button,
+      labelMedium: AppType.caption,
+      labelSmall: AppType.label,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.bgTop,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      centerTitle: true,
-      titleTextStyle: text.titleLarge?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.2),
+      centerTitle: false,
+      titleTextStyle: AppType.screenTitle,
     ),
     cardTheme: CardThemeData(
       color: AppColors.surface,
@@ -84,76 +161,86 @@ ThemeData buildTheme() {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.card)),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.card)),
+      titleTextStyle: AppType.screenTitle,
+      contentTextStyle: AppType.body,
+    ),
     dividerTheme: const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 54),
+        minimumSize: const Size(AppSpace.touch, AppSpace.button),
         backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
-        textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 15, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.control)),
+        textStyle: AppType.button,
+        shape: controlShape,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 54),
+        minimumSize: const Size(AppSpace.touch, AppSpace.touch),
         foregroundColor: AppColors.brand,
         backgroundColor: AppColors.surface,
-        side: const BorderSide(color: AppColors.line),
-        textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 15, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.control)),
+        side: const BorderSide(color: AppColors.controlBorder),
+        textStyle: AppType.body.copyWith(fontWeight: FontWeight.w700),
+        shape: controlShape,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        minimumSize: const Size(AppSpace.touch, AppSpace.touch),
         foregroundColor: AppColors.brand,
-        textStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: AppType.body.copyWith(fontWeight: FontWeight.w700),
       ),
     ),
+    iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size.square(AppSpace.touch)),
+    )),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      hintStyle: const TextStyle(fontFamily: appFontFamily, color: AppColors.muted),
-      border: border(AppColors.line),
-      enabledBorder: border(AppColors.line),
-      focusedBorder: border(AppColors.brand, 1.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      hintStyle: AppType.body.copyWith(color: AppColors.muted),
+      labelStyle: AppType.body.copyWith(color: AppColors.muted),
+      errorStyle: AppType.caption.copyWith(color: AppColors.bad),
+      border: border(AppColors.controlBorder),
+      enabledBorder: border(AppColors.controlBorder),
+      focusedBorder: border(AppColors.brand, 2),
       errorBorder: border(AppColors.bad),
-      focusedErrorBorder: border(AppColors.bad, 1.5),
+      focusedErrorBorder: border(AppColors.bad, 2),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.surface,
       selectedColor: AppColors.brand,
-      side: const BorderSide(color: AppColors.line),
-      labelStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13, color: AppColors.text),
-      secondaryLabelStyle: const TextStyle(fontFamily: appFontFamily, fontSize: 13, color: Colors.white),
+      side: BorderSide.none,
+      labelStyle: AppType.body.copyWith(fontWeight: FontWeight.w700),
+      secondaryLabelStyle: AppType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
       checkmarkColor: Colors.white,
       showCheckmark: false,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+      shape: const StadiumBorder(),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       indicatorColor: AppColors.brandSoft,
-      height: 68,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-            fontFamily: appFontFamily,
-            fontSize: 11,
-            fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
-            color: s.contains(WidgetState.selected) ? AppColors.brand : AppColors.muted,
-          )),
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.nav)),
+      height: 70,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => AppType.label.copyWith(color: s.contains(WidgetState.selected) ? AppColors.brand : AppColors.muted)),
       iconTheme: WidgetStateProperty.resolveWith(
-          (s) => IconThemeData(size: 22, color: s.contains(WidgetState.selected) ? AppColors.brand : AppColors.muted)),
+          (s) => IconThemeData(size: 26, color: s.contains(WidgetState.selected) ? AppColors.brand : AppColors.muted)),
     ),
-    navigationRailTheme: const NavigationRailThemeData(
+    navigationRailTheme: NavigationRailThemeData(
       backgroundColor: AppColors.surface,
       indicatorColor: AppColors.brandSoft,
-      selectedIconTheme: IconThemeData(color: AppColors.brand),
-      unselectedIconTheme: IconThemeData(color: AppColors.muted),
-      selectedLabelTextStyle:
-          TextStyle(fontFamily: appFontFamily, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brand),
-      unselectedLabelTextStyle: TextStyle(fontFamily: appFontFamily, fontSize: 12, color: AppColors.muted),
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppShape.nav)),
+      selectedIconTheme: const IconThemeData(color: AppColors.brand),
+      unselectedIconTheme: const IconThemeData(color: AppColors.muted),
+      selectedLabelTextStyle: AppType.label.copyWith(color: AppColors.brand),
+      unselectedLabelTextStyle: AppType.label,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

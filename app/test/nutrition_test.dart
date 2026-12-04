@@ -292,12 +292,14 @@ void main() {
       await tester.tap(find.text('Lưu'));
       await tester.pumpAndSettle();
       // Nhật ký nằm dưới phần biểu đồ: cuộn tới.
-      await tester.scrollUntilVisible(find.text('Nhật ký cho ăn'), 200, scrollable: _pondScroll);
+      await tester.scrollUntilVisible(find.text('2,5 kg'), 180, scrollable: _pondScroll);
       expect(find.text('2,5 kg'), findsWidgets);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tính lượng ăn'));
+      final calcTab = find.text('Tính lượng ăn');
+      await tester.ensureVisible(calcTab);
+      await tester.tap(calcTab);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, 'Ao số 1'));
       await tester.pumpAndSettle();
@@ -434,7 +436,7 @@ void main() {
         }
         // Bấm đúng thẻ ao trong "Ao của tôi" (ô chọn ao cùng tên ở tab Tính lượng ăn vẫn nằm trong cây widget).
         final card = find.widgetWithText(ListTile, 'Ao nuôi tôm thẻ số 12 phía đông');
-        await tester.ensureVisible(card);
+        await tester.scrollUntilVisible(card, 130, scrollable: _scroll);
         await tester.pumpAndSettle();
         await tester.tap(card);
         await tester.pumpAndSettle();

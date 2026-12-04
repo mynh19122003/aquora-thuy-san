@@ -13,5 +13,11 @@ else
   rm -f "$OUT/catalog.json"
   echo "Không có máy chủ: chụp với danh mục trống."
 fi
+if [[ "${KIEU_H:-0}" == 1 ]]; then
+  mkdir -p "$OUT/kieu-h"
+  flutter test tool/screenshots/kieu_h_test.dart --update-goldens
+  ls -1 "$OUT"/kieu-h/*.png
+  exit
+fi
 flutter test tool/screenshots/chup_test.dart --update-goldens
 ls -1 "$OUT"/*.png

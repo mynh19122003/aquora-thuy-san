@@ -39,12 +39,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/logo.png
+    - assets/photos/
   fonts:
-    # Arimo (SIL OFL, xem assets/fonts/OFL.txt) đóng gói sẵn để chữ giống hệt nhau trên iOS, Android, Windows và không cần mạng.
-    # Là font biến thiên: độ đậm (400/500/600/700) lấy từ trục wght của chính file này.
-    - family: Arimo
+    - family: Inter
       fonts:
-        - asset: assets/fonts/Arimo-Variable.ttf
+        - asset: assets/fonts/Inter-Variable.ttf
 
 flutter_launcher_icons:
   image_path: assets/icon/icon.png

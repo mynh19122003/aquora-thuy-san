@@ -249,7 +249,7 @@ class _WaterEvaluation extends StatelessWidget {
           Row(children: [
             StatusDot(levelColor(level), size: 12),
             const SizedBox(width: 10),
-            Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            Expanded(child: Text(title, style: AppType.screenTitle)),
           ]),
           const SizedBox(height: 4),
           Text(detail, style: const TextStyle(color: AppColors.muted)),
