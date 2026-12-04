@@ -40,8 +40,10 @@ class RemindersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = context.watch<ReminderModel>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Nhắc việc')),
-      body: PageList(children: [
+      body: SafeArea(
+          child: PageList(children: [
+        const BrandBar(),
+        const ScreenHeader('Nhắc việc', subtitle: 'Điện thoại báo đúng giờ', showBack: true),
         if (!m.scheduler.supported)
           const Notice(
               'Nhắc việc chỉ có trên điện thoại (Android, iPhone). Cài đặt ở đây sẽ dùng khi bạn mở app trên điện thoại.',
@@ -58,12 +60,13 @@ class RemindersScreen extends StatelessWidget {
             child: const Text('Kiểm tra lại quyền thông báo'),
           ),
         ],
+        const Eyebrow('Hằng ngày'),
         SectionCard(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.restaurant_outlined, color: AppColors.brand),
+              secondary: const IconTile(Icons.restaurant_outlined),
               title: const Text('Nhắc giờ cho ăn', style: TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${m.feedTimes.length} cữ mỗi ngày'),
               value: m.feedOn,
@@ -71,16 +74,26 @@ class RemindersScreen extends StatelessWidget {
             ),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final t in m.feedTimes)
-                InputChip(
-                  label: Text(t.label),
-                  onPressed: () async {
-                    final n = await _pick(context, t);
-                    if (n != null) m.update((x) => x.feedTimes = [...x.feedTimes.where((e) => e != t), n]);
-                  },
-                  onDeleted: m.feedTimes.length > 1
-                      ? () => m.update((x) => x.feedTimes = [...x.feedTimes.where((e) => e != t)])
-                      : null,
-                  deleteButtonTooltipMessage: 'Bỏ cữ ${t.label}',
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.brandWash,
+                    borderRadius: BorderRadius.circular(AppShape.control),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    TextButton(
+                      child: Text(t.label),
+                      onPressed: () async {
+                        final n = await _pick(context, t);
+                        if (n != null) m.update((x) => x.feedTimes = [...x.feedTimes.where((e) => e != t), n]);
+                      },
+                    ),
+                    if (m.feedTimes.length > 1)
+                      IconButton(
+                        tooltip: 'Bỏ cữ ${t.label}',
+                        icon: const Icon(Icons.close_rounded, size: 19),
+                        onPressed: () => m.update((x) => x.feedTimes = [...x.feedTimes.where((e) => e != t)]),
+                      ),
+                  ]),
                 ),
               if (m.feedTimes.length < ReminderModel.maxFeedTimes)
                 ActionChip(
@@ -98,7 +111,7 @@ class RemindersScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.water_drop_outlined, color: AppColors.brand),
+            secondary: const IconTile(Icons.water_drop_outlined),
             title: const Text('Nhắc đo nước mỗi ngày', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text('Lúc ${m.waterTime.label} · bấm để đổi giờ'),
             value: m.waterOn,
@@ -117,12 +130,13 @@ class RemindersScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
+        const Eyebrow('Hằng tuần'),
         SectionCard(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.scale_outlined, color: AppColors.brand),
+              secondary: const IconTile(Icons.scale_outlined),
               title: const Text('Nhắc cân mẫu mỗi tuần', style: TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${ReminderModel.weekdays[m.weighDay - 1]} lúc ${m.weighTime.label}'),
               value: m.weighOn,
@@ -147,9 +161,8 @@ class RemindersScreen extends StatelessWidget {
             ]),
           ]),
         ),
-        const Text('Cân mẫu định kỳ giúp app tính lại lượng ăn theo cỡ con mới.',
-            style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
-      ]),
+        const Text('Cân mẫu định kỳ giúp app tính lại lượng ăn theo cỡ con mới.', style: AppType.body),
+      ])),
     );
   }
 }

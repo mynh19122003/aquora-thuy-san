@@ -367,7 +367,11 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Xoá tài khoản?'),
+        title: const Row(children: [
+          IconTile(Icons.delete_outline, foreground: AppColors.danger, background: AppColors.dangerSoft),
+          SizedBox(width: 10),
+          Expanded(child: Text('Xoá tài khoản?', style: AppType.cardTitle)),
+        ]),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text(
@@ -387,10 +391,9 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
           ]),
         ),
         actions: [
-          TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Huỷ')),
-          TextButton(
+          SoftButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Huỷ')),
+          DangerButton(
             onPressed: _busy ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: AppColors.bad),
             child: Text(_busy ? 'Đang xoá…' : 'Xoá tài khoản'),
           ),
         ],
@@ -442,9 +445,10 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
   Widget build(BuildContext context) {
     final loggedIn = context.select<AuthModel, bool>((a) => a.loggedIn);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ảnh của tôi')),
+      appBar: AppBar(title: const BrandBar()),
       body: !loggedIn
           ? PageList(children: [
+              const ScreenHeader('Ảnh của tôi', subtitle: 'Ảnh và ca đã gửi'),
               SectionCard(
                 padding: const EdgeInsets.all(22),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -479,14 +483,18 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
                     await _future?.catchError((_) => <MyCase>[]);
                   },
                   child: cases.isEmpty
-                      ? ListView(children: const [
+                      ? const PageList(children: [
+                          ScreenHeader('Ảnh của tôi', subtitle: 'Ảnh và ca đã gửi'),
                           Padding(
                             padding: EdgeInsets.all(32),
                             child: Text('Chưa có ảnh nào. Ảnh bạn gửi để chẩn đoán khi đã đăng nhập sẽ hiện ở đây.',
                                 textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                           ),
                         ])
-                      : PageList(children: [for (final c in cases) _CaseCard(c, isNew: _newIds.contains(c.id))]),
+                      : PageList(children: [
+                          ScreenHeader('Ảnh của tôi', subtitle: '${cases.length} ca và yêu cầu đã gửi'),
+                          for (final c in cases) _CaseCard(c, isNew: _newIds.contains(c.id)),
+                        ]),
                 );
               },
             ),
@@ -558,10 +566,10 @@ class _CaseCard extends StatelessWidget {
                 Text(c.description.isEmpty ? 'Nhờ chuyên gia gọi lại tư vấn' : c.description,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35))
+                    style: AppType.body.copyWith(fontWeight: FontWeight.w600))
               else
                 Text(c.aiName.isEmpty ? 'Chưa có kết quả AI' : 'AI: ${c.aiName}',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    style: AppType.body.copyWith(fontWeight: FontWeight.w600)),
               if (c.isRequest && c.caseId.isNotEmpty)
                 Text('Về ca ${c.caseId}', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
               if (c.aiConfidence != null)
@@ -586,7 +594,7 @@ class _CaseCard extends StatelessWidget {
                 Text('Chuyên gia nhắn', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand)),
               ]),
               const SizedBox(height: 4),
-              Text(c.reply, style: const TextStyle(fontSize: 14, height: 1.45)),
+              Text(c.reply, style: AppType.body),
               if (c.replyAt != null)
                 Text(_date(c.replyAt!), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
@@ -606,7 +614,7 @@ class _CaseCard extends StatelessWidget {
               if (lab.method.isNotEmpty) Text('Phương pháp: ${lab.method}', style: const TextStyle(fontSize: 13)),
               if (lab.note.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(lab.note, style: const TextStyle(fontSize: 13.5, height: 1.45)),
+                Text(lab.note, style: AppType.body),
               ],
             ]),
           )

@@ -39,48 +39,37 @@ class ProfileScreen extends StatelessWidget {
     final catalog = context.watch<CatalogModel>().catalog;
     final shop = catalog?.shopEnabled ?? false;
     final hotline = catalog?.contact.hotline ?? '';
-    final name = profile.name.trim();
+    final name = profile.name.trim().isNotEmpty ? profile.name.trim() : (auth.user?.name ?? '').trim();
     final contact =
         [if (profile.phone.isNotEmpty) profile.phone, if (profile.region.isNotEmpty) profile.region].join(' · ');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tài khoản')),
-      body: PageList(children: [
-        Row(children: [
-          Container(
-            width: 60,
-            height: 60,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(color: AppColors.sand, shape: BoxShape.circle),
-            child: Text(name.isEmpty ? 'A' : name.characters.first.toUpperCase(),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.accent)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name.isEmpty ? 'Chưa nhập tên' : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(contact.isEmpty ? 'Chưa có số điện thoại' : contact,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            onPressed: () => _edit(context),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Sửa'),
-          ),
-        ]),
-        const SizedBox(height: 18),
+      body: SafeArea(
+          child: PageList(children: [
+        const BrandBar(),
+        const ScreenHeader('Tài khoản', showBack: true),
+        SectionCard(
+            tint: true,
+            child: Row(children: [
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: AppColors.brandSoft, shape: BoxShape.circle),
+                child: Text(name.isEmpty ? 'A' : name.characters.first.toUpperCase(),
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.accent)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name.isEmpty ? 'Chưa nhập tên' : name, style: AppType.cardTitle),
+                  const SizedBox(height: 2),
+                  Text(contact.isEmpty ? 'Chưa có số điện thoại' : contact, style: AppType.caption),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              SoftButton(onPressed: () => _edit(context), child: const Text('Sửa')),
+            ])),
         if (auth.user?.mustChangePassword ?? false)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -194,7 +183,7 @@ class ProfileScreen extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             secondary: const _IconBox(
                 child: Text('Aa', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand))),
-            title: const Text('Chữ to, dễ đọc', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+            title: const Text('Chữ to, dễ đọc', style: AppType.body),
             value: settings.largeText,
             onChanged: settings.setLargeText,
           ),
@@ -230,7 +219,7 @@ class ProfileScreen extends StatelessWidget {
         const Center(
           child: Text('$appName · thông tin lưu trên máy này', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -291,14 +280,9 @@ class _NavRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: _IconBox(child: Icon(icon, size: 18, color: AppColors.brand)),
-        title: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
-        subtitle: subtitle == null
-            ? null
-            : Text(subtitle!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+        leading: IconTile(icon),
+        title: Text(title, style: AppType.cardTitle),
+        subtitle: subtitle == null ? null : Text(subtitle!, style: AppType.caption),
         trailing: trailing ?? const Icon(Icons.chevron_right, color: AppColors.muted),
         onTap: onTap,
       );

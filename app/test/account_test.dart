@@ -338,20 +338,23 @@ void main() {
       await tester.scrollUntilVisible(find.text(t), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(t), findsOneWidget);
     }
-    await tester.scrollUntilVisible(find.text('Xoá tài khoản'), -200, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Xoá tài khoản'));
+    final deleteRow = find.text('Xoá tài khoản');
+    await tester.scrollUntilVisible(deleteRow, -200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(deleteRow);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteRow);
     await tester.pumpAndSettle();
     expect(find.text('Xoá tài khoản?'), findsOneWidget);
     expect(find.textContaining('không khôi phục được'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('delete-password')), 'sai');
-    await tester.tap(find.widgetWithText(TextButton, 'Xoá tài khoản'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Xoá tài khoản'));
     await tester.pumpAndSettle();
     expect(find.text('Mật khẩu hiện tại không đúng.'), findsOneWidget);
     expect(_auth(tester).loggedIn, isTrue);
 
     await tester.enterText(find.byKey(const Key('delete-password')), 'dung123');
-    await tester.tap(find.widgetWithText(TextButton, 'Xoá tài khoản'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Xoá tài khoản'));
     await tester.pumpAndSettle();
     expect(find.text('Xoá tài khoản?'), findsNothing);
     expect(_auth(tester).loggedIn, isFalse);

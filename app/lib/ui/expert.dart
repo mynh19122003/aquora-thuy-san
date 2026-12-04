@@ -27,7 +27,7 @@ class ContactExpertButton extends StatelessWidget {
     const label = Text('Liên hệ chuyên gia');
     const icon = Icon(Icons.support_agent, size: 20);
     return filled
-        ? FilledButton.icon(onPressed: open, icon: icon, label: label)
+        ? PrimaryButton(onPressed: open, icon: icon, child: label)
         : OutlinedButton.icon(onPressed: open, icon: icon, label: label);
   }
 }
@@ -106,10 +106,9 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              const Text('Liên hệ chuyên gia', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              const Text('Chuyên gia thuỷ sản tư vấn chuyên sâu, hướng dẫn liều dùng và cách gửi mẫu xét nghiệm.',
-                  style: TextStyle(fontSize: 13.5, color: AppColors.muted, height: 1.45)),
+              const BrandBar(),
+              const ScreenHeader('Liên hệ chuyên gia', subtitle: 'Kỹ thuật viên thuỷ sản'),
+              const Text('Tư vấn chăm ao, hướng dẫn liều dùng và cách gửi mẫu xét nghiệm.', style: AppType.body),
               if (widget.caseId.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text('Mã ca: ${widget.caseId}', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -118,20 +117,21 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
               if (contact.hotline.isNotEmpty)
                 SectionCard(
                   padding: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(Icons.call_outlined, color: AppColors.brand),
-                    title: Text('Gọi ${contact.hotline}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Gọi trực tiếp cho chuyên gia'),
+                  tint: true,
+                  child: ListRowH(
+                    icon: Icons.call_outlined,
+                    title: 'Gọi ${contact.hotline}',
+                    subtitle: 'Đường dây kỹ thuật',
                     onTap: () => _open(Uri(scheme: 'tel', path: digits(contact.hotline))),
                   ),
                 ),
               if (contact.zalo.isNotEmpty)
                 SectionCard(
                   padding: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(Icons.chat_outlined, color: AppColors.brand),
-                    title: Text('Nhắn Zalo ${contact.zalo}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Gửi thêm ảnh, video cho chuyên gia'),
+                  child: ListRowH(
+                    icon: Icons.chat_outlined,
+                    title: 'Nhắn Zalo ${contact.zalo}',
+                    subtitle: 'Gửi thêm ảnh, video cho chuyên gia',
                     onTap: () => _open(Uri.parse('https://zalo.me/${digits(contact.zalo)}')),
                   ),
                 ),
@@ -155,7 +155,7 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                             decoration: const InputDecoration(labelText: 'Bạn cần tư vấn gì? (không bắt buộc)'),
                           ),
                           const SizedBox(height: 14),
-                          FilledButton(
+                          PrimaryButton(
                             onPressed: _sending ? null : _send,
                             child: Text(_sending ? 'Đang gửi…' : 'Gửi yêu cầu'),
                           ),
@@ -204,7 +204,7 @@ class LabSampleCard extends StatelessWidget {
           unknown
               ? 'AI chưa xác định được nguyên nhân. Gửi $what để chuyên gia xét nghiệm và cho kết quả chính xác.'
               : 'AI chưa đủ chắc chắn (độ tin cậy $confidence%). Gửi $what để chuyên gia xét nghiệm và cho kết quả chính xác.',
-          style: const TextStyle(fontSize: 14, height: 1.5),
+          style: AppType.body,
         ),
         if (caseId.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -242,7 +242,7 @@ class LabSampleCard extends StatelessWidget {
         ]),
         if (contact.labNote.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(contact.labNote, style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.45)),
+          Text(contact.labNote, style: AppType.body),
         ],
         const SizedBox(height: 14),
         Wrap(spacing: 10, runSpacing: 10, children: [
