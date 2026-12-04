@@ -25,27 +25,48 @@ class NutritionScreen extends StatelessWidget {
 
   final int initialTab;
 
+  static const _tabs = ['Tính lượng ăn', 'Ao của tôi', 'Cẩm nang', 'Hỏi AI'];
+
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
-        initialIndex: initialTab,
-        child: Scaffold(
-          appBar: AppBar(
-            title: const BrandBar(),
-            bottom: const TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                Tab(text: 'Tính lượng ăn'),
-                Tab(text: 'Ao của tôi'),
-                Tab(text: 'Cẩm nang'),
-                Tab(text: 'Hỏi AI'),
-              ],
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+        const horizontalInset = AppSpace.gutter;
+        const scrollLabelInset = 6.0;
+        const labelStyle = AppType.label;
+        final painter = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        );
+        final equalWidth = (constraints.maxWidth - horizontalInset * 2) / _tabs.length;
+        final scrollable = _tabs.any((label) {
+          painter.text = TextSpan(text: label, style: labelStyle);
+          painter.layout();
+          return painter.width > equalWidth;
+        });
+        painter.dispose();
+        return DefaultTabController(
+          length: _tabs.length,
+          initialIndex: initialTab,
+          child: Scaffold(
+            appBar: AppBar(
+              title: const BrandBar(),
+              bottom: TabBar(
+                isScrollable: scrollable,
+                tabAlignment: scrollable ? TabAlignment.start : TabAlignment.fill,
+                padding:
+                    EdgeInsets.symmetric(horizontal: scrollable ? horizontalInset - scrollLabelInset : horizontalInset),
+                labelPadding: EdgeInsets.symmetric(horizontal: scrollable ? scrollLabelInset : 0),
+                labelStyle: labelStyle,
+                unselectedLabelStyle: labelStyle,
+                labelColor: AppColors.brand,
+                unselectedLabelColor: AppColors.muted,
+                tabs: [for (final label in _tabs) Tab(text: label)],
+              ),
             ),
+            body: const TabBarView(children: [_FeedCalcTab(), _PondsTab(), _GuidesTab(), _AskTab()]),
           ),
-          body: const TabBarView(children: [_FeedCalcTab(), _PondsTab(), _GuidesTab(), _AskTab()]),
-        ),
-      );
+        );
+      });
 }
 
 String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
