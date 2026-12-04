@@ -1408,54 +1408,60 @@ class HNavigationBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: AppColors.surface,
-        elevation: 3,
-        shadowColor: AppColors.navShadow,
-        child: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(6, 7, 6, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final (index, dest) in destinations.indexed) ...[
-              if (index > 0) const SizedBox(width: 8),
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: index == selectedIndex,
-                  child: Material(
+  Widget build(BuildContext context) {
+    const labelSize = 12.0;
+    final wrapLabels = MediaQuery.textScalerOf(context).scale(labelSize) > labelSize;
+    return Material(
+      color: AppColors.surface,
+      elevation: 3,
+      shadowColor: AppColors.navShadow,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(4, 7, 4, 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final (index, dest) in destinations.indexed) ...[
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: index == selectedIndex,
+                child: Material(
+                  borderRadius: BorderRadius.circular(AppShape.nav),
+                  color: index == selectedIndex ? AppColors.brandSoft : AppColors.surface,
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(AppShape.nav),
-                    color: index == selectedIndex ? AppColors.brandSoft : AppColors.surface,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(AppShape.nav),
-                      onTap: () => onSelect(index),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 58),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 1),
-                          child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                IconTheme(
-                                  data: IconThemeData(
-                                      size: 25, color: index == selectedIndex ? AppColors.brand : AppColors.muted),
-                                  child: index == selectedIndex ? dest.selectedIcon ?? dest.icon : dest.icon,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(dest.label,
-                                    textAlign: TextAlign.center,
-                                    style: AppType.label.copyWith(
-                                        color: index == selectedIndex ? AppColors.brand : AppColors.muted,
-                                        height: 1.14)),
-                              ]),
-                        ),
+                    onTap: () => onSelect(index),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 58),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconTheme(
+                                data: IconThemeData(
+                                    size: 25, color: index == selectedIndex ? AppColors.brand : AppColors.muted),
+                                child: index == selectedIndex ? dest.selectedIcon ?? dest.icon : dest.icon,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(dest.label,
+                                  textAlign: TextAlign.center,
+                                  maxLines: wrapLabels ? 2 : 1,
+                                  softWrap: wrapLabels,
+                                  style: AppType.label.copyWith(
+                                      color: index == selectedIndex ? AppColors.brand : AppColors.muted,
+                                      fontSize: labelSize,
+                                      height: 1.14)),
+                            ]),
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ]),
-        ),
-      );
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
 }
