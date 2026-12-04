@@ -45,7 +45,8 @@ class _ProductScreenState extends State<ProductScreen> {
           padding: const EdgeInsets.all(20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Eyebrow(brand.isEmpty ? p.category : '$brand · ${p.category}'),
-            Text(p.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25, letterSpacing: -.3)),
+            Text(p.name,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25, letterSpacing: -.3)),
             const SizedBox(height: 10),
             Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 8, children: [
               Text(vnd(p.price), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
@@ -65,7 +66,7 @@ class _ProductScreenState extends State<ProductScreen> {
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SectionTitle('Công dụng'),
-              Text(p.description, style: const TextStyle(fontSize: 14.5, height: 1.55)),
+              Text(p.description, style: AppType.body),
             ]),
           ),
         if (diseases.isNotEmpty)
@@ -95,12 +96,12 @@ class _ProductScreenState extends State<ProductScreen> {
           QtyStepper(qty: _qty, onChanged: (q) => setState(() => _qty = q.clamp(1, 999))),
           const SizedBox(width: 12),
           Expanded(
-            child: FilledButton(
+            child: PrimaryButton(
               onPressed: () {
                 context.read<CartModel>().add(p.id, _qty);
                 showSnack(context, 'Đã thêm $_qty × ${p.name} vào giỏ');
               },
-              child: Text('Thêm vào giỏ · ${vnd(p.price * _qty)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text('Thêm vào giỏ · ${vnd(p.price * _qty)}'),
             ),
           ),
         ]),
@@ -119,7 +120,7 @@ class _Fact extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: AppColors.mist, borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text(label, style: AppType.caption),
           const SizedBox(height: 4),
           Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4)),
         ]),

@@ -461,11 +461,10 @@ class _NotWaterResult extends StatelessWidget {
               const Text('Chưa đánh giá được ảnh này',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3, letterSpacing: -.2)),
               const SizedBox(height: 8),
-              const Text('Ảnh này không phải ảnh mặt nước ao hoặc que test nước.',
-                  style: TextStyle(fontSize: 14.5, color: AppColors.muted, height: 1.5)),
+              const Text('Ảnh này không phải ảnh mặt nước ao hoặc que test nước.', style: AppType.body),
               if (summary.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(summary, style: const TextStyle(fontSize: 14.5, height: 1.5)),
+                Text(summary, style: AppType.body),
               ],
             ]),
           ),

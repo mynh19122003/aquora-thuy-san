@@ -71,7 +71,7 @@ class OrderDoneScreen extends StatelessWidget {
               Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Mã đơn', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                    const Text('Mã đơn', style: AppType.caption),
                     const SizedBox(height: 2),
                     SelectableText('${order['id'] ?? ''}',
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -115,7 +115,7 @@ class OrderDoneScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Expanded(child: FilledButton(onPressed: home, child: const Text('Về trang chủ'))),
+            Expanded(child: PrimaryButton(onPressed: home, child: const Text('Về trang chủ'))),
           ]),
         ),
       ),
@@ -164,7 +164,7 @@ class _Step extends StatelessWidget {
                 color: state == _StepState.done ? AppColors.brand : Colors.transparent,
                 border: state == _StepState.done
                     ? null
-                    : Border.all(color: todo ? const Color(0xFFD6D3CC) : AppColors.brand, width: 2),
+                    : Border.all(color: todo ? AppColors.border : AppColors.brand, width: 2),
               ),
               child: switch (state) {
                 _StepState.done => const Icon(Icons.check, size: 13, color: Colors.white),
@@ -185,7 +185,7 @@ class _Step extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: todo ? AppColors.muted : null)),
-              if (subtitle.isNotEmpty) Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              if (subtitle.isNotEmpty) Text(subtitle, style: AppType.caption),
             ]),
           ),
         ),

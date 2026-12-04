@@ -47,14 +47,10 @@ class _ShopScreenState extends State<ShopScreen> {
         ),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          ChoiceChip(
-              label: const Text('Mọi loài'),
-              selected: _group == null,
-              onSelected: (_) => setState(() => _group = null)),
+          HChoiceChip(label: 'Mọi loài', selected: _group == null, onSelected: (_) => setState(() => _group = null)),
           for (final g in catalog.groups)
             if (g.species.isNotEmpty)
-              ChoiceChip(
-                  label: Text(g.name), selected: _group == g.id, onSelected: (_) => setState(() => _group = g.id)),
+              HChoiceChip(label: g.name, selected: _group == g.id, onSelected: (_) => setState(() => _group = g.id)),
         ]),
         const SizedBox(height: 8),
         SingleChildScrollView(

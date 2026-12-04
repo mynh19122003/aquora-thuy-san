@@ -40,6 +40,7 @@ class ContactExpertSheet extends StatefulWidget {
   static Future<void> show(BuildContext context, {String caseId = '', String topic = ''}) => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         showDragHandle: true,
         backgroundColor: AppColors.bg,
         builder: (_) => ContactExpertSheet(caseId: caseId, topic: topic),
@@ -152,7 +153,8 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                             controller: _message,
                             minLines: 2,
                             maxLines: 4,
-                            decoration: const InputDecoration(labelText: 'Bạn cần tư vấn gì? (không bắt buộc)'),
+                            decoration:
+                                const InputDecoration(labelText: 'Nội dung tư vấn', helperText: 'Không bắt buộc'),
                           ),
                           const SizedBox(height: 14),
                           PrimaryButton(

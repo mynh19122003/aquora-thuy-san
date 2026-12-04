@@ -221,7 +221,7 @@ void main() {
   testWidgets('03 Trang chủ: các ô tính năng dẫn đúng màn', (t) async {
     await launchToHome(t);
     await tap(t, onHome('Thư viện bệnh'));
-    expect(find.text('Tìm theo tên bệnh hoặc dấu hiệu'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Tìm bệnh'), findsOneWidget);
     await goTab(t, 'Trang chủ');
     await tap(t, onHome('Nước ao'));
     expect(find.text('Quản lý nước ao'), findsOneWidget);

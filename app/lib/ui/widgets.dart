@@ -651,7 +651,7 @@ class Notice extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon ?? Icons.info_outline, size: 18, color: color),
         const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.4))),
+        Expanded(child: Text(text, style: AppType.body)),
       ]),
     );
   }
@@ -713,14 +713,12 @@ class QtyStepper extends StatelessWidget {
         decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(12)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.remove, size: 18),
             tooltip: 'Bớt',
             onPressed: () => onChanged(qty - 1),
           ),
           Text('$qty', style: const TextStyle(fontWeight: FontWeight.w600)),
           IconButton(
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add, size: 18),
             tooltip: 'Thêm',
             onPressed: () => onChanged(qty + 1),
@@ -749,14 +747,14 @@ class ProductTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(product))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(brand, style: const TextStyle(fontSize: 11.5, color: AppColors.accent, fontWeight: FontWeight.w600)),
+              Text(brand, style: AppType.label.copyWith(color: AppColors.brand)),
               const SizedBox(height: 2),
-              Text(product.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+              Text(product.name, style: AppType.cardTitle),
               const SizedBox(height: 4),
-              Text('${product.unit} · ${product.dose}', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              Text('${product.unit} · ${product.dose}', style: AppType.caption),
               if (showDescription && product.description.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(product.description, style: const TextStyle(fontSize: 13, height: 1.35)),
+                Text(product.description, style: AppType.body),
               ],
             ]),
           ),
@@ -768,7 +766,7 @@ class ProductTile extends StatelessWidget {
           if (qty == 0)
             OutlinedButton(
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(72, 40),
+                minimumSize: const Size(72, AppSpace.touch),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -931,7 +929,8 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
       return Stack(children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppShape.control),
-          child: Image.memory(picked.bytes, height: 240, width: double.infinity, fit: BoxFit.cover),
+          child: Image.memory(picked.bytes,
+              height: 240, width: double.infinity, fit: BoxFit.cover, semanticLabel: 'Ảnh vừa chọn'),
         ),
         Positioned(
           top: 8,
@@ -955,11 +954,11 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
       child: Column(children: [
         const Icon(Icons.add_a_photo_outlined, size: 34, color: AppColors.brand),
         const SizedBox(height: 8),
-        Text(widget.hint, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+        Text(widget.hint, textAlign: TextAlign.center, style: AppType.body),
         if (ImagePickerField.isDesktop)
           const Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text('hoặc kéo thả ảnh vào đây', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            child: Text('hoặc kéo thả ảnh vào đây', style: AppType.caption),
           ),
         const SizedBox(height: 14),
         Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
@@ -1137,7 +1136,6 @@ class _MultiImagePickerFieldState extends State<MultiImagePickerField> {
               top: 2,
               right: 2,
               child: IconButton.filledTonal(
-                visualDensity: VisualDensity.compact,
                 tooltip: 'Bỏ ảnh ${i + 1}',
                 icon: const Icon(Icons.close, size: 16),
                 onPressed: () => widget.onChanged([...widget.images]..removeAt(i)),
@@ -1356,17 +1354,16 @@ class AdvisorNotesCard extends StatelessWidget {
         ]),
         for (var i = 0; i < notes.length; i++) ...[
           if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider()),
-          Text(notes[i].title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.35)),
+          Text(notes[i].title, style: AppType.cardTitle),
           const SizedBox(height: 6),
-          Text(notes[i].content, style: const TextStyle(fontSize: 14.5, height: 1.55)),
+          Text(notes[i].content, style: AppType.body),
           if (notes[i].author.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text('— ${notes[i].author}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ],
         const SizedBox(height: 10),
-        const Text('Liều dùng cụ thể cần theo hướng dẫn của kỹ thuật viên khi gọi lại.',
-            style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.4)),
+        const Text('Liều dùng cụ thể cần theo hướng dẫn của kỹ thuật viên khi gọi lại.', style: AppType.body),
       ]),
     );
   }
@@ -1414,7 +1411,7 @@ class HNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: AppColors.surface,
         elevation: 3,
-        shadowColor: const Color(0x220E505A),
+        shadowColor: AppColors.navShadow,
         child: SafeArea(
           top: false,
           minimum: const EdgeInsets.fromLTRB(6, 7, 6, 8),

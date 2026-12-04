@@ -85,7 +85,7 @@ class _CartScreenState extends State<CartScreen> {
                 const SizedBox(height: 12),
                 const Text('Giỏ hàng đang trống'),
                 const SizedBox(height: 16),
-                FilledButton(
+                PrimaryButton(
                   onPressed: () {
                     Navigator.of(context).popUntil((r) => r.isFirst);
                     context.read<NavModel>().go(NavModel.shop);
@@ -103,10 +103,9 @@ class _CartScreenState extends State<CartScreen> {
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(catalog.brand, style: const TextStyle(fontSize: 11.5, color: AppColors.accent)),
+                          Text(catalog.brand, style: const TextStyle(fontSize: 13, color: AppColors.brand)),
                           Text(l.product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          Text('${l.product.unit} · ${vnd(l.product.price)}',
-                              style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                          Text('${l.product.unit} · ${vnd(l.product.price)}', style: AppType.caption),
                         ]),
                       ),
                       QtyStepper(qty: l.qty, onChanged: (q) => cart.setQty(l.product.id, q)),
@@ -122,7 +121,7 @@ class _CartScreenState extends State<CartScreen> {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text('Miễn phí giao hàng cho đơn từ ${vnd(CartModel.freeShipFrom)}',
-                              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                              style: AppType.caption),
                         ),
                       ),
                     const Divider(color: AppColors.line),
@@ -156,9 +155,8 @@ class _CartScreenState extends State<CartScreen> {
                   ]),
                 ),
                 const Notice('Thanh toán khi nhận hàng. Nhân viên sẽ gọi xác nhận trước khi giao.'),
-                FilledButton(
+                PrimaryButton(
                   onPressed: _sending ? null : _order,
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   child: Text(_sending ? 'Đang gửi…' : 'Đặt hàng · ${vnd(subtotal + shipping)}'),
                 ),
                 const SizedBox(height: 8),

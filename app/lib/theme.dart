@@ -25,6 +25,7 @@ class AppColors {
   static const danger = Color(0xFFC0262D);
   static const dangerSoft = Color(0xFFFDECEC);
   static const wave = Color(0xFF8FD3CC);
+  static const navShadow = Color(0x220E505A);
   static const brandDivider = Color(0xFF9DB8C0);
   static const waterClear = Color(0xFFD9ECEF);
   static const waterPale = Color(0xFFB4DDA0);

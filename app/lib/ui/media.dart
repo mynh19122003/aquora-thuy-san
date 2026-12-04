@@ -18,18 +18,16 @@ class NetImage extends StatelessWidget {
   Widget build(BuildContext context) => Image.network(
         context.read<ApiClient>().absoluteUrl(image.path),
         fit: fit,
-        semanticLabel: image.caption.isEmpty ? null : image.caption,
-        loadingBuilder: (_, child, p) =>
-            p == null ? child : const ColoredBox(color: AppColors.mist),
+        semanticLabel: image.caption.isEmpty ? 'Ảnh trong thư viện' : image.caption,
+        loadingBuilder: (_, child, p) => p == null ? child : const ColoredBox(color: AppColors.mist),
         errorBuilder: (_, __, ___) => const ColoredBox(
           color: AppColors.mist,
-          child: Center(
-              child: Icon(Icons.broken_image_outlined, color: AppColors.muted)),
+          child: Center(child: Icon(Icons.broken_image_outlined, color: AppColors.muted)),
         ),
       );
 }
 
-/// Ảnh chạy tự động (gallery): lướt tay được, tự chuyển sau vài giây, có chú thích và chấm vị trí.
+/// Bộ ảnh có thể lướt hoặc chuyển bằng nút, kèm chú thích và vị trí.
 /// Chạm vào ảnh để xem toàn màn hình, phóng to được. Chưa có ảnh thì không hiện gì (không chiếm chỗ của nội dung chính).
 class AutoGallery extends StatefulWidget {
   const AutoGallery({super.key, required this.images, this.aspectRatio = 16 / 9});
@@ -45,6 +43,8 @@ class _AutoGalleryState extends State<AutoGallery> {
   final _page = PageController();
   Timer? _timer;
   int _index = 0;
+  bool _paused = false;
+  bool _focused = false;
 
   int get _count => widget.images.length;
 
@@ -66,13 +66,22 @@ class _AutoGalleryState extends State<AutoGallery> {
   /// Tự chuyển ảnh. Tắt khi người dùng bật "giảm chuyển động" của hệ thống hoặc chỉ có một ảnh.
   void _restart() {
     _timer?.cancel();
-    if (_count < 2) return;
+    if (_count < 2 || _paused || _focused) return;
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_page.hasClients) return;
       if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
-      _page.animateToPage((_index + 1) % _count,
-          duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+      _step(1);
     });
+  }
+
+  void _step(int offset) {
+    if (!_page.hasClients || _count < 2) return;
+    final target = (_index + offset) % _count;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _page.jumpToPage(target);
+    } else {
+      _page.animateToPage(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+    }
   }
 
   @override
@@ -82,95 +91,75 @@ class _AutoGalleryState extends State<AutoGallery> {
     super.dispose();
   }
 
-  void _openFull(int start) => Navigator.of(context).push(MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => _FullGallery(images: widget.images, start: start),
-      ));
+  Future<void> _openFull(int start) async {
+    _timer?.cancel();
+    await Navigator.of(context).push(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => _FullGallery(images: widget.images, start: start),
+    ));
+    if (mounted) _restart();
+  }
 
   @override
   Widget build(BuildContext context) {
     if (_count == 0) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: LayoutBuilder(builder: (context, c) {
-        // Màn rộng (máy tính bảng, Windows) không để ảnh cao quá mức.
-        final height = (c.maxWidth / widget.aspectRatio).clamp(150.0, 340.0);
-        return SizedBox(
-          height: height,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppShape.card),
-            child: Stack(fit: StackFit.expand, children: [
-              PageView.builder(
-                controller: _page,
-                itemCount: _count,
-                onPageChanged: (i) {
-                  setState(() => _index = i);
-                  _restart(); // người dùng vừa lướt: đếm lại từ đầu
-                },
-                itemBuilder: (_, i) => Semantics(
-                        button: true,
-                        label: widget.images[i].caption.isEmpty
-                            ? 'Xem ảnh'
-                            : 'Xem ảnh: ${widget.images[i].caption}',
-                        child: GestureDetector(
-                            onTap: () => _openFull(i),
-                            child: NetImage(widget.images[i])),
+      child: Focus(
+        onFocusChange: (value) {
+          _focused = value;
+          _restart();
+        },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          LayoutBuilder(builder: (context, c) {
+            // Màn rộng (máy tính bảng, Windows) không để ảnh cao quá mức.
+            final height = (c.maxWidth / widget.aspectRatio).clamp(150.0, 340.0);
+            return SizedBox(
+              height: height,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppShape.card),
+                child: Stack(fit: StackFit.expand, children: [
+                  PageView.builder(
+                    controller: _page,
+                    itemCount: _count,
+                    onPageChanged: (i) {
+                      setState(() => _index = i);
+                      _restart(); // người dùng vừa lướt: đếm lại từ đầu
+                    },
+                    itemBuilder: (_, i) => Semantics(
+                      button: true,
+                      label: widget.images[i].caption.isEmpty ? 'Xem ảnh' : 'Xem ảnh: ${widget.images[i].caption}',
+                      child: Material(
+                        child: InkWell(onTap: () => _openFull(i), child: NetImage(widget.images[i])),
                       ),
-              ),
-              if (widget.images[_index].caption.isNotEmpty)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(14, 26, 14, 26),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x00000000), Color(0xAA000000)],
-                        ),
-                      ),
-                      child: Text(widget.images[_index].caption,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14)),
                     ),
                   ),
-                ),
-              if (_count > 1)
-                Positioned(
-                  bottom: 10,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var i = 0; i < _count; i++)
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              width: i == _index ? 18 : 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: i == _index
-                                    ? Colors.white
-                                    : const Color(0x99FFFFFF),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                        ]),
-                  ),
+                ]),
+              ),
+            );
+          }),
+          if (widget.images[_index].caption.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(widget.images[_index].caption, style: AppType.body),
+            ),
+          if (_count > 1)
+            Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+              IconButton(tooltip: 'Ảnh trước', icon: const Icon(Icons.chevron_left), onPressed: () => _step(-1)),
+              Text('${_index + 1} / $_count', style: AppType.caption),
+              IconButton(tooltip: 'Ảnh tiếp theo', icon: const Icon(Icons.chevron_right), onPressed: () => _step(1)),
+              if (!MediaQuery.disableAnimationsOf(context))
+                IconButton(
+                  tooltip: _paused ? 'Bật tự chuyển ảnh' : 'Dừng tự chuyển ảnh',
+                  icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                  onPressed: () {
+                    setState(() => _paused = !_paused);
+                    _restart();
+                  },
                 ),
             ]),
-          ),
-        );
-      }),
+        ]),
+      ),
     );
   }
 }
@@ -204,8 +193,7 @@ class _FullGalleryState extends State<_FullGallery> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text('${_index + 1} / ${widget.images.length}',
-            style: const TextStyle(color: Colors.white)),
+        title: Text('${_index + 1} / ${widget.images.length}', style: const TextStyle(color: Colors.white)),
       ),
       body: Column(children: [
         Expanded(
@@ -213,19 +201,31 @@ class _FullGalleryState extends State<_FullGallery> {
             controller: _page,
             itemCount: widget.images.length,
             onPageChanged: (i) => setState(() => _index = i),
-            itemBuilder: (_, i) => InteractiveViewer(
-                child: Center(
-                    child: NetImage(widget.images[i], fit: BoxFit.contain))),
+            itemBuilder: (_, i) =>
+                InteractiveViewer(child: Center(child: NetImage(widget.images[i], fit: BoxFit.contain))),
           ),
         ),
+        if (widget.images.length > 1)
+          Wrap(alignment: WrapAlignment.center, children: [
+            IconButton(
+              tooltip: 'Ảnh trước',
+              color: Colors.white,
+              icon: const Icon(Icons.chevron_left),
+              onPressed: _index == 0 ? null : () => _page.jumpToPage(_index - 1),
+            ),
+            IconButton(
+              tooltip: 'Ảnh tiếp theo',
+              color: Colors.white,
+              icon: const Icon(Icons.chevron_right),
+              onPressed: _index + 1 == widget.images.length ? null : () => _page.jumpToPage(_index + 1),
+            ),
+          ]),
         if (caption.isNotEmpty)
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(caption,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 15)),
+              child: Text(caption, textAlign: TextAlign.center, style: AppType.body.copyWith(color: Colors.white)),
             ),
           ),
       ]),

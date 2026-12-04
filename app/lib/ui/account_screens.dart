@@ -313,11 +313,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 18),
-              FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Đang lưu…' : 'Đổi mật khẩu')),
+              PrimaryButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Đang lưu…' : 'Đổi mật khẩu')),
             ]),
           ),
-          const Text('Đổi xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          const Text('Đổi xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.', style: AppType.body),
         ]),
       ),
     );
@@ -367,6 +366,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        constraints: const BoxConstraints(maxWidth: 520),
         title: const Row(children: [
           IconTile(Icons.delete_outline, foreground: AppColors.danger, background: AppColors.dangerSoft),
           SizedBox(width: 10),
@@ -619,9 +619,8 @@ class _CaseCard extends StatelessWidget {
             ]),
           )
         else
-          Row(children: [
-            const Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: StatusTag('Chưa có kết quả xét nghiệm'))),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const StatusTag('Chưa có kết quả xét nghiệm'),
             ContactExpertButton(caseId: c.id, topic: 'Hỏi về ca ${c.id}'),
           ]),
       ]),

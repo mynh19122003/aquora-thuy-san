@@ -46,7 +46,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         TextField(
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
-            hintText: 'Tìm theo tên bệnh hoặc dấu hiệu',
+            labelText: 'Tìm bệnh',
             isDense: true,
           ),
           onChanged: (v) => setState(() => _query = v.trim()),

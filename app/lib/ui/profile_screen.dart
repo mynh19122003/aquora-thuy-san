@@ -40,8 +40,8 @@ class ProfileScreen extends StatelessWidget {
     final shop = catalog?.shopEnabled ?? false;
     final hotline = catalog?.contact.hotline ?? '';
     final name = profile.name.trim().isNotEmpty ? profile.name.trim() : (auth.user?.name ?? '').trim();
-    final contact =
-        [if (profile.phone.isNotEmpty) profile.phone, if (profile.region.isNotEmpty) profile.region].join(' · ');
+    final phone = profile.phone.isNotEmpty ? profile.phone : auth.user?.phone ?? '';
+    final contact = [if (phone.isNotEmpty) phone, if (profile.region.isNotEmpty) profile.region].join(' · ');
 
     return Scaffold(
       body: SafeArea(

@@ -37,8 +37,8 @@ const _out = '../../build/screenshots/kieu-h';
 
 /// Nạp Inter và Material Icons để ảnh giống app thật.
 Future<void> _loadFonts() async {
-  final arimo = FontLoader('Inter')..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
-  await arimo.load();
+  final inter = FontLoader('Inter')..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
+  await inter.load();
   final root = Platform.environment['FLUTTER_ROOT'] ?? '';
   final dir = '$root/bin/cache/artifacts/material_fonts';
   // Biểu tượng Material, và Roboto (font mặc định của Material trên Android, dùng cho chữ trên nút).
@@ -58,6 +58,8 @@ Map<String, dynamic> _catalog() {
   final file = File('build/screenshots/catalog.json');
   final data = file.existsSync() ? jsonDecode(file.readAsStringSync()) as Map<String, dynamic> : <String, dynamic>{};
   data['species'] ??= {'tom-the': 'Tôm thẻ chân trắng', 'tom-su': 'Tôm sú', 'ca-tra': 'Cá tra'};
+  data['features'] = {...(data['features'] as Map<String, dynamic>? ?? {}), 'shop': true};
+  data['aiEnabled'] = true;
   data['galleries'] = {};
   data['contact'] = {};
   final diseases = (data['diseases'] as List?) ?? [];
@@ -141,8 +143,15 @@ Future<void> _shot(WidgetTester t, String name, {required bool animated}) async 
 void main() {
   setUpAll(_loadFonts);
 
-  void capture(String suffix, Size size, TargetPlatform platform) {
-    testWidgets('Ảnh hiện trạng $suffix', (t) async {
+  void capture(String suffix, Size size, TargetPlatform platform, {bool checkAccessibleLayout = false}) {
+    testWidgets(checkAccessibleLayout ? 'Bố cục và giảm chuyển động $suffix' : 'Ảnh sau khi sửa $suffix', (t) async {
+      if (checkAccessibleLayout) {
+        t.platformDispatcher.textScaleFactorTestValue = 1.3;
+        t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      }
+
       final catalog = _catalog();
       final diseases = (catalog['diseases'] as List).cast<Map<String, dynamic>>();
       final disease =
@@ -216,7 +225,19 @@ void main() {
       Finder navigatorFinder() => find.byType(Navigator).first;
       NavigatorState navigator() => t.state<NavigatorState>(navigatorFinder());
       BuildContext screenContext() => t.element(navigatorFinder());
-      Future<void> shot(String name, {bool animated = false}) => _shot(t, '$name-$suffix', animated: animated);
+      Future<void> shot(String name, {bool animated = false}) async {
+        if (!checkAccessibleLayout) {
+          await _shot(t, '$name-$suffix', animated: animated);
+          return;
+        }
+        if (animated) {
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 400));
+        } else {
+          await t.pumpAndSettle();
+        }
+        expect(t.takeException(), isNull, reason: '$name · $suffix · chữ ×1,3');
+      }
 
       Future<void> open(Widget screen) async {
         unawaited(navigator().push<void>(MaterialPageRoute(builder: (_) => screen)));
@@ -300,4 +321,6 @@ void main() {
   capture('360', const Size(360, 780), TargetPlatform.android);
   capture('390', const Size(390, 844), TargetPlatform.android);
   capture('1280', const Size(1280, 800), TargetPlatform.windows);
+  capture('375×780', const Size(375, 780), TargetPlatform.android, checkAccessibleLayout: true);
+  capture('780×375', const Size(780, 375), TargetPlatform.android, checkAccessibleLayout: true);
 }

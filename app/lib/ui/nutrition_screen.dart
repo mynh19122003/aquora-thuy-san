@@ -1131,7 +1131,7 @@ class GuideScreen extends StatelessWidget {
         const SizedBox(height: 14),
         if (guide.images.isNotEmpty) AutoGallery(images: guide.images),
         if (guide.summary.isNotEmpty) ...[
-          Text(guide.summary, style: const TextStyle(fontSize: 15, height: 1.5)),
+          Text(guide.summary, style: AppType.body),
           const SizedBox(height: 14),
         ],
         SectionCard(child: BulletList(guide.points)),
@@ -1385,7 +1385,7 @@ class _PondChartsState extends State<_PondCharts> {
         const SizedBox(height: 14),
         chart,
         const SizedBox(height: 8),
-        Text(hint, style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.4)),
+        Text(hint, style: AppType.body),
       ]),
     );
   }
