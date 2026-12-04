@@ -164,15 +164,21 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.purpose == 'reset' ? 'Lấy lại mật khẩu' : 'Xác minh số điện thoại')),
-        body: PageList(maxWidth: 520, children: [
+        body: SafeArea(
+            child: PageList(maxWidth: 520, children: [
+          const BrandBar(),
+          ScreenHeader(widget.purpose == 'reset' ? 'Lấy lại mật khẩu' : 'Nhập mã xác nhận',
+              subtitle: 'Xác minh số điện thoại', showBack: true),
+          const SizedBox(height: 12),
+          const Center(child: IconTile(Icons.sms_outlined, size: 88)),
+          const SizedBox(height: 12),
           Text.rich(
             TextSpan(children: [
               TextSpan(text: _demo ? 'Mã xác minh thử nghiệm cho ' : 'Mã 6 số đã gửi tới '),
               TextSpan(text: prettyPhone(widget.phone), style: const TextStyle(fontWeight: FontWeight.w700)),
               const TextSpan(text: '. Mã dùng được 5 phút.'),
             ]),
-            style: const TextStyle(fontSize: 15, height: 1.45),
+            style: AppType.body,
           ),
           const SizedBox(height: 16),
           SectionCard(
@@ -193,7 +199,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   child: Text('Chế độ thử nghiệm: mã đã được điền tự động.'),
                 ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _busy ? null : _confirm, child: Text(_busy ? 'Đang kiểm tra…' : 'Xác nhận')),
+              PrimaryButton(onPressed: _busy ? null : _confirm, child: Text(_busy ? 'Đang kiểm tra…' : 'Xác nhận')),
               const SizedBox(height: 4),
               TextButton(
                 onPressed: _busy || _wait > 0 ? null : _resend,
@@ -214,7 +220,7 @@ class _OtpScreenState extends State<OtpScreen> {
               label: const Text('Không nhận được mã?'),
             ),
           ]),
-        ]),
+        ])),
       );
 }
 
@@ -373,10 +379,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Lấy lại mật khẩu')),
-      body: Form(
+      body: SafeArea(
+          child: Form(
         key: _form,
         child: PageList(maxWidth: 520, children: [
+          const BrandBar(),
+          const ScreenHeader('Quên mật khẩu', subtitle: 'Lấy lại bằng số điện thoại', showBack: true),
           const Text('Nhập số điện thoại của tài khoản và mật khẩu mới. App gửi mã xác minh tới số này.',
               style: TextStyle(color: AppColors.muted, height: 1.45)),
           const SizedBox(height: 12),
@@ -402,13 +410,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 onFieldSubmitted: (_) => _send(),
               ),
               const SizedBox(height: 18),
-              FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Đang gửi mã…' : 'Gửi mã xác minh')),
+              PrimaryButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Đang gửi mã…' : 'Gửi mã xác minh')),
             ]),
           ),
-          const Text('Đặt xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          const Text('Đặt xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.', style: AppType.caption),
         ]),
-      ),
+      )),
     );
   }
 }

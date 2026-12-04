@@ -111,31 +111,31 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(_register ? 'Đăng ký tài khoản' : 'Đăng nhập')),
-        body: Form(
+        body: SafeArea(
+            child: Form(
           key: _form,
           child: PageList(maxWidth: 520, children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Đăng nhập')),
-                ButtonSegment(value: true, label: Text('Đăng ký')),
-              ],
-              selected: {_register},
-              showSelectedIcon: false,
-              onSelectionChanged: (v) => setState(() => _register = v.first),
+            if (_register)
+              const BrandBar()
+            else
+              const WaveHero(asset: AppPhotos.pond, semanticLabel: AppPhotos.pondLabel, height: 176, child: BrandBar()),
+            ScreenHeader(
+              _register ? 'Tạo tài khoản' : 'Đăng nhập',
+              subtitle: _register ? 'Xác nhận bằng số điện thoại' : 'Chào mừng bạn quay lại',
+              showBack: true,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 8),
             SectionCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                PhoneField(controller: _phone),
                 if (_register) ...[
-                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(labelText: 'Họ tên (không bắt buộc)'),
                   ),
+                  const SizedBox(height: 12),
                 ],
+                PhoneField(controller: _phone),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _password,
@@ -153,8 +153,15 @@ class _AuthScreenState extends State<AuthScreen> {
                   validator: (v) => (v ?? '').length < 6 ? 'Mật khẩu cần ít nhất 6 ký tự' : null,
                   onFieldSubmitted: (_) => _submit(),
                 ),
-                const SizedBox(height: 18),
-                FilledButton(
+                if (!_register)
+                  Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busy ? null : _forgot,
+                        child: const Text('Quên mật khẩu?'),
+                      )),
+                const SizedBox(height: 12),
+                PrimaryButton(
                   onPressed: _busy ? null : _submit,
                   child: Text(_busy ? 'Đang xử lý…' : (_register ? 'Đăng ký' : 'Đăng nhập')),
                 ),
@@ -162,28 +169,23 @@ class _AuthScreenState extends State<AuthScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text('Bấm Đăng ký, app gửi mã 6 số tới số điện thoại để xác minh.',
-                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                        textAlign: TextAlign.center, style: AppType.caption),
                   ),
               ]),
             ),
+            Center(
+                child: TextButton(
+              onPressed: _busy ? null : () => setState(() => _register = !_register),
+              child: Text(_register ? 'Tôi đã có tài khoản' : 'Đăng ký'),
+            )),
             const Notice(
               'Ảnh bạn gửi khi đã đăng nhập được lưu vào tài khoản: chỉ bạn và chuyên gia của app xem được. '
               'Ảnh gửi khi chưa đăng nhập chỉ chuyên gia xem được.',
               icon: Icons.lock_outline,
             ),
-            if (_register)
-              const LegalNote(prefix: 'Bằng việc đăng ký, bạn đồng ý với ')
-            else
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _busy ? null : _forgot,
-                  icon: const Icon(Icons.help_outline, size: 18),
-                  label: const Text('Quên mật khẩu?'),
-                ),
-              ),
+            if (_register) const LegalNote(prefix: 'Bằng việc đăng ký, bạn đồng ý với '),
           ]),
-        ),
+        )),
       );
 }
 
@@ -210,7 +212,7 @@ class LegalNote extends StatelessWidget {
           child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(text, style: link)),
         );
     return DefaultTextStyle.merge(
-      style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.4),
+      style: AppType.caption,
       child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
         Text(prefix),
         a('Điều khoản sử dụng', termsPath),
