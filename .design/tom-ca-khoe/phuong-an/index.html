@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 phương án giao diện · Tôm Cá Khoẻ</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #15283b;
+    background: #f0f4f8;
+    line-height: 1.55;
+    --link: #224b77;
+    --line: #cbd7e2;
+    --muted: #465b70;
+    --paper: #fff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: var(--link); text-underline-offset: 0.24em; }
+  :focus-visible { outline: 3px solid #1b66a2; outline-offset: 4px; }
+  .wrap { width: min(1240px, 100% - 48px); margin-inline: auto; }
+  header { background: var(--paper); border-bottom: 1px solid var(--line); padding: 34px 0 22px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(2.1rem, 5vw, 4rem); line-height: 1.08; letter-spacing: -.045em; }
+  h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.16; letter-spacing: -.028em; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 750; color: var(--link); margin-bottom: 10px; }
+  .brand img { width: 32px; height: 32px; object-fit: contain; }
+  .intro { color: var(--muted); margin: 12px 0; max-width: 72ch; }
+  .report { display: inline-flex; align-items: center; min-height: 48px; font-weight: 700; }
+  .skip { position: absolute; inset: 5px auto auto 5px; padding: 10px 18px; background: white; transform: translateY(-180%); }
+  .skip:focus { transform: translateY(0); }
+  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+  .jump a { display: grid; place-items: center; min-width: 48px; min-height: 48px; border-radius: 8px; border: 1px solid var(--line); text-decoration: none; font-weight: 700; }
+  .jump a:hover { background: #e6edf5; }
+  main { padding-block: 16px 46px; }
+  article { margin-block: 20px; padding: 24px; background: var(--paper); border: 1px solid var(--line); border-radius: 20px; }
+  .heading { display: flex; align-items: baseline; gap: 12px; }
+  .number { color: var(--link); font-weight: 750; font-variant-numeric: tabular-nums; }
+  .concept { margin-block: 8px 14px; max-width: 82ch; }
+  .metadata { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; color: var(--muted); }
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+  .palette li { display: flex; align-items: center; gap: 7px; padding: 4px 8px; background: #f2f6fa; border-radius: 5px; color: #283d52; }
+  .swatch { width: 18px; height: 18px; border: 1px solid #647789; border-radius: 4px; background: var(--swatch); }
+  code { font-size: .9rem; }
+  .screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block: 20px 10px; }
+  figure { margin: 0; }
+  figure a { display: block; border: 1px solid var(--line); border-radius: 13px; overflow: hidden; }
+  figure img { display: block; width: 100%; height: auto; background: #dfe8ee; }
+  figcaption { margin-top: 8px; font-weight: 700; }
+  details { border-top: 1px solid var(--line); margin-top: 12px; }
+  summary { cursor: pointer; color: var(--link); font-weight: 700; padding: 14px 4px; }
+  details figure { width: min(100%, 360px); }
+  footer { border-top: 1px solid var(--line); padding-block: 18px; }
+  @media (max-width: 720px) {
+    .wrap { width: calc(100% - 24px); }
+    article { padding: 15px; }
+    .screens { grid-template-columns: minmax(0, 390px); }
+    header { padding-top: 24px; }
+  }
+</style>
+</head>
+<body id="dau-trang">
+<a class="skip" href="#noi-dung">Bỏ qua đến các phương án</a>
+<header>
+  <div class="wrap">
+    <div class="brand"><img src="../../../app/assets/brand/logo.png" alt="" width="32" height="32">Tôm Cá Khoẻ</div>
+    <h1>10 phương án giao diện</h1>
+    <p class="intro">So sánh Trang chủ, Chẩn đoán bệnh và Kết quả ở 390×844. Mỗi phương án có thêm Trang chủ 360×780 để xem trên màn nhỏ. Bấm vào ảnh để mở kích thước gốc.</p>
+    <a class="report" href="TONG-HOP.md">Xem bảng điểm và ba đề xuất</a>
+    <nav class="jump" aria-label="Đến phương án">
+      <a href="#01-xanh-ngoc" aria-label="Xanh ngọc nâng cấp">01</a>
+      <a href="#02-bento" aria-label="Bento">02</a>
+      <a href="#03-mat-nuoc-kinh" aria-label="Mặt nước kính">03</a>
+      <a href="#04-dem-ao" aria-label="Đêm ao">04</a>
+      <a href="#05-chu-lam-chu" aria-label="Chữ làm chủ">05</a>
+      <a href="#06-dai-mau-nuoc" aria-label="Dải màu nước">06</a>
+      <a href="#07-camera" aria-label="Camera trước tiên">07</a>
+      <a href="#08-material" aria-label="Material 3 Expressive">08</a>
+      <a href="#09-dong-que" aria-label="Đồng quê vẽ tay">09</a>
+      <a href="#10-tro-ly" aria-label="Trợ lý AI">10</a>
+    </nav>
+  </div>
+</header>
+<main id="noi-dung" class="wrap">
+  <article id="01-xanh-ngoc" aria-labelledby="t-01-xanh-ngoc">
+    <div class="heading"><span class="number">01</span><h2 id="t-01-xanh-ngoc">Xanh ngọc nâng cấp</h2></div>
+    <p class="concept">Ảnh ao tràn ngang, tiêu đề đậm và một nút chẩn đoán dẫn vào ba tiện ích gọn.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#00676A" aria-hidden="true"></span><code>#00676A</code></li>
+        <li><span class="swatch" style="--swatch:#F6FAFA" aria-hidden="true"></span><code>#F6FAFA</code></li>
+        <li><span class="swatch" style="--swatch:#DAEFEC" aria-hidden="true"></span><code>#DAEFEC</code></li>
+        <li><span class="swatch" style="--swatch:#102F36" aria-hidden="true"></span><code>#102F36</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Be Vietnam Pro / Arimo</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="01-xanh-ngoc/1-trang-chu.png"><img loading="lazy" src="01-xanh-ngoc/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Xanh ngọc nâng cấp"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="01-xanh-ngoc/2-chan-doan.png"><img loading="lazy" src="01-xanh-ngoc/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Xanh ngọc nâng cấp"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="01-xanh-ngoc/3-ket-qua.png"><img loading="lazy" src="01-xanh-ngoc/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Xanh ngọc nâng cấp"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="01-xanh-ngoc/1-trang-chu-360.png"><img loading="lazy" src="01-xanh-ngoc/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Xanh ngọc nâng cấp"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="02-bento" aria-labelledby="t-02-bento">
+    <div class="heading"><span class="number">02</span><h2 id="t-02-bento">Bento</h2></div>
+    <p class="concept">Ô chẩn đoán lớn dẫn mắt, các việc nước ao và cho ăn nằm trong những ô nhỏ hơn.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#233F72" aria-hidden="true"></span><code>#233F72</code></li>
+        <li><span class="swatch" style="--swatch:#EFF2F5" aria-hidden="true"></span><code>#EFF2F5</code></li>
+        <li><span class="swatch" style="--swatch:#DCEFEF" aria-hidden="true"></span><code>#DCEFEF</code></li>
+        <li><span class="swatch" style="--swatch:#FFEBCC" aria-hidden="true"></span><code>#FFEBCC</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Be Vietnam Pro</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="02-bento/1-trang-chu.png"><img loading="lazy" src="02-bento/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Bento"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="02-bento/2-chan-doan.png"><img loading="lazy" src="02-bento/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Bento"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="02-bento/3-ket-qua.png"><img loading="lazy" src="02-bento/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Bento"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="02-bento/1-trang-chu-360.png"><img loading="lazy" src="02-bento/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Bento"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="03-mat-nuoc-kinh" aria-labelledby="t-03-mat-nuoc-kinh">
+    <div class="heading"><span class="number">03</span><h2 id="t-03-mat-nuoc-kinh">Mặt nước kính</h2></div>
+    <p class="concept">Ảnh gợn nước chạy sau các lớp kính mờ ở đầu màn và phần nhận định.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#10556A" aria-hidden="true"></span><code>#10556A</code></li>
+        <li><span class="swatch" style="--swatch:#EAF4F5" aria-hidden="true"></span><code>#EAF4F5</code></li>
+        <li><span class="swatch" style="--swatch:#D9ECEF" aria-hidden="true"></span><code>#D9ECEF</code></li>
+        <li><span class="swatch" style="--swatch:#11313B" aria-hidden="true"></span><code>#11313B</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Be Vietnam Pro / Arimo</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="03-mat-nuoc-kinh/1-trang-chu.png"><img loading="lazy" src="03-mat-nuoc-kinh/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Mặt nước kính"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="03-mat-nuoc-kinh/2-chan-doan.png"><img loading="lazy" src="03-mat-nuoc-kinh/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Mặt nước kính"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="03-mat-nuoc-kinh/3-ket-qua.png"><img loading="lazy" src="03-mat-nuoc-kinh/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Mặt nước kính"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="03-mat-nuoc-kinh/1-trang-chu-360.png"><img loading="lazy" src="03-mat-nuoc-kinh/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Mặt nước kính"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="04-dem-ao" aria-labelledby="t-04-dem-ao">
+    <div class="heading"><span class="number">04</span><h2 id="t-04-dem-ao">Đêm ao</h2></div>
+    <p class="concept">Xanh than phủ cả ba màn, điểm ngọc sáng dẫn tới thao tác và vòng tin cậy.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#84EACD" aria-hidden="true"></span><code>#84EACD</code></li>
+        <li><span class="swatch" style="--swatch:#0E1D29" aria-hidden="true"></span><code>#0E1D29</code></li>
+        <li><span class="swatch" style="--swatch:#172B39" aria-hidden="true"></span><code>#172B39</code></li>
+        <li><span class="swatch" style="--swatch:#F4FCFC" aria-hidden="true"></span><code>#F4FCFC</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Lexend / Be Vietnam Pro</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="04-dem-ao/1-trang-chu.png"><img loading="lazy" src="04-dem-ao/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Đêm ao"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="04-dem-ao/2-chan-doan.png"><img loading="lazy" src="04-dem-ao/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Đêm ao"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="04-dem-ao/3-ket-qua.png"><img loading="lazy" src="04-dem-ao/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Đêm ao"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="04-dem-ao/1-trang-chu-360.png"><img loading="lazy" src="04-dem-ao/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Đêm ao"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="05-chu-lam-chu" aria-labelledby="t-05-chu-lam-chu">
+    <div class="heading"><span class="number">05</span><h2 id="t-05-chu-lam-chu">Chữ làm chủ</h2></div>
+    <p class="concept">Tiêu đề cỡ lớn, nền trắng và đường kẻ gọn làm rõ thứ tự đọc và thao tác.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#2246A6" aria-hidden="true"></span><code>#2246A6</code></li>
+        <li><span class="swatch" style="--swatch:#FFFFFF" aria-hidden="true"></span><code>#FFFFFF</code></li>
+        <li><span class="swatch" style="--swatch:#E7EDFF" aria-hidden="true"></span><code>#E7EDFF</code></li>
+        <li><span class="swatch" style="--swatch:#101D34" aria-hidden="true"></span><code>#101D34</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Lexend / Arimo</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="05-chu-lam-chu/1-trang-chu.png"><img loading="lazy" src="05-chu-lam-chu/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Chữ làm chủ"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="05-chu-lam-chu/2-chan-doan.png"><img loading="lazy" src="05-chu-lam-chu/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Chữ làm chủ"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="05-chu-lam-chu/3-ket-qua.png"><img loading="lazy" src="05-chu-lam-chu/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Chữ làm chủ"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="05-chu-lam-chu/1-trang-chu-360.png"><img loading="lazy" src="05-chu-lam-chu/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Chữ làm chủ"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="06-dai-mau-nuoc" aria-labelledby="t-06-dai-mau-nuoc">
+    <div class="heading"><span class="number">06</span><h2 id="t-06-dai-mau-nuoc">Dải màu nước</h2></div>
+    <p class="concept">Mảng chuyển ngọc sang lam bao quanh ảnh nước tròn, rồi dẫn thẳng tới kết quả gần đây.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#134D93" aria-hidden="true"></span><code>#134D93</code></li>
+        <li><span class="swatch" style="--swatch:#CFF2E8" aria-hidden="true"></span><code>#CFF2E8</code></li>
+        <li><span class="swatch" style="--swatch:#C3E6F8" aria-hidden="true"></span><code>#C3E6F8</code></li>
+        <li><span class="swatch" style="--swatch:#D6E1FF" aria-hidden="true"></span><code>#D6E1FF</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Be Vietnam Pro</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="06-dai-mau-nuoc/1-trang-chu.png"><img loading="lazy" src="06-dai-mau-nuoc/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Dải màu nước"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="06-dai-mau-nuoc/2-chan-doan.png"><img loading="lazy" src="06-dai-mau-nuoc/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Dải màu nước"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="06-dai-mau-nuoc/3-ket-qua.png"><img loading="lazy" src="06-dai-mau-nuoc/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Dải màu nước"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="06-dai-mau-nuoc/1-trang-chu-360.png"><img loading="lazy" src="06-dai-mau-nuoc/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Dải màu nước"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="07-camera" aria-labelledby="t-07-camera">
+    <div class="heading"><span class="number">07</span><h2 id="t-07-camera">Camera trước tiên</h2></div>
+    <p class="concept">Khung ngắm và nút máy ảnh nằm ngay giữa Trang chủ, các việc khác đi theo từng hàng.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#904000" aria-hidden="true"></span><code>#904000</code></li>
+        <li><span class="swatch" style="--swatch:#FFBB5B" aria-hidden="true"></span><code>#FFBB5B</code></li>
+        <li><span class="swatch" style="--swatch:#13262A" aria-hidden="true"></span><code>#13262A</code></li>
+        <li><span class="swatch" style="--swatch:#F8F8F2" aria-hidden="true"></span><code>#F8F8F2</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Be Vietnam Pro / Arimo</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="07-camera/1-trang-chu.png"><img loading="lazy" src="07-camera/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Camera trước tiên"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="07-camera/2-chan-doan.png"><img loading="lazy" src="07-camera/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Camera trước tiên"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="07-camera/3-ket-qua.png"><img loading="lazy" src="07-camera/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Camera trước tiên"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="07-camera/1-trang-chu-360.png"><img loading="lazy" src="07-camera/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Camera trước tiên"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="08-material" aria-labelledby="t-08-material">
+    <div class="heading"><span class="number">08</span><h2 id="t-08-material">Material 3 Expressive</h2></div>
+    <p class="concept">Hình khối tròn và ba mảng màu đặc tách rõ nhóm thao tác trên form.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#633DA0" aria-hidden="true"></span><code>#633DA0</code></li>
+        <li><span class="swatch" style="--swatch:#E9DEFF" aria-hidden="true"></span><code>#E9DEFF</code></li>
+        <li><span class="swatch" style="--swatch:#FFDCCF" aria-hidden="true"></span><code>#FFDCCF</code></li>
+        <li><span class="swatch" style="--swatch:#D3F0DD" aria-hidden="true"></span><code>#D3F0DD</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Lexend / Be Vietnam Pro</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="08-material/1-trang-chu.png"><img loading="lazy" src="08-material/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Material 3 Expressive"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="08-material/2-chan-doan.png"><img loading="lazy" src="08-material/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Material 3 Expressive"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="08-material/3-ket-qua.png"><img loading="lazy" src="08-material/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Material 3 Expressive"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="08-material/1-trang-chu-360.png"><img loading="lazy" src="08-material/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Material 3 Expressive"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="09-dong-que" aria-labelledby="t-09-dong-que">
+    <div class="heading"><span class="number">09</span><h2 id="t-09-dong-que">Đồng quê vẽ tay</h2></div>
+    <p class="concept">Minh hoạ ao, quạt nước, tôm và cá tạo cảm giác gần với nơi người nuôi làm việc.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#285E47" aria-hidden="true"></span><code>#285E47</code></li>
+        <li><span class="swatch" style="--swatch:#FCF7E8" aria-hidden="true"></span><code>#FCF7E8</code></li>
+        <li><span class="swatch" style="--swatch:#9EC580" aria-hidden="true"></span><code>#9EC580</code></li>
+        <li><span class="swatch" style="--swatch:#278881" aria-hidden="true"></span><code>#278881</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Be Vietnam Pro</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="09-dong-que/1-trang-chu.png"><img loading="lazy" src="09-dong-que/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Đồng quê vẽ tay"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="09-dong-que/2-chan-doan.png"><img loading="lazy" src="09-dong-que/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Đồng quê vẽ tay"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="09-dong-que/3-ket-qua.png"><img loading="lazy" src="09-dong-que/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Đồng quê vẽ tay"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="09-dong-que/1-trang-chu-360.png"><img loading="lazy" src="09-dong-que/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Đồng quê vẽ tay"></a>
+      </figure>
+    </details>
+  </article>
+  <article id="10-tro-ly" aria-labelledby="t-10-tro-ly">
+    <div class="heading"><span class="number">10</span><h2 id="t-10-tro-ly">Trợ lý AI</h2></div>
+    <p class="concept">Bắt đầu bằng lời hỏi về ao, rồi dùng các gợi ý nhanh và đọc kết quả như một đoạn trao đổi.</p>
+    <div class="metadata">
+      <ul class="palette" aria-label="Bảng màu">
+        <li><span class="swatch" style="--swatch:#2454A5" aria-hidden="true"></span><code>#2454A5</code></li>
+        <li><span class="swatch" style="--swatch:#172E57" aria-hidden="true"></span><code>#172E57</code></li>
+        <li><span class="swatch" style="--swatch:#F1F5FC" aria-hidden="true"></span><code>#F1F5FC</code></li>
+        <li><span class="swatch" style="--swatch:#DFEAFC" aria-hidden="true"></span><code>#DFEAFC</code></li>
+      </ul>
+      <p>Tiêu đề / nội dung <strong>Lexend / Arimo</strong></p>
+    </div>
+    <div class="screens">
+      <figure>
+        <a href="10-tro-ly/1-trang-chu.png"><img loading="lazy" src="10-tro-ly/1-trang-chu.png" width="390" height="844" alt="Trang chủ 390×844 · Trợ lý AI"></a>
+        <figcaption>Trang chủ</figcaption>
+      </figure>
+      <figure>
+        <a href="10-tro-ly/2-chan-doan.png"><img loading="lazy" src="10-tro-ly/2-chan-doan.png" width="390" height="844" alt="Chẩn đoán bệnh 390×844 · Trợ lý AI"></a>
+        <figcaption>Chẩn đoán bệnh</figcaption>
+      </figure>
+      <figure>
+        <a href="10-tro-ly/3-ket-qua.png"><img loading="lazy" src="10-tro-ly/3-ket-qua.png" width="390" height="844" alt="Kết quả chẩn đoán 390×844 · Trợ lý AI"></a>
+        <figcaption>Kết quả chẩn đoán</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem Trang chủ 360×780</summary>
+      <figure>
+        <a href="10-tro-ly/1-trang-chu-360.png"><img loading="lazy" src="10-tro-ly/1-trang-chu-360.png" width="360" height="780" alt="Trang chủ 360×780 · Trợ lý AI"></a>
+      </figure>
+    </details>
+  </article>
+</main>
+<footer><div class="wrap"><a href="#dau-trang">Về đầu trang</a></div></footer>
+</body>
+</html>
