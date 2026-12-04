@@ -41,10 +41,10 @@ function signedIn(user) {
   // Người trước có thể đang ở tab khác (kể cả tab chỉ chủ mới thấy): luôn về tab đầu, xoá nội dung cũ.
   tab = "overview";
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("overview").innerHTML = document.getElementById("table").innerHTML = "";
+  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("chats").innerHTML = document.getElementById("overview").innerHTML = document.getElementById("table").innerHTML = "";
   document.getElementById("auth").hidden = true;
   document.getElementById("app").hidden = false;
-  if (user.mustChangePassword) openAccount(); else load();
+  if (user.mustChangePassword) openAccount(); else { load(); refreshChatBadge(); }
 }
 
 // ---------- Tài khoản của tôi ----------
@@ -620,8 +620,8 @@ document.getElementById("gdform").addEventListener("submit", async (e) => {
   gddlg.close(); toast("Đã lưu. App và AI dùng bản mới ngay."); renderNutrition();
 });
 
-const PANES = { overview: "overview", library: "lib", staff: "staff", nutrition: "nutri" };
-const reportKinds = { diagnosis: "Chẩn đoán", water: "Ảnh nước", nutrition: "Hỏi đáp dinh dưỡng" };
+const PANES = { overview: "overview", library: "lib", staff: "staff", nutrition: "nutri", chats: "chats" };
+const reportKinds = { diagnosis: "Chẩn đoán", water: "Ảnh nước", nutrition: "Hỏi đáp dinh dưỡng", chat: "Trò chuyện AI" };
 const reportReasons = { unsafe: "Có thể gây hại", offensive: "Phản cảm", incorrect: "Sai hoặc gây hiểu lầm", other: "Lý do khác" };
 
 function renderAiReports(table, rows, time) {
@@ -645,7 +645,7 @@ async function load() {
   for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
   if (tab in PANES) {
     document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
-    await ({ overview: renderOverview, library: renderLibrary, staff: renderStaff, nutrition: renderNutrition })[tab]();
+    await ({ overview: renderOverview, library: renderLibrary, staff: renderStaff, nutrition: renderNutrition, chats: renderChats })[tab]();
     return;
   }
   document.getElementById("kform").hidden = tab !== "knowledge";
@@ -704,3 +704,89 @@ document.getElementById("table").addEventListener("change", async (e) => {
   const r = await fetch("/api/admin/me", { headers: authHeaders() });
   r.ok ? signedIn((await r.json()).user) : showAuth();
 })();
+
+// ---------- Tin nhắn với người nuôi ----------
+// Danh sách cuộc trò chuyện bên trái, nội dung và ô trả lời bên phải. Tự tải lại 10 giây một lần khi đang mở tab.
+let chatOpen = null; // id cuộc trò chuyện đang xem
+let chatTimer = null;
+const chatTime = (s) => new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+
+async function refreshChatBadge() {
+  const r = await api("/api/admin/chats").catch(() => null);
+  if (!r?.ok) return null;
+  const d = await r.json();
+  document.getElementById("chatstab").textContent = d.unread ? `Tin nhắn (${d.unread})` : "Tin nhắn";
+  return d;
+}
+
+async function renderChats({ keepDraft = false } = {}) {
+  const box = document.getElementById("chats");
+  const d = await refreshChatBadge();
+  if (!d) { box.innerHTML = '<p class="muted">Không tải được tin nhắn.</p>'; return; }
+  let thread = null;
+  if (chatOpen) {
+    const r = await api(`/api/admin/chats/${encodeURIComponent(chatOpen)}`);
+    if (r.ok) thread = await r.json(); else chatOpen = null;
+    if (thread) { const t = d.threads.find((x) => x.id === thread.id); if (t) t.unreadStaff = false; await refreshChatBadge(); }
+  }
+  const draft = keepDraft ? document.getElementById("chattext")?.value || "" : "";
+  const card = "border:1px solid #e5e2db;border-radius:14px";
+  box.innerHTML = `
+  <div style="display:grid;gap:14px;grid-template-columns:minmax(220px,320px) minmax(0,1fr);margin-top:12px;align-items:start">
+    <div style="${card};max-height:70vh;overflow:auto">
+      ${d.threads.length ? d.threads.map((t) => `<button type="button" data-chat="${esc(t.id)}" style="display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #eee;background:${t.id === chatOpen ? "#eaf7f5" : "transparent"};cursor:pointer;font:inherit;color:inherit">
+        <b>${esc(t.name || t.phone || "Người nuôi")}</b>${t.unreadStaff ? ' <span style="background:#c0262d;color:#fff;border-radius:99px;padding:0 7px;font-size:12px">mới</span>' : ""}
+        <br><span class="small muted">${esc(t.phone || "")} · ${esc(chatTime(t.updatedAt))}</span>
+        <br><span class="small">${t.lastFrom === "staff" ? "Bạn: " : ""}${esc(t.lastText || "")}</span></button>`).join("") : '<p class="small muted" style="padding:12px">Chưa có ai nhắn.</p>'}
+    </div>
+    <div style="${card};padding:12px;min-width:0">
+      ${thread ? `
+        <strong>${esc(thread.name || "Người nuôi")}</strong> · <a href="tel:${esc(thread.phone)}">${esc(thread.phone)}</a>
+        <div id="chatlog" style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto;margin:10px 0;padding:4px">
+          ${thread.messages.map((m) => `<div style="align-self:${m.from === "staff" ? "flex-end" : "flex-start"};max-width:78%;padding:8px 12px;border-radius:14px;background:${m.from === "staff" ? "#0b6e6b" : "#f1f4f5"};color:${m.from === "staff" ? "#fff" : "inherit"};white-space:pre-wrap">${esc(m.text)}
+            <div class="small" style="opacity:.75;margin-top:2px">${m.from === "staff" ? esc(m.by || "Chuyên gia") + " · " : ""}${esc(chatTime(m.at))}</div></div>`).join("")}
+        </div>
+        <form id="chatform" style="display:flex;gap:8px;align-items:flex-end">
+          <textarea id="chattext" rows="2" maxlength="2000" required placeholder="Trả lời người nuôi… (Ctrl+Enter để gửi)" style="flex:1;min-width:0"></textarea>
+          <button class="btn" type="submit">Gửi</button>
+        </form>` : '<p class="muted">Chọn một cuộc trò chuyện bên trái.</p>'}
+    </div>
+  </div>`;
+  const ta = document.getElementById("chattext");
+  if (ta) ta.value = draft;
+  const log = document.getElementById("chatlog");
+  if (log) log.scrollTop = log.scrollHeight;
+  clearTimeout(chatTimer);
+  chatTimer = setTimeout(() => {
+    // Không làm mất chữ đang gõ: chỉ tải lại khi ô trả lời trống hoặc giữ lại bản nháp.
+    if (tab === "chats" && !document.getElementById("app").hidden) renderChats({ keepDraft: true });
+  }, 10_000);
+}
+
+document.getElementById("chats").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-chat]");
+  if (!b) return;
+  chatOpen = b.dataset.chat;
+  renderChats();
+});
+document.getElementById("chats").addEventListener("keydown", (e) => {
+  if (e.target.id === "chattext" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    document.getElementById("chatform").requestSubmit();
+  }
+});
+document.getElementById("chats").addEventListener("submit", async (e) => {
+  if (e.target.id !== "chatform") return;
+  e.preventDefault();
+  const ta = document.getElementById("chattext");
+  const text = ta.value.trim();
+  if (!text || !chatOpen) return;
+  ta.disabled = true;
+  const r = await api(`/api/admin/chats/${encodeURIComponent(chatOpen)}`, { method: "POST", body: JSON.stringify({ text }) });
+  ta.disabled = false;
+  if (!r.ok) { toast((await r.json().catch(() => ({}))).error || "Không gửi được."); return; }
+  ta.value = "";
+  renderChats();
+});
+// Số tin chưa đọc trên nút tab, cập nhật mỗi phút kể cả khi đang ở tab khác.
+setInterval(() => { if (me && !document.getElementById("app").hidden && tab !== "chats") refreshChatBadge(); }, 60_000);

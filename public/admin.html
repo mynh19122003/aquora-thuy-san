@@ -60,7 +60,7 @@
     </form>
   </div>
   <div id="app" hidden>
-    <div class="filters"><button class="chip active" data-tab="overview">Tổng quan</button><button class="chip" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="ai-reports">Báo cáo AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button><button class="chip" data-tab="nutrition">Dinh dưỡng</button><button class="chip" data-tab="staff" id="stafftab" hidden>Quản trị viên</button></div>
+    <div class="filters"><button class="chip active" data-tab="overview">Tổng quan</button><button class="chip" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="chats" id="chatstab">Tin nhắn</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="ai-reports">Báo cáo AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button><button class="chip" data-tab="nutrition">Dinh dưỡng</button><button class="chip" data-tab="staff" id="stafftab" hidden>Quản trị viên</button></div>
     <div class="small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">
       <span>Đang đăng nhập: <b id="who"></b> <span class="muted" id="whorole"></span> · nhật ký ghi tên này</span>
       <button class="chip" type="button" id="accbtn">Tài khoản của tôi</button>
@@ -94,6 +94,7 @@
     <button class="btn" type="button" id="more" hidden style="margin:12px 0">Tải thêm</button>
     <div id="lib" hidden></div>
     <div id="nutri" hidden></div>
+    <div id="chats" hidden></div>
     <div id="overview" hidden></div>
   </div>
   <dialog id="gddlg" style="border:0;border-radius:16px;padding:20px;max-width:720px;width:94vw">

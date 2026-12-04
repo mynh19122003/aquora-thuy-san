@@ -173,6 +173,44 @@ class ApiClient {
         return NutritionAnswer.fromJson(_decode(res));
       });
 
+  /// Trò chuyện với AI. [history]: vài lượt gần nhất để AI hiểu mạch (máy chủ không lưu phiên).
+  Future<NutritionAnswer> chatAi(
+          {required String message, List<ChatMessage> history = const [], String species = '', String region = ''}) =>
+      _guard(() async {
+        final res = await _http
+            .post(_uri('/api/chat/ai'),
+                headers: {'content-type': 'application/json', ...authHeaders},
+                body: jsonEncode({
+                  'message': message,
+                  'species': species,
+                  'region': region,
+                  'history': [
+                    for (final m in history) {'role': m.mine ? 'user' : 'ai', 'text': m.text}
+                  ],
+                }))
+            .timeout(const Duration(seconds: 90));
+        return NutritionAnswer.fromJson(_decode(res));
+      });
+
+  /// Tin nhắn với chuyên gia (cần đăng nhập). Đọc xong thì máy chủ đánh dấu đã xem.
+  Future<List<ChatMessage>> expertChat() => _guard(() async {
+        final res = await _http.get(_uri('/api/me/chat'), headers: authHeaders).timeout(const Duration(seconds: 20));
+        if (res.statusCode == 401) throw sessionExpired;
+        return _messages(_decode(res));
+      });
+
+  Future<List<ChatMessage>> sendExpertChat(String text) => _guard(() async {
+        final res = await _postJson('/api/me/chat', {'text': text});
+        if (res.statusCode == 401) throw sessionExpired;
+        return _messages(_decode(res));
+      });
+
+  List<ChatMessage> _messages(Map<String, dynamic> body) =>
+      (body['messages'] is List ? body['messages'] as List : const [])
+          .whereType<Map>()
+          .map((e) => ChatMessage.fromJson(e.cast<String, dynamic>()))
+          .toList();
+
   Future<void> reportAiResult({required String kind, required String resultId, required String reason}) =>
       _guard(() async {
         _decode(await _postJson('/api/ai-reports', {'kind': kind, 'resultId': resultId, 'reason': reason},

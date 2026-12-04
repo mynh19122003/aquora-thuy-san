@@ -61,4 +61,6 @@ export const LIMITS = {
   login: { limit: 60, windowMs: 10 * MIN }, // ngoài khoá 10 phút sau 5 lần sai của từng số điện thoại
   adminAuth: { limit: 30, windowMs: 10 * MIN },
   nutritionAsk: { limit: 20, windowMs: 60 * MIN }, // chỉ tính câu hỏi phải gọi AI (không tính câu có trong bộ đệm)
+  chatAi: { limit: 30, windowMs: 60 * MIN }, // trò chuyện với AI, theo IP
+  expertChat: { limit: 60, windowMs: 60 * MIN }, // tin nhắn gửi chuyên gia, theo tài khoản
 };

@@ -6,12 +6,12 @@ import { limitByIp } from "../http/rate-limit.js";
 import { store } from "../store.js";
 
 const router = createRouter();
-const kinds = new Map([["diagnosis", "chan-doan"], ["water", "nuoc"], ["nutrition", "nutrition-questions"]]);
+const kinds = new Map([["diagnosis", "chan-doan"], ["water", "nuoc"], ["nutrition", "nutrition-questions"], ["chat", "ai-chats"]]);
 const reasons = new Set(["unsafe", "offensive", "incorrect", "other"]);
 
 async function contentFor(kind, resultId) {
-  if (kind === "nutrition") {
-    const answer = await store.get("nutrition-questions", resultId);
+  if (kind === "nutrition" || kind === "chat") {
+    const answer = await store.get(kinds.get(kind), resultId);
     return answer ? { answer: answer.answer, tips: answer.tips } : null;
   }
   const lead = await store.get("leads", resultId);

@@ -102,6 +102,8 @@ router.post("/api/me/delete", requireUser, async (req, res) => {
   }
   for (const q of await store.find("nutrition-questions", { userId })) await store.update("nutrition-questions", q.id, (x) => (x.userId = null));
   await store.remove("user-data", userId); // ao, nhật ký, lịch sử đã đồng bộ
+  await store.remove("expert-chats", userId); // tin nhắn với chuyên gia
+  for (const q of await store.find("ai-chats", { userId })) await store.update("ai-chats", q.id, (x) => (x.userId = null));
   res.json({ ok: true, deletedCases: cases });
 });
 

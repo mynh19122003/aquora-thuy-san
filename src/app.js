@@ -12,6 +12,7 @@ import adminAccountRoutes from "./routes/admin-accounts.js";
 import adminContentRoutes from "./routes/admin-content.js";
 import adminCaseRoutes from "./routes/admin-cases.js";
 import aiReportRoutes from "./routes/ai-reports.js";
+import chatRoutes from "./routes/chat.js";
 import { securityHeaders } from "./http/security.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,6 +29,7 @@ export function createApp(app = express()) {
 
   app.use(publicRoutes); // /api/health, /api/catalog, /api/media/:file
   app.use(nutritionRoutes); // /api/nutrition/ask
+  app.use(chatRoutes); // /api/chat/ai, /api/me/chat, /api/admin/chats
   app.use(aiReportRoutes); // /api/ai-reports, /api/admin/ai-reports
   app.use(caseRoutes); // /api/diagnose, /api/water/diagnose, /api/contact
   app.use(orderRoutes); // /api/orders

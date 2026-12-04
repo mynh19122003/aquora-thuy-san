@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'account_screens.dart';
+import 'chat_screen.dart';
 import 'widgets.dart';
 
 /// Nút "Liên hệ chuyên gia" — có ở mọi màn kết quả để người nuôi được tư vấn chuyên sâu.
@@ -115,6 +116,27 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                 Text('Mã ca: ${widget.caseId}', style: const TextStyle(fontWeight: FontWeight.w600)),
               ],
               const SizedBox(height: 14),
+              SectionCard(
+                padding: EdgeInsets.zero,
+                tint: true,
+                child: Column(children: [
+                  ListRowH(
+                    key: const Key('open-expert-chat'),
+                    icon: Icons.forum_outlined,
+                    title: 'Nhắn tin với chuyên gia',
+                    subtitle: 'Trò chuyện ngay trong app, xem lại khi chuyên gia trả lời',
+                    onTap: () => openExpertChat(context),
+                  ),
+                  const Divider(height: 1),
+                  ListRowH(
+                    key: const Key('open-ai-chat'),
+                    icon: Icons.auto_awesome_outlined,
+                    title: 'Trò chuyện với AI',
+                    subtitle: 'Hỏi nhanh về bệnh, nước ao, cho ăn',
+                    onTap: () => openAiChat(context),
+                  ),
+                ]),
+              ),
               if (contact.hotline.isNotEmpty)
                 SectionCard(
                   padding: EdgeInsets.zero,

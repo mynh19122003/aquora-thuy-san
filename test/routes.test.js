@@ -355,11 +355,51 @@ test("quên mật khẩu: chuyên gia đặt mật khẩu tạm, người nuôi 
   assert.equal((await store.findOne("users", { phone: "0977000111" })).passResetBy, "Kỹ sư Hà (0909000999)");
 });
 
+test("trò chuyện: AI cần bật, nhắn chuyên gia cần đăng nhập, chuyên gia trả lời ở trang quản trị", async () => {
+  assert.equal((await call("POST", "/api/chat/ai", { body: { message: "x" } })).status, 400, "tin quá ngắn");
+  const off = await call("POST", "/api/chat/ai", { body: { message: "Tôm nổi đầu buổi sáng là sao?", history: [{ role: "user", text: "chào" }] } });
+  assert.equal(off.status, 503, "chưa có khoá AI thì báo, không trả lời giả");
+  assert.match(off.d.error, /chuyên gia/);
+
+  assert.equal((await call("GET", "/api/me/chat")).status, 401);
+  assert.equal((await call("POST", "/api/me/chat", { body: { text: "Chào" } })).status, 401);
+  const reg = await registerUser({ phone: "0977000222", password: "nguoinuoi3", name: "Chị Tư" });
+  const me = reg.d.token;
+  assert.deepEqual((await call("GET", "/api/me/chat", { token: me })).d.messages, []);
+  assert.equal((await call("POST", "/api/me/chat", { token: me, body: { text: "   " } })).status, 400);
+  const sent = await call("POST", "/api/me/chat", { token: me, body: { text: "Ao tôm 40 ngày bị phân trắng, xử lý sao?" } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.d));
+  assert.equal(sent.d.messages.length, 1);
+
+  assert.equal((await call("GET", "/api/admin/chats")).status, 401, "chỉ quản trị xem được");
+  const list = await call("GET", "/api/admin/chats", { token: admin });
+  const t = list.d.threads.find((x) => x.phone === "0977000222");
+  assert.ok(t && t.unreadStaff && list.d.unread >= 1, JSON.stringify(list.d));
+  assert.equal(t.messages, undefined, "danh sách không gửi kèm toàn bộ tin");
+  const open = await call("GET", `/api/admin/chats/${t.id}`, { token: admin });
+  assert.equal(open.d.messages[0].text, "Ao tôm 40 ngày bị phân trắng, xử lý sao?");
+  assert.equal((await call("GET", "/api/admin/chats", { token: admin })).d.threads.find((x) => x.id === t.id).unreadStaff, false, "mở ra là đã đọc");
+  const reply = await call("POST", `/api/admin/chats/${t.id}`, { token: admin, body: { text: "Chị giảm 30% thức ăn và gửi ảnh phân giúp em." } });
+  assert.equal(reply.status, 201);
+
+  const mine = await call("GET", "/api/me/chat", { token: me });
+  assert.equal(mine.d.unread, 1);
+  assert.equal(mine.d.messages[1].from, "staff");
+  assert.equal(mine.d.messages[1].by, "Kỹ sư Hà");
+  assert.equal(mine.d.messages[1].actor, undefined, "không lộ số điện thoại nhân sự");
+  assert.equal((await call("GET", "/api/me/chat", { token: me })).d.unread, 0, "đọc rồi thì hết báo");
+
+  // Xoá tài khoản thì xoá luôn tin nhắn với chuyên gia.
+  assert.equal((await call("POST", "/api/me/delete", { token: me, body: { password: "nguoinuoi3" } })).status, 200);
+  assert.equal(await store.get("expert-chats", t.id), null);
+});
+
 test("báo cáo AI: nhận cả khách, kiểm tra mã và lý do, chỉ quản trị được xem và đánh dấu", async () => {
   const cases = [
     ["diagnosis", "001122334455", "leads", { type: "chan-doan", phone: "0980000000", ai: { result: { summary: "Chẩn đoán thử" } } }],
     ["water", "001122334456", "leads", { type: "nuoc", ai: { result: { summary: "Nước thử" } } }],
     ["nutrition", "0011223344", "nutrition-questions", { answer: "Câu trả lời thử", question: "Câu hỏi riêng", tips: [] }],
+    ["chat", "00aa11bb22cc", "ai-chats", { answer: "Trả lời trò chuyện", message: "Tin riêng", tips: [] }],
   ];
   for (const [kind, resultId, collection, payload] of cases) {
     await store.add(collection, { ...payload, id: resultId, createdAt: new Date().toISOString() });
@@ -369,7 +409,8 @@ test("báo cáo AI: nhận cả khách, kiểm tra mã và lý do, chỉ quản 
   assert.equal((await call("POST", "/api/ai-reports", { body: { kind: "water", resultId: cases[1][1], reason: "tự nhập" } })).status, 400);
   assert.equal((await call("GET", "/api/admin/ai-reports", { token: user })).status, 403);
   const rows = (await call("GET", "/api/admin/ai-reports", { token: admin })).d;
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows.find((row) => row.kind === "chat").content, { answer: "Trả lời trò chuyện", tips: [] });
   assert.deepEqual(rows.find((row) => row.kind === "diagnosis").content, { summary: "Chẩn đoán thử" });
   assert.deepEqual(rows.find((row) => row.kind === "nutrition").content, { answer: "Câu trả lời thử", tips: [] });
   assert.equal((await call("PATCH", `/api/admin/ai-reports/${rows[0].id}/review`, { token: user })).status, 403);

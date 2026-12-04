@@ -24,6 +24,7 @@ import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/ui/analyzing_screen.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
 import 'package:aquora_app/ui/disease_screen.dart';
+import 'package:aquora_app/ui/chat_screen.dart';
 import 'package:aquora_app/ui/expert.dart';
 import 'package:aquora_app/ui/history_screen.dart';
 import 'package:aquora_app/ui/nutrition_screen.dart';
@@ -111,10 +112,34 @@ ApiClient _api(Map<String, dynamic> catalog, {required bool offline}) => ApiClie
               },
             ],
           '/api/me/sync' => {},
+          '/api/me/chat' => {
+              'messages': [
+                {
+                  'id': 'c1',
+                  'from': 'user',
+                  'text': 'Ao tôm 40 ngày, sáng nay thấy phân trắng nổi ở góc ao.',
+                  'at': '2026-12-04T07:10:00+07:00'
+                },
+                {
+                  'id': 'c2',
+                  'from': 'staff',
+                  'by': 'Kỹ sư Hà',
+                  'text': 'Anh giảm 30% thức ăn hôm nay, bật thêm quạt nước và chụp giúp em ảnh đường ruột tôm nhé.',
+                  'at': '2026-12-04T07:25:00+07:00'
+                },
+                {
+                  'id': 'c3',
+                  'from': 'user',
+                  'text': 'Dạ, em gửi ảnh qua mục Chẩn đoán rồi.',
+                  'at': '2026-12-04T07:40:00+07:00'
+                },
+              ],
+              'unread': 0,
+            },
           _ => {'error': 'Không có dữ liệu giả lập'},
         };
-        return http.Response.bytes(
-            utf8.encode(jsonEncode(body)), {'/api/catalog', '/api/me/cases', '/api/me/sync'}.contains(path) ? 200 : 404,
+        return http.Response.bytes(utf8.encode(jsonEncode(body)),
+            {'/api/catalog', '/api/me/cases', '/api/me/sync', '/api/me/chat'}.contains(path) ? 200 : 404,
             headers: {'content-type': 'application/json; charset=utf-8'});
       }),
     );
@@ -307,6 +332,8 @@ void main() {
       await close();
       await start(signedIn: true);
       await route('H23-AnhCuaToi', const MyCasesScreen());
+      await route('H28-NhanChuyenGia', const ExpertChatScreen());
+      await route('H29-TroChuyenAI', const AiChatScreen());
       await open(const ProfileScreen());
       await shot('H24-TaiKhoan');
       unawaited(DeleteAccountDialog.show(screenContext()));

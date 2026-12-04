@@ -335,6 +335,37 @@ class NutritionAnswer {
       );
 }
 
+// ---------- Trò chuyện ----------
+
+/// Một tin nhắn. [from]: 'user' (người nuôi), 'ai' (trợ lý AI), 'staff' (chuyên gia).
+class ChatMessage {
+  const ChatMessage(
+      {required this.from,
+      required this.text,
+      this.id = '',
+      this.at,
+      this.by = '',
+      this.tips = const [],
+      this.askExpert = false});
+
+  final String id, from, text, by;
+  final DateTime? at;
+  final List<String> tips;
+
+  /// AI gợi ý chuyển sang chuyên gia.
+  final bool askExpert;
+
+  bool get mine => from == 'user';
+
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+        id: _str(j['id']),
+        from: _str(j['from']),
+        text: _str(j['text']),
+        by: _str(j['by']),
+        at: DateTime.tryParse(_str(j['at']))?.toLocal(),
+      );
+}
+
 // ---------- Chẩn đoán bệnh ----------
 
 class Differential {
