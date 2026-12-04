@@ -108,7 +108,14 @@ Widget _numField(TextEditingController c, String label, {String? suffix, String?
       inputFormatters: _numberInput,
       decoration: InputDecoration(
           labelText: label,
-          suffixText: suffix,
+          suffixText: icon == null ? suffix : null,
+          suffixIcon: icon != null && suffix != null
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+                  child: Center(widthFactor: 1, child: Text(suffix, style: AppType.body)),
+                )
+              : null,
+          suffixIconConstraints: const BoxConstraints(minHeight: AppSpace.touch),
           helperText: helper,
           helperMaxLines: 3,
           prefixIcon: icon == null ? null : Padding(padding: const EdgeInsets.all(6), child: IconTile(icon, size: 34))),
@@ -192,6 +199,59 @@ class _FeedCalcTabState extends State<_FeedCalcTab> with AutomaticKeepAliveClien
     return PageList(children: [
       const WaveHero(asset: AppPhotos.pond, semanticLabel: AppPhotos.pondLabel, height: 128),
       const ScreenHeader('Tính lượng ăn', subtitle: 'Biết mỗi ngày cần bao nhiêu kg'),
+      SectionCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: Row(children: [
+          const Text('Loài nuôi', style: AppType.cardTitle),
+          const SizedBox(width: AppSpace.gap),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: species,
+                isExpanded: true,
+                itemHeight: null,
+                style: AppType.body,
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _species = value;
+                    _pondId = null;
+                  });
+                },
+                items: [
+                  for (final id in feeding.keys)
+                    DropdownMenuItem(
+                      value: id,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: AppSpace.touch),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(catalog.speciesName(id), textAlign: TextAlign.start),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      ),
+      SectionCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _numField(_count, 'Số con thả', suffix: 'con', key: const Key('feed-count'), icon: Icons.numbers),
+          const SizedBox(height: 12),
+          _numField(_weight, 'Cỡ trung bình',
+              suffix: 'g/con',
+              key: const Key('feed-weight'),
+              icon: Icons.scale_outlined,
+              helper: 'Cân mẫu 30–50 con, lấy tổng khối lượng (g) chia số con.'),
+          const SizedBox(height: 12),
+          _numField(_survival, 'Tỉ lệ sống', suffix: '%', icon: Icons.percent_rounded),
+        ]),
+      ),
       if (ponds.isNotEmpty) ...[
         const SectionTitle('Lấy số liệu từ ao của tôi'),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -200,35 +260,6 @@ class _FeedCalcTabState extends State<_FeedCalcTab> with AutomaticKeepAliveClien
         ]),
         const SizedBox(height: 14),
       ],
-      SectionCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SectionTitle('Loài nuôi'),
-          SpeciesPicker(
-            value: species,
-            only: feeding.keys.toSet(),
-            allowUnknown: false,
-            onChanged: (v) => setState(() {
-              _species = v;
-              _pondId = null;
-            }),
-          ),
-        ]),
-      ),
-      SectionCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SectionTitle('Đàn nuôi'),
-          _FieldRow([
-            _numField(_count, 'Số con thả', suffix: 'con', key: const Key('feed-count'), icon: Icons.numbers),
-            _numField(_survival, 'Tỉ lệ sống ước tính', suffix: '%', icon: Icons.percent_rounded),
-          ]),
-          const SizedBox(height: 12),
-          _numField(_weight, 'Cỡ con trung bình',
-              suffix: 'g/con',
-              key: const Key('feed-weight'),
-              icon: Icons.scale_outlined,
-              helper: 'Cân mẫu 30–50 con, lấy tổng khối lượng (g) chia số con.'),
-        ]),
-      ),
       SectionCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SectionTitle('Điều kiện ao hôm nay (không bắt buộc)'),
