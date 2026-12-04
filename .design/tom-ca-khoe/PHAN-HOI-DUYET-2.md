@@ -1,5 +1,7 @@
 # Phản hồi duyệt đợt 1 (lần 2): DUYỆT hướng xanh ngọc, làm tiếp đợt 2–7
 
+> **Tạm dừng (04/12/2026):** chủ dự án chưa ưng hướng này. Xem `docs/YEU-CAU-CODEX-10-PHUONG-AN.md`.
+
 Ngày 04/12/2026. Xem 2 ảnh dựng thử `screenshots/01-trang-chu-390x844.png`, `screenshots/02-chan-doan-benh-390x844.png`.
 **Duyệt hướng thiết kế.** Bố cục đã khớp 5 ảnh mẫu và các mục C của `PHAN-HOI-DUYET-1.md`. Làm tiếp đợt 2–7 theo
 `docs/YEU-CAU-CODEX-GIAO-DIEN.md`, kèm các chỉnh sửa dưới đây (gộp vào đợt tương ứng, không cần gửi duyệt lại).
