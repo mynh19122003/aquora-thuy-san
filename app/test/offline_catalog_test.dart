@@ -95,7 +95,7 @@ void main() {
     await tester.pumpWidget(buildApp(prefs, api: _api(() => up)));
     await tester.pumpAndSettle();
     expect(find.textContaining('đang dùng dữ liệu đã lưu'), findsOneWidget);
-    expect(find.textContaining('Chào buổi'), findsOneWidget, reason: 'vẫn vào được Trang chủ');
+    expect(find.text('Màu nước ao'), findsOneWidget, reason: 'vẫn vào được Trang chủ');
 
     up = true;
     await tester.tap(find.text('Thử lại'));

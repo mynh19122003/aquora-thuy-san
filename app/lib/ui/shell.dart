@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'diagnose_screen.dart';
@@ -71,11 +70,16 @@ class AppShell extends StatelessWidget {
               extended: constraints.maxWidth >= 1200,
               labelType: constraints.maxWidth >= 1200 ? NavigationRailLabelType.none : NavigationRailLabelType.all,
               backgroundColor: AppColors.surface,
-              leading: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text(appName,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.brand, letterSpacing: .5)),
+              leading: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                child: constraints.maxWidth >= 1200
+                    ? const BrandBar()
+                    : Image.asset(
+                        'assets/brand/logo.png',
+                        width: 38,
+                        height: 38,
+                        semanticLabel: 'Biểu trưng Tôm Cá Khoẻ',
+                      ),
               ),
               destinations: [
                 for (var i = 0; i < count; i++)
@@ -90,10 +94,9 @@ class AppShell extends StatelessWidget {
       }
       return Scaffold(
         body: body,
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: HNavigationBar(
           selectedIndex: index,
-          onDestinationSelected: nav.go,
-          backgroundColor: AppColors.surface,
+          onSelect: nav.go,
           destinations: [
             for (var i = 0; i < count; i++)
               NavigationDestination(icon: icon(i), selectedIcon: icon(i, selected: true), label: _dests[i].label),

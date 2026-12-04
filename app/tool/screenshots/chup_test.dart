@@ -12,6 +12,7 @@ import 'package:aquora_app/ui/account_screens.dart';
 import 'package:aquora_app/ui/ai_report.dart';
 import 'package:aquora_app/ui/otp_screen.dart';
 import 'package:aquora_app/ui/permissions.dart';
+import 'package:aquora_app/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,7 +93,7 @@ void main() {
     await start(t);
     await _shot(t, '02-trang-chu');
     for (final (i, tab) in [('03-nuoc-ao', 'Nước ao'), ('04-chan-doan', 'Chẩn đoán'), ('05-thu-vien', 'Thư viện')]) {
-      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+      await t.tap(find.descendant(of: find.byType(HNavigationBar), matching: find.text(tab)));
       await _shot(t, i);
     }
   });
@@ -100,7 +101,7 @@ void main() {
   testWidgets('Trang chủ và Chẩn đoán ở bố cục Windows 1280×800', (t) async {
     await start(t, size: const Size(1280, 800));
     await _shot(t, 'windows-trang-chu');
-    await t.tap(find.widgetWithText(FilledButton, 'Chọn ảnh từ máy'));
+    await t.tap(find.text('Chẩn đoán bệnh').last);
     await _shot(t, 'windows-chan-doan');
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 

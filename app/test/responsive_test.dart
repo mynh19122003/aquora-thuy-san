@@ -96,10 +96,14 @@ void main() {
           expect(tester.takeException(), isNull);
           if (windows && (tab == NavModel.home || tab == NavModel.diagnose)) {
             expect(find.byType(NavigationRail), findsOneWidget);
-            expect(find.text('Chọn ảnh từ máy'), findsOneWidget);
+            if (tab == NavModel.diagnose) {
+              expect(find.text('Chọn ảnh từ máy'), findsOneWidget);
+              expect(find.byType(DropTarget), findsOneWidget);
+            } else {
+              expect(find.text('Chẩn đoán bệnh'), findsOneWidget);
+            }
             expect(find.text('Chụp ảnh'), findsNothing);
             expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
-            if (tab == NavModel.diagnose) expect(find.byType(DropTarget), findsOneWidget);
           }
         },
             variant: entry.key == 'Windows'

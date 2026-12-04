@@ -16,6 +16,8 @@ import 'package:aquora_app/ui/disease_screen.dart';
 import 'package:aquora_app/ui/library_screen.dart';
 import 'package:aquora_app/ui/shell.dart';
 import 'package:aquora_app/ui/water_screen.dart';
+import 'package:aquora_app/ui/home_screen.dart';
+import 'package:aquora_app/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,25 +139,29 @@ Future<void> _pump(WidgetTester tester, Widget home, {bool shop = false, String 
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-Finder _nav(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder _nav(String label) => find.descendant(of: find.byType(HNavigationBar), matching: find.text(label));
 
 void main() {
   group('ẩn cửa hàng khi chưa đăng ký kinh doanh', () {
     testWidgets('mặc định: 4 tab, không có Cửa hàng, Giỏ hàng; có Ảnh của tôi, Chuyên gia', (tester) async {
       await _pump(tester, const AppShell());
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(tester.widget<HNavigationBar>(find.byType(HNavigationBar)).destinations, hasLength(4));
       expect(_nav('Cửa hàng'), findsNothing);
       expect(find.text('Giỏ hàng'), findsNothing);
       expect(find.text('Sản phẩm thường dùng'), findsNothing);
       expect(find.byTooltip('Giỏ hàng'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Ảnh của tôi'), 240,
+          scrollable: find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first);
       expect(find.text('Ảnh của tôi'), findsOneWidget);
       expect(find.text('Chuyên gia'), findsOneWidget);
     });
 
     testWidgets('máy chủ bật lại thì hiện đủ 5 tab và giỏ hàng', (tester) async {
       await _pump(tester, const AppShell(), shop: true);
-      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(tester.widget<HNavigationBar>(find.byType(HNavigationBar)).destinations, hasLength(5));
       expect(_nav('Cửa hàng'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Giỏ hàng'), 240,
+          scrollable: find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first);
       expect(find.text('Giỏ hàng'), findsOneWidget);
     });
 

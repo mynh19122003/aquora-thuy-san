@@ -16,6 +16,7 @@ import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
 import 'package:aquora_app/ui/home_screen.dart';
 import 'package:aquora_app/ui/nutrition_screen.dart';
+import 'package:aquora_app/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -66,7 +67,7 @@ Future<void> reveal(WidgetTester t, Finder f) async {
 
 /// Kéo phần tử lên nếu nó đang nằm sau thanh điều hướng dưới (bấm vào sẽ trúng thanh điều hướng).
 Future<void> clearOfBottomBar(WidgetTester t, Finder f) async {
-  final bar = find.byType(NavigationBar).hitTestable();
+  final bar = find.byType(HNavigationBar).hitTestable();
   final bottom =
       bar.evaluate().isNotEmpty ? t.getTopLeft(bar.first).dy : t.view.physicalSize.height / t.view.devicePixelRatio;
   final y = t.getCenter(f.first).dy;
@@ -114,7 +115,7 @@ Future<void> enter(WidgetTester t, Finder f, String text) async {
 /// Chữ nằm trong Trang chủ (tránh trùng với nhãn cùng tên ở thanh điều hướng dưới).
 Finder onHome(String text) => find.descendant(of: find.byType(HomeScreen), matching: find.text(text));
 
-Finder navItem(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder navItem(String label) => find.descendant(of: find.byType(HNavigationBar), matching: find.text(label));
 
 Future<void> goTab(WidgetTester t, String label) async => tap(t, navItem(label));
 
@@ -199,7 +200,7 @@ void main() {
     expect(find.textContaining('Phát hiện bệnh sớm'), findsOneWidget);
     await tap(t, find.text('Bắt đầu'));
     await pumpUntil(t, homeReady, seconds: 40);
-    expect(find.text('Người nuôi'), findsOneWidget, reason: 'chưa nhập tên thì chào "Người nuôi"');
+    expect(onHome('Chẩn đoán bệnh'), findsOneWidget, reason: 'Trang chủ hiện điểm vào chẩn đoán');
     await reveal(t, find.text('Gần đây'));
     expect(find.text('Gần đây'), findsOneWidget);
   });
