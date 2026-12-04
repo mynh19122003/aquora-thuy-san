@@ -115,7 +115,7 @@ class _OfflineBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.warnSoft,
+        color: AppColors.brandWash,
         child: SafeArea(
           bottom: false,
           child: Padding(
@@ -124,8 +124,7 @@ class _OfflineBar extends StatelessWidget {
               const Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.warn),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text('Chưa kết nối được máy chủ, đang dùng dữ liệu đã lưu trên máy.',
-                    style: TextStyle(fontSize: 13, height: 1.35)),
+                child: Text('Chưa kết nối được máy chủ, đang dùng dữ liệu đã lưu trên máy.', style: AppType.body),
               ),
               TextButton(onPressed: loading ? null : onRetry, child: Text(loading ? 'Đang thử…' : 'Thử lại')),
             ]),

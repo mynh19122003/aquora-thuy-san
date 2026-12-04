@@ -809,10 +809,13 @@ class SpeciesPicker extends StatelessWidget {
     ];
     return Wrap(spacing: 8, runSpacing: 8, children: [
       for (final id in ids)
-        ChoiceChip(label: Text(catalog.speciesName(id)), selected: value == id, onSelected: (_) => onChanged(id)),
+        HChoiceChip(
+            label: catalog.speciesName(id),
+            icon: Icons.set_meal_outlined,
+            selected: value == id,
+            onSelected: (_) => onChanged(id)),
       // Loài chưa có trong danh sách (lươn, ba ba…): chọn "Đối tượng khác" rồi ghi tên.
-      if (allowUnknown)
-        ChoiceChip(label: const Text('Đối tượng khác'), selected: value.isEmpty, onSelected: (_) => onChanged('')),
+      if (allowUnknown) HChoiceChip(label: 'Đối tượng khác', selected: value.isEmpty, onSelected: (_) => onChanged('')),
     ]);
   }
 }
@@ -1102,20 +1105,20 @@ class _MultiImagePickerFieldState extends State<MultiImagePickerField> {
     if (widget.images.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
         decoration: BoxDecoration(
           color: _dragging ? AppColors.brandSoft : AppColors.brandSoft.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(AppShape.control),
           border: Border.all(color: _dragging ? AppColors.brand : AppColors.line, width: _dragging ? 1.5 : 1),
         ),
         child: Column(children: [
-          const Icon(Icons.add_a_photo_outlined, size: 34, color: AppColors.brand),
+          const IconTile(Icons.add_a_photo_outlined),
           const SizedBox(height: 8),
-          Text(widget.hint, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          Text(widget.hint, textAlign: TextAlign.center, style: AppType.body),
           if (ImagePickerField.isDesktop)
             const Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Text('hoặc kéo thả ảnh vào đây', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              child: Text('hoặc kéo thả ảnh vào đây', style: AppType.caption),
             ),
           const SizedBox(height: 14),
           buttons,
@@ -1147,7 +1150,7 @@ class _MultiImagePickerFieldState extends State<MultiImagePickerField> {
           _left > 0
               ? 'Đã chọn ${widget.images.length}/${widget.max} ảnh. Nên thêm ảnh gần vùng bệnh: mang, gan tuỵ, thân, phân.'
               : 'Đã đủ ${widget.max} ảnh.',
-          style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          style: AppType.body),
       const SizedBox(height: 10),
       if (_left > 0) buttons,
     ]);

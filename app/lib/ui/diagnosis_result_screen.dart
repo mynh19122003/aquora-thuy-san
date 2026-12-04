@@ -45,147 +45,161 @@ class DiagnosisResultScreen extends StatelessWidget {
     final topic = disease != null ? 'Ca nghi ${disease.name} (${r.confidence}%)' : 'Ca chưa xác định được bệnh';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kết quả chẩn đoán'), actions: [
-        ReportAiButton(kind: 'diagnosis', resultId: response.id, iconOnly: true),
-        ShareButton(
-          text: diagnosisShareText(response, speciesName: r.species),
-          image: image,
-        ),
-      ]),
-      body: PageList(children: [
-        if (image != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppShape.card),
-              child: AspectRatio(
-                aspectRatio: 16 / 10,
-                child: Image.memory(image!.bytes, fit: BoxFit.cover, semanticLabel: 'Ảnh đã gửi chẩn đoán'),
+      body: SafeArea(
+          bottom: false,
+          child: PageList(children: [
+            const BrandBar(),
+            ScreenHeader(unknown ? 'Chưa đủ dữ kiện' : 'Kết quả chẩn đoán',
+                subtitle: unknown ? 'AI chưa xác định được bệnh' : (r.species.isNotEmpty ? r.species : null),
+                showBack: true,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  ReportAiButton(kind: 'diagnosis', resultId: response.id, iconOnly: true),
+                  ShareButton(text: diagnosisShareText(response, speciesName: r.species), image: image),
+                ])),
+            if (image != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppShape.card),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: Image.memory(image!.bytes, fit: BoxFit.cover, semanticLabel: 'Ảnh đã gửi chẩn đoán'),
+                  ),
+                ),
               ),
+            SectionCard(
+              tint: true,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  IconTile(unknown ? Icons.image_search_outlined : Icons.auto_awesome_outlined),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text('Nhận định của AI', style: AppType.cardTitle)),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(
+                      child: Text(title, style: AppType.screenTitle.copyWith(color: AppColors.brand, fontSize: 22))),
+                  if (!unknown) ...[const SizedBox(width: 8), ConfidenceRing(r.confidence)],
+                ]),
+                if (disease != null && disease.severity.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: StatusPill(disease.severity, tone: _severityTone(disease.severity))),
+                ],
+                if (!unknown) ...[
+                  const SizedBox(height: 8),
+                  Text('Độ tin cậy: $confidenceLabel', style: AppType.caption),
+                ],
+                if (r.summary.isNotEmpty) ...[const SizedBox(height: 8), Text(r.summary, style: AppType.body)],
+                if (unknown && r.summary.isEmpty)
+                  const Text('Thử chụp rõ hơn hoặc liên hệ kỹ thuật viên để được hỗ trợ.', style: AppType.body),
+              ]),
             ),
-          ),
-        SectionCard(
-          padding: const EdgeInsets.all(20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              ConfidenceRing(r.confidence),
-              const SizedBox(width: 16),
-              Expanded(
+            if (unknown)
+              SectionCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const SectionTitle('Thử lại cho rõ hơn'),
+                if (r.photoTips.isNotEmpty) CheckLine(r.photoTips),
+                SoftButton(
+                    icon: Icons.photo_camera_outlined,
+                    onPressed: () {
+                      Navigator.of(context).maybePop();
+                    },
+                    child: const Text('Quay lại chẩn đoán')),
+              ])),
+            if (r.immediateActions.isNotEmpty)
+              SectionCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Eyebrow(r.species.isEmpty ? 'Kết quả' : r.species),
-                  Text(title,
-                      style:
-                          const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3, letterSpacing: -.2)),
-                  if (disease != null && disease.agent.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(disease.agent, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-                  ],
-                  if (disease != null && disease.severity.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    StatusTag(disease.severity, tone: _severityTone(disease.severity)),
-                  ],
+                  const SectionTitle('Việc cần làm ngay'),
+                  NumberedSteps(r.immediateActions),
                 ]),
               ),
-            ]),
-            const SizedBox(height: 14),
-            Text('Độ tin cậy: $confidenceLabel',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.4)),
-            if (r.summary.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(r.summary, style: const TextStyle(fontSize: 14.5, height: 1.5)),
-            ],
-          ]),
-        ),
-        if (needsLab) LabSampleCard(caseId: response.id, confidence: r.confidence, unknown: unknown),
-        if (r.demo || r.aiError)
-          Notice(
-            r.aiError
-                ? 'AI đang quá tải nên kết quả chỉ dựa trên mô tả. Kỹ thuật viên sẽ xem ảnh và gọi lại cho bạn.'
-                : 'Kết quả chế độ thử, chưa phân tích ảnh bằng AI.',
-            tone: NoticeTone.warn,
-          ),
-        if (r.needsLabTest)
-          const Notice(
-            'Nên lấy mẫu xét nghiệm PCR để khẳng định chắc chắn trước khi xử lý diện rộng.',
-            tone: NoticeTone.warn,
-            icon: Icons.science_outlined,
-          ),
-        SectionCard(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(color: AppColors.sand, shape: BoxShape.circle),
-              child: const Icon(Icons.support_agent, color: AppColors.accent),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Kỹ thuật viên sẽ gọi lại', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                  'Để xác nhận kết quả và hướng dẫn liều dùng${phone.isEmpty ? '' : ' qua số $phone'}. Kết quả AI chỉ mang tính tham khảo.${callHotlineSuffix(context, ' Cần gấp, gọi ')}',
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.45),
+            if (needsLab) LabSampleCard(caseId: response.id, confidence: r.confidence, unknown: unknown),
+            if (r.demo || r.aiError)
+              Notice(
+                r.aiError
+                    ? 'AI đang quá tải nên kết quả chỉ dựa trên mô tả. Kỹ thuật viên sẽ xem ảnh và gọi lại cho bạn.'
+                    : 'Kết quả chế độ thử, chưa phân tích ảnh bằng AI.',
+                tone: NoticeTone.warn,
+              ),
+            if (r.needsLabTest)
+              const Notice(
+                'Nên lấy mẫu xét nghiệm PCR để khẳng định chắc chắn trước khi xử lý diện rộng.',
+                tone: NoticeTone.warn,
+                icon: Icons.science_outlined,
+              ),
+            SectionCard(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: AppColors.sand, shape: BoxShape.circle),
+                  child: const Icon(Icons.support_agent, color: AppColors.accent),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Kỹ thuật viên sẽ gọi lại', style: AppType.cardTitle),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Để xác nhận kết quả và hướng dẫn liều dùng${phone.isEmpty ? '' : ' qua số $phone'}. Kết quả AI chỉ mang tính tham khảo.${callHotlineSuffix(context, ' Cần gấp, gọi ')}',
+                      style: AppType.body,
+                    ),
+                  ]),
                 ),
               ]),
             ),
-          ]),
-        ),
-        if (r.immediateActions.isNotEmpty)
-          SectionCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SectionTitle('Việc cần làm ngay'),
-              NumberedSteps(r.immediateActions),
-            ]),
-          ),
-        if (r.observedSigns.isNotEmpty)
-          SectionCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SectionTitle('Dấu hiệu AI nhận thấy'),
-              BulletList(r.observedSigns),
-            ]),
-          ),
-        if (disease != null)
-          SectionCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SectionTitle('Phác đồ điều trị'),
-              NumberedSteps(disease.protocol),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () =>
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiseaseScreen(disease))),
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Xem chi tiết bệnh'),
-                ),
+            if (r.observedSigns.isNotEmpty)
+              SectionCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SectionTitle('Dấu hiệu AI nhận thấy'),
+                  BulletList(r.observedSigns),
+                ]),
               ),
-            ]),
-          ),
-        if (disease != null) AdvisorNotesCard(disease.advisorNotes),
-        if (r.differentials.isNotEmpty && catalog != null)
-          SectionCard(
-            padding: EdgeInsets.zero,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 4), child: SectionTitle('Có thể nhầm với')),
-              for (final d in r.differentials)
-                if (catalog.diseaseById[d.diseaseId] case final other?)
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                    title: Text(other.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    trailing: StatusTag('${d.probability}%'),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiseaseScreen(other))),
+            if (disease != null)
+              SectionCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SectionTitle('Phác đồ điều trị'),
+                  NumberedSteps(disease.protocol),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiseaseScreen(disease))),
+                      icon: const Icon(Icons.arrow_forward, size: 18),
+                      label: const Text('Xem chi tiết bệnh'),
+                    ),
                   ),
-              const SizedBox(height: 8),
-            ]),
-          ),
-        if (products.isNotEmpty) ...[
-          const Padding(padding: EdgeInsets.only(top: 4), child: SectionTitle('Thuốc theo phác đồ')),
-          for (final p in products) ProductTile(p),
-        ],
-        if (r.photoTips.isNotEmpty) Notice('Mẹo chụp ảnh: ${r.photoTips}', icon: Icons.photo_camera_outlined),
-      ]),
+                ]),
+              ),
+            if (disease != null) AdvisorNotesCard(disease.advisorNotes),
+            if (r.differentials.isNotEmpty && catalog != null)
+              SectionCard(
+                padding: EdgeInsets.zero,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 4), child: SectionTitle('Có thể nhầm với')),
+                  for (final d in r.differentials)
+                    if (catalog.diseaseById[d.diseaseId] case final other?)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                        title: Text(other.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        trailing: StatusTag('${d.probability}%'),
+                        onTap: () =>
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiseaseScreen(other))),
+                      ),
+                  const SizedBox(height: 8),
+                ]),
+              ),
+            if (products.isNotEmpty) ...[
+              const Padding(padding: EdgeInsets.only(top: 4), child: SectionTitle('Thuốc theo phác đồ')),
+              for (final p in products) ProductTile(p),
+            ],
+            if (!unknown && r.photoTips.isNotEmpty)
+              Notice('Mẹo chụp ảnh: ${r.photoTips}', icon: Icons.photo_camera_outlined),
+          ])),
       // Mọi trường hợp đều có nút Liên hệ chuyên gia; khi cửa hàng bật thì thêm nút mua cả phác đồ.
       bottomNavigationBar: BottomActionBar(
         child: Row(children: [

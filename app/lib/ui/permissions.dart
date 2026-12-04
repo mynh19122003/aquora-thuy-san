@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+import 'widgets.dart';
+
 Future<bool> confirmPermission(
   BuildContext context, {
   required String title,
@@ -10,14 +13,18 @@ Future<bool> confirmPermission(
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
-        title: Text(title),
+        title: Row(children: [
+          const IconTile(Icons.lock_outline),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: AppType.cardTitle))
+        ]),
         content: Text(explanation),
         actions: [
-          TextButton(
+          SoftButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Để sau'),
           ),
-          FilledButton(
+          PrimaryButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(confirmLabel),
           ),

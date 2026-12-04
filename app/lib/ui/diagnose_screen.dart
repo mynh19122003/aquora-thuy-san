@@ -123,126 +123,151 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
       _voiceNonce++;
     }
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chẩn đoán bệnh'),
-        actions: [
-          IconButton(
-            tooltip: 'Lịch sử',
-            icon: const Icon(Icons.history),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _form,
-        child: PageList(children: [
-          const _PendingBanner(),
-          AutoGallery(
-            aspectRatio: 2.2, // thấp hơn để phần chụp ảnh vẫn nằm trong màn hình đầu
-            images: catalog?.galleries['diagnose'] ?? const [],
-          ),
-          const Eyebrow('Gửi ảnh — nhận kết quả trong khoảng 30 giây'),
-          const SizedBox(height: 4),
-          SectionCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              MultiImagePickerField(
-                images: _images,
-                onChanged: (imgs) => setState(() => _images = imgs),
-                hint: ImagePickerField.hasCamera
-                    ? 'Chụp 1–4 ảnh: toàn thân, mang, gan tuỵ hoặc phân. Chụp gần, đủ sáng, có thể đặt trên nền trắng.'
-                    : 'Chọn 1–4 ảnh rõ nét, đủ sáng: toàn thân, mang, gan tuỵ hoặc phân.',
-              ),
-              _PondPicker(
-                selected: _pondId,
-                onSelected: (pond, summary) => setState(() {
-                  _pondId = pond?.id;
-                  if (pond != null) {
-                    _species = pond.species;
-                    _pond.text = summary;
-                  } else {
-                    _pond.clear();
-                  }
-                }),
-              ),
-              const SizedBox(height: 16),
-              const SectionTitle('Đối tượng nuôi'),
-              SpeciesPicker(value: _species, onChanged: (s) => setState(() => _species = s)),
-              if (_species.isEmpty) ...[
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _speciesOther,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Tên đối tượng nuôi',
-                    hintText: 'Ví dụ: lươn, ba ba, cá lóc…',
-                  ),
+      body: SafeArea(
+        bottom: false,
+        child: Form(
+          key: _form,
+          child: PageList(children: [
+            const BrandBar(),
+            ScreenHeader('Chẩn đoán bệnh',
+                subtitle: 'Chụp ảnh hoặc mô tả dấu hiệu',
+                trailing: IconButton(
+                  tooltip: 'Lịch sử',
+                  icon: const Icon(Icons.history),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
+                )),
+            const _PendingBanner(),
+            if ((catalog?.galleries['diagnose'] ?? const []).isNotEmpty)
+              AutoGallery(aspectRatio: 2.6, images: catalog!.galleries['diagnose']!)
+            else
+              const WaveHero(asset: AppPhotos.fish, semanticLabel: AppPhotos.fishLabel, height: 122),
+            const SizedBox(height: AppSpace.gap),
+            SectionCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                MultiImagePickerField(
+                  images: _images,
+                  onChanged: (imgs) => setState(() => _images = imgs),
+                  hint: ImagePickerField.hasCamera
+                      ? 'Chụp 1–4 ảnh: toàn thân, mang, gan tuỵ hoặc phân. Chụp gần, đủ sáng, có thể đặt trên nền trắng.'
+                      : 'Chọn 1–4 ảnh rõ nét, đủ sáng: toàn thân, mang, gan tuỵ hoặc phân.',
                 ),
-              ],
-              const SizedBox(height: 16),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _description,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: InputDecoration(
-                      labelText: 'Mô tả tình trạng',
-                      hintText: VoiceInputButton.supported
-                          ? 'Gõ hoặc bấm micro để nói. Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…'
-                          : 'Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…',
-                      alignLabelWithHint: true,
+                _PondPicker(
+                  selected: _pondId,
+                  onSelected: (pond, summary) => setState(() {
+                    _pondId = pond?.id;
+                    if (pond != null) {
+                      _species = pond.species;
+                      _pond.text = summary;
+                    } else {
+                      _pond.clear();
+                    }
+                  }),
+                ),
+                const SizedBox(height: 16),
+                const SectionTitle('Đối tượng nuôi'),
+                SpeciesPicker(value: _species, onChanged: (s) => setState(() => _species = s)),
+                if (_species.isEmpty) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _speciesOther,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Tên đối tượng nuôi',
+                      hintText: 'Ví dụ: lươn, ba ba, cá lóc…',
                     ),
                   ),
-                ),
-                if (VoiceInputButton.supported) ...[
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: VoiceInputButton(
-                        key: ValueKey(_voiceNonce), controller: _description, autoStart: _voiceNonce > 0),
-                  ),
                 ],
-              ]),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _pond,
-                minLines: 1,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Thông tin ao (không bắt buộc)',
-                  hintText: 'Diện tích, mật độ, ngày tuổi, pH, độ mặn…',
+                const SizedBox(height: 16),
+                const SectionTitle('Dấu hiệu thấy được'),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _description,
+                  builder: (context, value, _) {
+                    final lines = value.text.split('\n');
+                    return Wrap(spacing: 8, runSpacing: 6, children: [
+                      for (final symptom in const ['Đốm trắng', 'Đỏ thân', 'Bỏ ăn', 'Dạt bờ'])
+                        HChoiceChip(
+                            label: symptom,
+                            selected: lines.contains(symptom),
+                            onSelected: (selected) {
+                              if (selected) {
+                                lines.add(symptom);
+                              } else {
+                                lines.remove(symptom);
+                              }
+                              _description.text = lines.where((line) => line.isNotEmpty).join('\n');
+                              _description.selection = TextSelection.collapsed(offset: _description.text.length);
+                            }),
+                    ]);
+                  },
                 ),
-              ),
-            ]),
-          ),
-          SectionCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SectionTitle('Liên hệ'),
-              const Text('Kỹ thuật viên sẽ gọi lại để xác nhận kết quả và tư vấn điều trị miễn phí.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 13)),
-              const SizedBox(height: 12),
-              ContactFields(name: _name, phone: _phone, region: _region),
-            ]),
-          ),
-          if (_images.isNotEmpty)
-            TrainConsentTile(value: _trainConsent, onChanged: (v) => setState(() => _trainConsent = v)),
-          Notice(
-            aiEnabled
-                ? 'Kết quả do AI phân tích, mang tính tham khảo với độ chính xác mục tiêu 80–90%. Mỗi kết quả đều kèm độ tin cậy; bệnh do virus cần xét nghiệm PCR để khẳng định.'
-                : 'Máy chủ đang chạy chế độ thử (chưa kết nối AI). Kết quả chỉ dựa trên từ khoá trong mô tả.',
-            tone: aiEnabled ? NoticeTone.info : NoticeTone.warn,
-          ),
-          FilledButton.icon(
-            onPressed: _sending ? null : _submit,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            icon: _sending
-                ? const SizedBox(
-                    width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.biotech_outlined),
-            label: Text(_sending ? 'Đang phân tích…' : 'Chẩn đoán'),
-          ),
-        ]),
+                const SizedBox(height: 8),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _description,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: 'Mô tả tình trạng',
+                        hintText: VoiceInputButton.supported
+                            ? 'Gõ hoặc bấm micro để nói. Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…'
+                            : 'Ví dụ: tôm 35 ngày, bỏ ăn, gan nhạt màu…',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ),
+                  if (VoiceInputButton.supported) ...[
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: VoiceInputButton(
+                          key: ValueKey(_voiceNonce), controller: _description, autoStart: _voiceNonce > 0),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _pond,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Thông tin ao (không bắt buộc)',
+                    hintText: 'Diện tích, mật độ, ngày tuổi, pH, độ mặn…',
+                  ),
+                ),
+              ]),
+            ),
+            SectionCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const SectionTitle('Liên hệ'),
+                const Text('Kỹ thuật viên sẽ gọi lại để xác nhận kết quả và tư vấn điều trị miễn phí.',
+                    style: AppType.body),
+                const SizedBox(height: 12),
+                ContactFields(name: _name, phone: _phone, region: _region),
+              ]),
+            ),
+            if (_images.isNotEmpty)
+              TrainConsentTile(value: _trainConsent, onChanged: (v) => setState(() => _trainConsent = v)),
+            Notice(
+              aiEnabled
+                  ? 'Kết quả do AI phân tích, mang tính tham khảo với độ chính xác mục tiêu 80–90%. Mỗi kết quả đều kèm độ tin cậy; bệnh do virus cần xét nghiệm PCR để khẳng định.'
+                  : 'Máy chủ đang chạy chế độ thử (chưa kết nối AI). Kết quả chỉ dựa trên từ khoá trong mô tả.',
+              tone: aiEnabled ? NoticeTone.info : NoticeTone.warn,
+            ),
+          ]),
+        ),
       ),
+      bottomNavigationBar: BottomActionBar(
+          child: SizedBox(
+        width: double.infinity,
+        child: PrimaryButton(
+          onPressed: _sending ? null : _submit,
+          icon: _sending
+              ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.biotech_outlined),
+          child: Text(_sending ? 'Đang phân tích…' : 'Chẩn đoán'),
+        ),
+      )),
     );
   }
 }
@@ -277,7 +302,7 @@ class _PondPicker extends StatelessWidget {
         ]),
         const SizedBox(height: 4),
         const Text('Thông tin ao, lượng ăn và chỉ số nước gần nhất được gửi kèm để chẩn đoán chính xác hơn.',
-            style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+            style: AppType.caption),
       ]),
     );
   }
@@ -312,6 +337,7 @@ class _PendingBanner extends StatelessWidget {
         ),
       if (waiting > 0)
         SectionCard(
+          tint: true,
           child: Row(children: [
             const Icon(Icons.cloud_upload_outlined, color: AppColors.warn),
             const SizedBox(width: 10),
