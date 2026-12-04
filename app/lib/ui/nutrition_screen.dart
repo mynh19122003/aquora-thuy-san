@@ -1048,8 +1048,11 @@ class _GuidesTab extends StatefulWidget {
   State<_GuidesTab> createState() => _GuidesTabState();
 }
 
+const _feedingPhases = ['Mới thả', 'Đang lớn', 'Sắp thu'];
+
 class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMixin {
-  String _species = ''; // rỗng = tất cả
+  String? _species; // null = xem khẩu phần gợi ý và tất cả bài đọc.
+  int _phase = 1;
 
   @override
   bool get wantKeepAlive => true;
@@ -1058,61 +1061,154 @@ class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMix
   Widget build(BuildContext context) {
     super.build(context);
     final catalog = context.watch<CatalogModel>().catalog!;
-    final n = catalog.nutrition;
-    final ids = <String>{...n.feeding.keys, for (final g in n.guides) ...g.species};
-    final speciesIds = [for (final g in catalog.groups) ...g.species.where(ids.contains)];
-    final guides = n.guides.where((g) => _species.isEmpty || g.appliesTo(_species)).toList();
-    final table = n.feeding[_species];
+    final nutrition = catalog.nutrition;
+    final speciesIds = {...nutrition.feeding.keys, for (final guide in nutrition.guides) ...guide.species};
+    final species = speciesIds.contains(_species) ? _species : null;
+    final tableSpecies =
+        species ?? (nutrition.feeding.containsKey('tom-the') ? 'tom-the' : nutrition.feeding.keys.firstOrNull);
+    final table = nutrition.feeding[tableSpecies];
+    final guides = nutrition.guides.where((guide) => species == null || guide.appliesTo(species));
 
     return PageList(children: [
       const WaveHero(asset: AppPhotos.feeding, semanticLabel: AppPhotos.feedingLabel, height: 154),
       const ScreenHeader('Hướng dẫn cho ăn', subtitle: 'Theo loài và cỡ vật nuôi'),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        HChoiceChip(label: 'Tất cả', selected: _species.isEmpty, onSelected: (_) => setState(() => _species = '')),
-        for (final s in speciesIds)
-          HChoiceChip(
-              label: catalog.speciesName(s), selected: _species == s, onSelected: (_) => setState(() => _species = s)),
+      const SectionTitle('Giai đoạn'),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final (phase, label) in _feedingPhases.indexed)
+          HChoiceChip(label: label, selected: phase == _phase, onSelected: (_) => setState(() => _phase = phase)),
       ]),
-      const SizedBox(height: 14),
-      if (table != null) _FeedingTableCard(name: catalog.speciesName(_species), table: table),
-      if (guides.isEmpty)
-        const Text('Chưa có bài nào. Chuyên gia đang biên soạn.', style: TextStyle(color: AppColors.muted)),
-      for (final g in guides)
+      const SizedBox(height: 8),
+      if (speciesIds.isNotEmpty)
+        Row(children: [
+          const Text('Loài', style: AppType.body),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                HChoiceChip(
+                    label: 'Tất cả', selected: species == null, onSelected: (_) => setState(() => _species = null)),
+                for (final id in speciesIds) ...[
+                  const SizedBox(width: 8),
+                  HChoiceChip(
+                      label: catalog.speciesName(id),
+                      selected: species == id,
+                      onSelected: (_) => setState(() => _species = id)),
+                ],
+              ]),
+            ),
+          ),
+        ]),
+      const SizedBox(height: AppSpace.gap),
+      if (table != null && tableSpecies != null)
+        _PhaseFeedingGuide(name: catalog.speciesName(tableSpecies), table: table, phase: _phase)
+      else
+        const Notice('Chưa có bảng khẩu phần cho loài này.'),
+      const SectionTitle('Bài đọc thêm'),
+      if (guides.isEmpty) const Text('Chưa có bài nào. Chuyên gia đang biên soạn.', style: AppType.body),
+      for (final guide in guides)
         SectionCard(
           padding: EdgeInsets.zero,
           child: ListRowH(
             icon: Icons.menu_book_outlined,
-            title: g.title,
-            subtitle: g.summary,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuideScreen(guide: g))),
+            title: guide.title,
+            subtitle: guide.summary,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuideScreen(guide: guide))),
           ),
         ),
     ]);
   }
 }
 
-class _FeedingTableCard extends StatelessWidget {
-  const _FeedingTableCard({required this.name, required this.table});
+String _feedingSize(FeedingTable table, int index) {
+  final upper = table.stages[index].upTo;
+  if (index == 0) return upper >= 9999 ? 'Mọi cỡ' : 'Đến ${_num(upper)} g/con';
+  final lower = _num(table.stages[index - 1].upTo);
+  return upper >= 9999 ? 'Trên $lower g/con' : 'Trên $lower đến ${_num(upper)} g/con';
+}
+
+class _PhaseFeedingGuide extends StatelessWidget {
+  const _PhaseFeedingGuide({required this.name, required this.table, required this.phase});
 
   final String name;
+  final FeedingTable table;
+  final int phase;
+
+  @override
+  Widget build(BuildContext context) {
+    // Danh mục phân mức theo cân nặng, không có mốc ngày nuôi.
+    final index = ((table.stages.length - 1) * phase / 2).round();
+    final stage = table.stages[index];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionCard(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const IconTile(Icons.restaurant_outlined),
+          const SizedBox(width: AppSpace.gap),
+          Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SectionTitle('Bảng khẩu phần: $name'),
+            Text('${_feedingPhases[phase]} · ${_feedingSize(table, index)}', style: AppType.body),
+            const SizedBox(height: 6),
+            Text(
+                'Mỗi ngày ${_num(stage.rate)}% khối lượng đàn. Ăn mạnh ở ${_num(table.tempMin)}–${_num(table.tempMax)} °C.',
+                style: AppType.body),
+          ])),
+        ]),
+      ),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Expanded(child: _GuideMetric(Icons.schedule_outlined, 'Giờ tốt', 'Chưa có giờ cụ thể')),
+        const SizedBox(width: 8),
+        Expanded(child: _GuideMetric(Icons.restaurant_outlined, 'Số cữ', '${stage.meals} cữ/ngày')),
+        const SizedBox(width: 8),
+        Expanded(child: _GuideMetric(Icons.grain_rounded, 'Loại cám', stage.feed.isEmpty ? 'Chưa có' : stage.feed)),
+      ]),
+      SectionCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SectionTitle('Hôm nay nên làm'),
+        if (table.check.isNotEmpty) CheckLine(table.check),
+        if (table.note.isNotEmpty) CheckLine(table.note),
+        if (stage.protein.isNotEmpty) CheckLine('Chọn thức ăn có độ đạm ${stage.protein}.'),
+        if (table.check.isEmpty && table.note.isEmpty && stage.protein.isEmpty)
+          const Text('Chưa có lưu ý cho mức khẩu phần này.', style: AppType.body),
+      ])),
+      if (table.stages.length > 1)
+        ExpansionTile(
+          title: const Text('Xem tất cả mức khẩu phần'),
+          children: [_FeedingTableCard(table: table)],
+        ),
+    ]);
+  }
+}
+
+class _GuideMetric extends StatelessWidget {
+  const _GuideMetric(this.icon, this.label, this.value);
+
+  final IconData icon;
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+        padding: const EdgeInsets.all(9),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          IconTile(icon, size: 32),
+          const SizedBox(height: 6),
+          Text(label, style: AppType.label),
+          Text(value, style: AppType.body),
+        ]),
+      );
+}
+
+class _FeedingTableCard extends StatelessWidget {
+  const _FeedingTableCard({required this.table});
   final FeedingTable table;
 
   @override
   Widget build(BuildContext context) => SectionCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SectionTitle('Bảng khẩu phần: $name'),
-          Text(
-              'Ăn mạnh ở ${_num(table.tempMin)}–${_num(table.tempMax)}°C. Lượng ăn tính theo % khối lượng đàn mỗi ngày.',
-              style: AppType.body),
-          const SizedBox(height: 8),
           for (final (i, s) in table.stages.indexed) ...[
             if (i > 0) const Divider(height: 14),
             Text(
-              i == 0
-                  ? 'Dưới ${_num(s.upTo)} g/con'
-                  : i == table.stages.length - 1 && s.upTo >= 9999
-                      ? 'Trên ${_num(table.stages[i - 1].upTo)} g/con'
-                      : '${_num(table.stages[i - 1].upTo)}–${_num(s.upTo)} g/con',
+              _feedingSize(table, i),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),

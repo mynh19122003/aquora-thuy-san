@@ -320,12 +320,21 @@ void main() {
 
     testWidgets('cẩm nang lọc theo loài, có bảng khẩu phần, mở được bài', (tester) async {
       await _pump(tester, const NutritionScreen(initialTab: NutritionScreen.guides));
-      expect(find.text('Kiểm tra sàng ăn (nhá) cho tôm'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Cá tra'));
+      final shrimpGuide = find.text('Kiểm tra sàng ăn (nhá) cho tôm');
+      final speciesChip = find.widgetWithText(ChoiceChip, 'Cá tra');
+      await tester.scrollUntilVisible(shrimpGuide, 180, scrollable: _scroll);
+      expect(shrimpGuide, findsOneWidget);
+      await tester.scrollUntilVisible(speciesChip, -180, scrollable: _scroll);
+      await tester.ensureVisible(speciesChip);
       await tester.pumpAndSettle();
-      expect(find.text('Kiểm tra sàng ăn (nhá) cho tôm'), findsNothing);
+      await tester.tap(speciesChip);
+      await tester.pumpAndSettle();
       expect(find.text('Bảng khẩu phần: Cá tra'), findsOneWidget);
-      await tester.tap(find.text('Nguyên tắc 4 đúng khi cho ăn'));
+      final guide = find.text('Nguyên tắc 4 đúng khi cho ăn');
+      await tester.scrollUntilVisible(guide, 180, scrollable: _scroll);
+      await tester.pumpAndSettle();
+      expect(shrimpGuide, findsNothing);
+      await tester.tap(guide);
       await tester.pumpAndSettle();
       expect(find.text('Đúng số lượng'), findsOneWidget);
       expect(find.text('Liên hệ chuyên gia'), findsOneWidget);
