@@ -9,6 +9,7 @@ giao diện (chúng chỉ nói cách viết code, không nói thiết kế). Cod
 
 | Thứ tự | Skill | Dùng để |
 |---|---|---|
+| suốt quá trình | `ui-ux-pro-max` (nextlevelbuilder, 158k★) | Kho tra cứu: bảng màu, cặp font, 141 quy tắc UX, quy tắc riêng cho **Flutter**. Chạy `python3 ~/.agents/skills/ui-ux-pro-max/scripts/search.py "<từ khoá>" --design-system` khi chọn hướng thiết kế, `--stack flutter` khi viết code, `--domain ux` khi kiểm tra một vấn đề cụ thể. Đọc `references/pro-rules.md` và làm đủ checklist trước khi bàn giao |
 | 1 | `design-brief` | Viết bản mô tả thiết kế (người dùng, việc chính, cảm giác, ràng buộc) |
 | 2 | `information-architecture` | Sắp lại điều hướng, nhóm tính năng, thứ tự trên từng màn |
 | 3 | `design-tokens` | Hệ màu, chữ, khoảng cách, bo góc, độ nổi: một bộ token duy nhất |
