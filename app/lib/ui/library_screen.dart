@@ -39,8 +39,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
         .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Thư viện bệnh')),
-      body: PageList(children: [
+      body: SafeArea(
+          child: PageList(children: [
+        const BrandBar(),
+        const ScreenHeader('Thư viện bệnh', subtitle: 'Dấu hiệu và cách xử lý'),
         TextField(
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
@@ -51,13 +53,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          ChoiceChip(
-            label: const Text('Tất cả'),
+          HChoiceChip(
+            label: 'Tất cả',
             selected: _group == null,
             onSelected: (_) => _selectGroup(null),
           ),
           for (final g in catalog.groups)
-            ChoiceChip(label: Text(g.name), selected: _group == g.id, onSelected: (_) => _selectGroup(g.id)),
+            HChoiceChip(label: g.name, selected: _group == g.id, onSelected: (_) => _selectGroup(g.id)),
         ]),
         if (group != null && group.subgroups.length > 1) ...[
           const SizedBox(height: 8),
@@ -80,7 +82,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           )
         else
           for (final d in list) _DiseaseTile(d, catalog),
-      ]),
+      ])),
     );
   }
 }
@@ -94,31 +96,30 @@ class _DiseaseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SectionCard(
         padding: EdgeInsets.zero,
-        child: ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-          // Ảnh minh hoạ đầu tiên của bệnh; chưa có ảnh thì hiện biểu tượng.
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 56,
-              height: 56,
-              child: disease.images.isNotEmpty
-                  ? NetImage(disease.images.first)
-                  : const ColoredBox(
-                      color: AppColors.mist,
-                      child: Icon(Icons.image_outlined, color: AppColors.brand),
-                    ),
-            ),
-          ),
-          title: Text(disease.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              '${disease.group} · ${disease.species.map(catalog.speciesName).join(', ')}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
-            ),
-          ),
-          trailing: const Icon(Icons.chevron_right),
+        child: ListRowH(
+          title: disease.name,
+          subtitle: [
+            if (disease.symptoms.isNotEmpty)
+              disease.symptoms.first
+            else if (disease.summary.isNotEmpty)
+              disease.summary,
+            [disease.group, ...disease.species.map(catalog.speciesName)].where((part) => part.isNotEmpty).join(' · '),
+          ].where((part) => part.isNotEmpty).join('\n'),
+          icon: Icons.image_outlined,
+          thumbnail: disease.images.isEmpty
+              ? null
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(AppShape.tile),
+                  child: SizedBox.square(dimension: 54, child: NetImage(disease.images.first)),
+                ),
+          status: disease.severity.isEmpty
+              ? null
+              : StatusPill(disease.severity,
+                  tone: switch (disease.severity) {
+                    'Rất nguy hiểm' => NoticeTone.bad,
+                    'Nguy hiểm' => NoticeTone.warn,
+                    _ => NoticeTone.info,
+                  }),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiseaseScreen(disease))),
         ),
       );

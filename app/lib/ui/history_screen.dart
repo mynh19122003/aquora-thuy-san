@@ -3,47 +3,75 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
 import 'diagnosis_result_screen.dart';
 import 'water_screen.dart';
 import 'widgets.dart';
 
 /// Lịch sử chẩn đoán bệnh và đánh giá nước, lưu trên máy.
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
+
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  HistoryKind? _filter;
+
+  String _day(DateTime date) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final local = DateUtils.dateOnly(date.toLocal());
+    if (local == today) return 'Hôm nay';
+    if (local == DateTime(today.year, today.month, today.day - 1)) return 'Hôm qua';
+    return MaterialLocalizations.of(context).formatShortDate(local);
+  }
+
+  Future<void> _clear(HistoryModel history) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xoá lịch sử?'),
+        content: const Text('Lịch sử chỉ lưu trên máy này và sẽ bị xoá hẳn.'),
+        actions: [
+          SoftButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+          DangerButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xoá')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) history.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
     final history = context.watch<HistoryModel>();
+    final entries = history.entries.where((entry) => _filter == null || entry.kind == _filter).toList();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lịch sử'),
-        actions: [
-          if (history.entries.isNotEmpty)
-            TextButton(
-              onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Xoá lịch sử?'),
-                    content: const Text('Lịch sử chỉ lưu trên máy này và sẽ bị xoá hẳn.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xoá')),
-                    ],
-                  ),
-                );
-                if (ok == true) history.clear();
-              },
-              child: const Text('Xoá hết'),
-            ),
+      body: SafeArea(
+          child: PageList(children: [
+        const BrandBar(),
+        ScreenHeader('Lịch sử',
+            subtitle: 'Các lần chẩn đoán và đo nước',
+            showBack: true,
+            trailing: history.entries.isEmpty
+                ? null
+                : IconButton(
+                    onPressed: () => _clear(history),
+                    tooltip: 'Xoá hết',
+                    icon: const Icon(Icons.delete_outline),
+                  )),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (kind, title) in [(null, 'Tất cả'), (HistoryKind.disease, 'Bệnh'), (HistoryKind.water, 'Nước ao')])
+            HChoiceChip(label: title, selected: _filter == kind, onSelected: (_) => setState(() => _filter = kind)),
+        ]),
+        const SizedBox(height: 12),
+        if (entries.isEmpty)
+          SectionCard(
+              child: Text(history.entries.isEmpty ? 'Chưa có lần chẩn đoán nào.' : 'Chưa có kết quả thuộc nhóm này.')),
+        for (final (i, entry) in entries.indexed) ...[
+          if (i == 0 || _day(entry.createdAt) != _day(entries[i - 1].createdAt)) Eyebrow(_day(entry.createdAt)),
+          HistoryTile(entry),
         ],
-      ),
-      body: history.entries.isEmpty
-          ? const Center(child: Text('Chưa có lần chẩn đoán nào.', style: TextStyle(color: AppColors.muted)))
-          : PageList(children: [
-              for (final e in history.entries) HistoryTile(e),
-            ]),
+      ])),
     );
   }
 }
@@ -71,24 +99,23 @@ class HistoryTile extends StatelessWidget {
       icon = Icons.water_drop_outlined;
       final status = switch (res.result.status) { 'ok' => 'tốt', 'bad' => 'cần xử lý', _ => 'cần theo dõi' };
       title = res.result.imageType == 'khac' ? 'Ảnh không phải nước ao' : 'Nước ao: $status';
-      confidence = res.result.imageType == 'khac' ? null : res.result.confidence;
+      confidence = res.result.imageType == 'khac' || res.result.confidence <= 0 ? null : res.result.confidence;
       screen = WaterResultScreen(res);
     } else {
       final res = DiagnoseResponse.fromJson(e.raw);
       icon = Icons.biotech_outlined;
       title = res.disease?.name ??
           (res.result.diseaseId == 'healthy' ? 'Chưa thấy dấu hiệu bệnh' : 'Chưa xác định được bệnh');
-      confidence = res.result.confidence;
+      confidence = res.result.confidence > 0 ? res.result.confidence : null;
       screen = DiagnosisResultScreen(res);
     }
     return SectionCard(
       padding: EdgeInsets.zero,
-      child: ListTile(
-        leading: Icon(icon, color: AppColors.brand),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(confidence == null ? _date(e.createdAt) : '${_date(e.createdAt)} · Độ tin cậy $confidence%',
-            style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
-        trailing: const Icon(Icons.chevron_right),
+      child: ListRowH(
+        icon: icon,
+        title: title,
+        subtitle: _date(e.createdAt.toLocal()),
+        status: confidence == null ? null : StatusPill('Độ tin cậy $confidence%'),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
       ),
     );
