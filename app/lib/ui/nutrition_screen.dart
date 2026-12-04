@@ -1082,7 +1082,7 @@ class _GuidesTab extends StatefulWidget {
 const _feedingPhases = ['Mới thả', 'Đang lớn', 'Sắp thu'];
 
 class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMixin {
-  String? _species; // null = xem khẩu phần gợi ý và tất cả bài đọc.
+  String? _species; // null = chưa chọn: lấy loài của ao đang nuôi, không có thì tôm thẻ.
   int _phase = 1;
 
   @override
@@ -1094,9 +1094,18 @@ class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMix
     final catalog = context.watch<CatalogModel>().catalog!;
     final nutrition = catalog.nutrition;
     final speciesIds = {...nutrition.feeding.keys, for (final guide in nutrition.guides) ...guide.species};
-    final species = speciesIds.contains(_species) ? _species : null;
-    final tableSpecies =
-        species ?? (nutrition.feeding.containsKey('tom-the') ? 'tom-the' : nutrition.feeding.keys.firstOrNull);
+    final pondSpecies = context
+        .watch<PondModel>()
+        .ponds
+        .where((p) => !p.harvested && nutrition.feeding.containsKey(p.species))
+        .map((p) => p.species)
+        .firstOrNull;
+    final String? species = speciesIds.contains(_species)
+        ? _species
+        : pondSpecies ??
+            (nutrition.feeding.containsKey('tom-the') ? 'tom-the' : nutrition.feeding.keys.firstOrNull) ??
+            speciesIds.firstOrNull;
+    final tableSpecies = species;
     final table = nutrition.feeding[tableSpecies];
     final guides = nutrition.guides.where((guide) => species == null || guide.appliesTo(species));
 
@@ -1109,27 +1118,20 @@ class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMix
           HChoiceChip(label: label, selected: phase == _phase, onSelected: (_) => setState(() => _phase = phase)),
       ]),
       const SizedBox(height: 8),
+      if (speciesIds.isNotEmpty) const SectionTitle('Loài'),
       if (speciesIds.isNotEmpty)
-        Row(children: [
-          const Text('Loài', style: AppType.body),
-          const SizedBox(width: 12),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                HChoiceChip(
-                    label: 'Tất cả', selected: species == null, onSelected: (_) => setState(() => _species = null)),
-                for (final id in speciesIds) ...[
-                  const SizedBox(width: 8),
-                  HChoiceChip(
-                      label: catalog.speciesName(id),
-                      selected: species == id,
-                      onSelected: (_) => setState(() => _species = id)),
-                ],
-              ]),
-            ),
-          ),
-        ]),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (i, id) in speciesIds.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              HChoiceChip(
+                  label: catalog.speciesName(id),
+                  selected: species == id,
+                  onSelected: (_) => setState(() => _species = id)),
+            ],
+          ]),
+        ),
       const SizedBox(height: AppSpace.gap),
       if (table != null && tableSpecies != null)
         _PhaseFeedingGuide(name: catalog.speciesName(tableSpecies), table: table, phase: _phase)
@@ -1180,14 +1182,14 @@ class _PhaseFeedingGuide extends StatelessWidget {
             SectionTitle('Bảng khẩu phần: $name'),
             Text('${_feedingPhases[phase]} · ${_feedingSize(table, index)}', style: AppType.body),
             const SizedBox(height: 6),
-            Text(
-                'Mỗi ngày ${_num(stage.rate)}% khối lượng đàn. Ăn mạnh ở ${_num(table.tempMin)}–${_num(table.tempMax)} °C.',
-                style: AppType.body),
+            Text('Mỗi ngày ${_num(stage.rate)}% khối lượng đàn.', style: AppType.body),
           ])),
         ]),
       ),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Expanded(child: _GuideMetric(Icons.schedule_outlined, 'Giờ tốt', 'Chưa có giờ cụ thể')),
+        Expanded(
+            child: _GuideMetric(
+                Icons.thermostat_outlined, 'Ăn mạnh', '${_num(table.tempMin)}–${_num(table.tempMax)}\u00A0°C')),
         const SizedBox(width: 8),
         Expanded(child: _GuideMetric(Icons.restaurant_outlined, 'Số cữ', '${stage.meals} cữ/ngày')),
         const SizedBox(width: 8),

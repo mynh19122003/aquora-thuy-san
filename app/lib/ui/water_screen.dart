@@ -139,7 +139,8 @@ class _WaterScreenState extends State<WaterScreen> {
                           return p.unit.isEmpty ? label : '$label (${p.unit})';
                         }()),
                       ),
-                      helperText: 'Tối ưu ${rangeText(std[p.key]!)}',
+                      // Khoảng trắng không ngắt + ký tự nối từ (U+2060) để "120 – 180" không bị tách sau dấu gạch.
+                      helperText: 'Tối ưu ${rangeText(std[p.key]!).replaceAll(' – ', '\u00A0–\u2060\u00A0')}',
                       helperMaxLines: 2,
                       // Gõ nhầm (vd. "3,53,5") thì báo ngay, không âm thầm bỏ qua chỉ số đó khi đánh giá.
                       errorText: _values[p.key]!.text.trim().isNotEmpty && parseNumber(_values[p.key]!.text) == null
