@@ -31,7 +31,7 @@ class NutritionScreen extends StatelessWidget {
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Dinh dưỡng'),
+            title: const BrandBar(),
             bottom: const TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
@@ -79,12 +79,18 @@ class _FieldRow extends StatelessWidget {
       });
 }
 
-Widget _numField(TextEditingController c, String label, {String? suffix, String? helper, Key? key}) => TextField(
+Widget _numField(TextEditingController c, String label, {String? suffix, String? helper, Key? key, IconData? icon}) =>
+    TextField(
       key: key,
       controller: c,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: _numberInput,
-      decoration: InputDecoration(labelText: label, suffixText: suffix, helperText: helper, helperMaxLines: 2),
+      decoration: InputDecoration(
+          labelText: label,
+          suffixText: suffix,
+          helperText: helper,
+          helperMaxLines: 3,
+          prefixIcon: icon == null ? null : Padding(padding: const EdgeInsets.all(6), child: IconTile(icon, size: 34))),
     );
 
 // ---------- Tính lượng ăn ----------
@@ -163,6 +169,8 @@ class _FeedCalcTabState extends State<_FeedCalcTab> with AutomaticKeepAliveClien
         : null;
 
     return PageList(children: [
+      const WaveHero(asset: AppPhotos.pond, semanticLabel: AppPhotos.pondLabel, height: 128),
+      const ScreenHeader('Tính lượng ăn', subtitle: 'Biết mỗi ngày cần bao nhiêu kg'),
       if (ponds.isNotEmpty) ...[
         const SectionTitle('Lấy số liệu từ ao của tôi'),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -189,13 +197,14 @@ class _FeedCalcTabState extends State<_FeedCalcTab> with AutomaticKeepAliveClien
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SectionTitle('Đàn nuôi'),
           _FieldRow([
-            _numField(_count, 'Số con thả', suffix: 'con', key: const Key('feed-count')),
-            _numField(_survival, 'Tỉ lệ sống ước tính', suffix: '%'),
+            _numField(_count, 'Số con thả', suffix: 'con', key: const Key('feed-count'), icon: Icons.numbers),
+            _numField(_survival, 'Tỉ lệ sống ước tính', suffix: '%', icon: Icons.percent_rounded),
           ]),
           const SizedBox(height: 12),
           _numField(_weight, 'Cỡ con trung bình',
               suffix: 'g/con',
               key: const Key('feed-weight'),
+              icon: Icons.scale_outlined,
               helper: 'Cân mẫu 30–50 con, lấy tổng khối lượng (g) chia số con.'),
         ]),
       ),
@@ -247,18 +256,22 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = plan.stage;
     return SectionCard(
-      padding: const EdgeInsets.all(18),
+      tint: true,
+      padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Eyebrow('Lượng thức ăn hôm nay'),
         if (plan.stop)
           const Notice('Ngưng cho ăn: oxy quá thấp. Bật sục khí, đo lại oxy rồi mới cho ăn.', tone: NoticeTone.bad)
         else ...[
-          Text(formatKg(plan.kgPerDay),
-              key: const Key('feed-result'),
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: AppColors.brand, height: 1.2)),
-          const SizedBox(height: 4),
-          Text('Chia ${s.meals} cữ, mỗi cữ khoảng ${formatKg(plan.kgPerMeal)}',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _FeedMetric('Mỗi ngày', formatKg(plan.kgPerDay), valueKey: const Key('feed-result'))),
+            const SizedBox(width: 8),
+            Expanded(child: _FeedMetric('Tỉ lệ', '${_num(s.rate)}%')),
+            const SizedBox(width: 8),
+            Expanded(child: _FeedMetric('Chia', '${s.meals} cữ')),
+          ]),
+          const SizedBox(height: 8),
+          Text('Mỗi cữ khoảng ${formatKg(plan.kgPerMeal)}', style: AppType.body),
         ],
         const SizedBox(height: 12),
         _InfoLine('Khối lượng đàn ước tính', formatKg(plan.biomassKg)),
@@ -290,7 +303,7 @@ class _PlanCard extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         const Text('Số liệu tham khảo. Luôn điều chỉnh theo sức ăn thực tế và hướng dẫn trên bao thức ăn.',
-            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            style: AppType.caption),
         if (pond != null && !plan.stop) ...[
           const SizedBox(height: 14),
           FilledButton.icon(
@@ -305,6 +318,24 @@ class _PlanCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _FeedMetric extends StatelessWidget {
+  const _FeedMetric(this.label, this.value, {this.valueKey});
+  final String label, value;
+  final Key? valueKey;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(AppShape.tile)),
+        child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: AppType.label),
+              const SizedBox(height: 4),
+              Text(value, key: valueKey, style: AppType.cardTitle.copyWith(color: AppColors.brand)),
+            ])),
+      );
 }
 
 class _InfoLine extends StatelessWidget {
@@ -334,6 +365,7 @@ class _PondsTab extends StatelessWidget {
     // Màn thử riêng lẻ có thể không có AuthModel: coi như chưa đăng nhập.
     final loggedIn = context.watch<AuthModel?>()?.loggedIn ?? false;
     return PageList(children: [
+      ScreenHeader('Ao của tôi', subtitle: '${ponds.where((pond) => !pond.harvested).length} ao đang nuôi'),
       Text(
           'Ghi lượng thức ăn mỗi ngày để biết tổng thức ăn đã dùng và hệ số thức ăn (FCR). '
           '${loggedIn ? 'Dữ liệu được lưu vào tài khoản, đổi máy không mất.' : 'Dữ liệu lưu trên máy này; đăng nhập để lưu vào tài khoản, đổi máy không mất.'}',
@@ -363,23 +395,32 @@ class _PondsTab extends StatelessWidget {
           const Padding(padding: EdgeInsets.only(top: 10, bottom: 4), child: SectionTitle('Vụ đã thu hoạch')),
         SectionCard(
           padding: EdgeInsets.zero,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(
-              [
-                catalog.speciesName(p.species),
-                p.harvested
-                    ? 'Thu ${_date(p.harvestedAt ?? p.updatedAt)}, ${formatKg(p.harvestKg!)}'
-                    : 'Ngày nuôi ${p.daysOfCulture()}',
-                if (p.profit != null) '${p.profit! >= 0 ? 'Lãi' : 'Lỗ'} ${formatVnd(p.profit!.abs())}',
-                'Đã cho ăn ${formatKg(p.totalFeedKg)}',
-                if (p.fcr != null) 'FCR ${_num(p.fcr!, 2)}',
-              ].join(' · '),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(
+                height: 105,
+                child: Image(
+                  image: AssetImage(AppPhotos.pond),
+                  fit: BoxFit.cover,
+                  semanticLabel: 'Ảnh minh hoạ ao nuôi',
+                )),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                [
+                  catalog.speciesName(p.species),
+                  p.harvested
+                      ? 'Thu ${_date(p.harvestedAt ?? p.updatedAt)}, ${formatKg(p.harvestKg!)}'
+                      : 'Ngày nuôi ${p.daysOfCulture()}',
+                  if (p.profit != null) '${p.profit! >= 0 ? 'Lãi' : 'Lỗ'} ${formatVnd(p.profit!.abs())}',
+                  'Đã cho ăn ${formatKg(p.totalFeedKg)}',
+                  if (p.fcr != null) 'FCR ${_num(p.fcr!, 2)}',
+                ].join(' · '),
+              ),
+              trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondScreen(pondId: p.id))),
             ),
-            trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondScreen(pondId: p.id))),
-          ),
+          ]),
         ),
       ],
     ]);
@@ -625,15 +666,24 @@ class PondScreen extends StatelessWidget {
     final today = p.fedOn(DateTime.now());
 
     return Scaffold(
-      appBar: AppBar(title: Text(p.name), actions: [
-        IconButton(
-          tooltip: 'Sửa ao',
-          icon: const Icon(Icons.edit_outlined),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondFormScreen(pond: p))),
-        ),
-        IconButton(tooltip: 'Xoá ao', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, p)),
-      ]),
-      body: PageList(children: [
+      body: SafeArea(
+          child: PageList(children: [
+        const BrandBar(),
+        ScreenHeader(p.name,
+            subtitle: catalog.speciesName(p.species),
+            showBack: true,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                    tooltip: 'Sửa ao',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondFormScreen(pond: p)))),
+                IconButton(
+                    tooltip: 'Xoá ao', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, p)),
+              ],
+            )),
         SectionCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(catalog.speciesName(p.species), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -727,7 +777,7 @@ class PondScreen extends StatelessWidget {
               ],
             ]),
           ),
-      ]),
+      ])),
     );
   }
 }
@@ -994,14 +1044,13 @@ class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMix
     final table = n.feeding[_species];
 
     return PageList(children: [
+      const WaveHero(asset: AppPhotos.feeding, semanticLabel: AppPhotos.feedingLabel, height: 154),
+      const ScreenHeader('Hướng dẫn cho ăn', subtitle: 'Theo loài và cỡ vật nuôi'),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        ChoiceChip(
-            label: const Text('Tất cả'), selected: _species.isEmpty, onSelected: (_) => setState(() => _species = '')),
+        HChoiceChip(label: 'Tất cả', selected: _species.isEmpty, onSelected: (_) => setState(() => _species = '')),
         for (final s in speciesIds)
-          ChoiceChip(
-              label: Text(catalog.speciesName(s)),
-              selected: _species == s,
-              onSelected: (_) => setState(() => _species = s)),
+          HChoiceChip(
+              label: catalog.speciesName(s), selected: _species == s, onSelected: (_) => setState(() => _species = s)),
       ]),
       const SizedBox(height: 14),
       if (table != null) _FeedingTableCard(name: catalog.speciesName(_species), table: table),
@@ -1010,12 +1059,10 @@ class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMix
       for (final g in guides)
         SectionCard(
           padding: EdgeInsets.zero,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            leading: const Icon(Icons.menu_book_outlined, color: AppColors.brand),
-            title: Text(g.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: g.summary.isEmpty ? null : Text(g.summary, maxLines: 2, overflow: TextOverflow.ellipsis),
-            trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+          child: ListRowH(
+            icon: Icons.menu_book_outlined,
+            title: g.title,
+            subtitle: g.summary,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuideScreen(guide: g))),
           ),
         ),
@@ -1035,7 +1082,7 @@ class _FeedingTableCard extends StatelessWidget {
           SectionTitle('Bảng khẩu phần: $name'),
           Text(
               'Ăn mạnh ở ${_num(table.tempMin)}–${_num(table.tempMax)}°C. Lượng ăn tính theo % khối lượng đàn mỗi ngày.',
-              style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4)),
+              style: AppType.body),
           const SizedBox(height: 8),
           for (final (i, s) in table.stages.indexed) ...[
             if (i > 0) const Divider(height: 14),
@@ -1057,7 +1104,7 @@ class _FeedingTableCard extends StatelessWidget {
           ],
           if (table.note.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(table.note, style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4)),
+            Text(table.note, style: AppType.body),
           ],
         ]),
       );
@@ -1181,11 +1228,13 @@ class _AskTabState extends State<_AskTab> with AutomaticKeepAliveClientMixin {
     final aiEnabled = context.select<CatalogModel, bool>((m) => m.catalog?.aiEnabled ?? false);
     if (!aiEnabled) {
       return const PageList(children: [
+        ScreenHeader('Hỏi AI', subtitle: 'Về cho ăn, chăm ao'),
         Notice('Chức năng hỏi AI chưa bật trên máy chủ. Bạn có thể đọc Cẩm nang hoặc hỏi trực tiếp chuyên gia.'),
         ContactExpertButton(topic: 'Hỏi về dinh dưỡng, cách cho ăn', filled: true),
       ]);
     }
     return PageList(children: [
+      const ScreenHeader('Hỏi AI', subtitle: 'Về cho ăn, chăm ao'),
       const SectionTitle('Loài nuôi'),
       SpeciesPicker(value: _species, onChanged: (v) => setState(() => _species = v)),
       const SizedBox(height: 14),
@@ -1208,17 +1257,16 @@ class _AskTabState extends State<_AskTab> with AutomaticKeepAliveClientMixin {
         for (final s in _samples) ActionChip(label: Text(s), onPressed: () => _q.text = s),
       ]),
       const SizedBox(height: 14),
-      FilledButton.icon(
+      PrimaryButton(
         key: const Key('ask-send'),
         onPressed: _sending ? null : _send,
         icon: _sending
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
             : const Icon(Icons.send, size: 18),
-        label: Text(_sending ? 'AI đang trả lời…' : 'Hỏi AI'),
+        child: Text(_sending ? 'AI đang trả lời…' : 'Hỏi AI'),
       ),
       const SizedBox(height: 6),
-      const Text('AI trả lời dựa trên cẩm nang của chuyên gia, chỉ mang tính tham khảo.',
-          style: TextStyle(fontSize: 12, color: AppColors.muted)),
+      const Text('AI trả lời dựa trên cẩm nang của chuyên gia, chỉ mang tính tham khảo.', style: AppType.caption),
       const SizedBox(height: 16),
       for (final (i, qa) in _history.indexed)
         _AnswerCard(qa, key: i == 0 ? _latest : ObjectKey(qa), onRetry: _sending ? null : () => _ask(qa)),

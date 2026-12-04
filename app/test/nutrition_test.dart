@@ -254,7 +254,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.byKey(const Key('feed-result')), 200, scrollable: _scroll);
       expect(find.text('17,6 kg'), findsOneWidget);
-      expect(find.text('Chia 4 cữ, mỗi cữ khoảng 4,4 kg'), findsOneWidget);
+      expect(find.text('4 cữ'), findsOneWidget);
+      expect(find.text('Mỗi cữ khoảng 4,4 kg'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Mưa lớn, trời âm u'), 200, scrollable: find.byType(Scrollable).last);
       await tester.ensureVisible(find.text('Mưa lớn, trời âm u'));
       await tester.pumpAndSettle();
@@ -295,9 +296,11 @@ void main() {
       await tester.scrollUntilVisible(find.text('2,5 kg'), 180, scrollable: _pondScroll);
       expect(find.text('2,5 kg'), findsWidgets);
 
-      await tester.pageBack();
+      final back = find.byTooltip('Quay lại');
+      await tester.scrollUntilVisible(back, -200, scrollable: _pondScroll);
+      await tester.tap(back);
       await tester.pumpAndSettle();
-      final calcTab = find.text('Tính lượng ăn');
+      final calcTab = find.widgetWithText(Tab, 'Tính lượng ăn');
       await tester.ensureVisible(calcTab);
       await tester.tap(calcTab);
       await tester.pumpAndSettle();
@@ -424,8 +427,12 @@ void main() {
             survival: 85,
             feeds: [FeedLog(date: DateTime(2026, 11, 20, 7), kg: 12.4, note: 'Cữ sáng, thức ăn số 3')]));
         await _pump(tester, const NutritionScreen(), prefs: prefs, size: e.value, scale: scale);
-        await tester.enterText(find.byKey(const Key('feed-count')), '120000');
-        await tester.enterText(find.byKey(const Key('feed-weight')), '8,5');
+        final count = find.byKey(const Key('feed-count'));
+        final weight = find.byKey(const Key('feed-weight'));
+        await tester.scrollUntilVisible(count, 180, scrollable: _scroll);
+        await tester.enterText(count, '120000');
+        await tester.scrollUntilVisible(weight, 180, scrollable: _scroll);
+        await tester.enterText(weight, '8,5');
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(find.byKey(const Key('feed-result')), 200, scrollable: _scroll);
         // Chuyển tab bằng bộ điều khiển: trên điện thoại nhỏ thanh tab cuộn ngang, tab có thể nằm ngoài khung.
