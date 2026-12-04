@@ -296,7 +296,7 @@ class OtpBoxes extends StatelessWidget {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(error!, style: const TextStyle(color: AppColors.bad, fontSize: 13.5, height: 1.35)),
+            child: Text(error!, style: const TextStyle(color: AppColors.bad, fontSize: 15, height: 1.35)),
           ),
       ]);
 
