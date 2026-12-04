@@ -66,6 +66,8 @@ class HomeScreen extends StatelessWidget {
         child: PageList(maxWidth: 1080, padding: EdgeInsets.zero, children: [
           LayoutBuilder(builder: (context, space) {
             final wide = space.maxWidth >= Breakpoints.wide;
+            final viewport = MediaQuery.sizeOf(context);
+            final hasLargeRail = viewport.width >= 1200 && viewport.height >= Breakpoints.railMinHeight;
             return Column(children: [
               WaveHero(
                 asset: AppPhotos.pond,
@@ -74,7 +76,14 @@ class HomeScreen extends StatelessWidget {
                 edgeToEdge: true,
                 alignment: const Alignment(0, .20),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Expanded(child: BrandBar(large: true, subtitle: 'Chẩn đoán bệnh & tư vấn cho ăn')),
+                  if (hasLargeRail)
+                    const Expanded(
+                        child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text('Chẩn đoán bệnh & tư vấn cho ăn', style: AppType.cardTitle),
+                    ))
+                  else
+                    const Expanded(child: BrandBar(large: true, subtitle: 'Chẩn đoán bệnh & tư vấn cho ăn')),
                   IconButton.filledTonal(
                     tooltip: 'Tài khoản',
                     icon: const Icon(Icons.person_outline),
