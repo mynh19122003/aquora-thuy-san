@@ -41,7 +41,7 @@ function signedIn(user) {
   // Người trước có thể đang ở tab khác (kể cả tab chỉ chủ mới thấy): luôn về tab đầu, xoá nội dung cũ.
   tab = "overview";
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("chats").innerHTML = document.getElementById("overview").innerHTML = document.getElementById("table").innerHTML = "";
+  document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("chats").innerHTML = document.getElementById("users").innerHTML = document.getElementById("aichats").innerHTML = document.getElementById("overview").innerHTML = document.getElementById("table").innerHTML = "";
   document.getElementById("auth").hidden = true;
   document.getElementById("app").hidden = false;
   if (user.mustChangePassword) openAccount(); else { load(); refreshChatBadge(); }
@@ -496,18 +496,74 @@ document.getElementById("dzform").addEventListener("submit", async (e) => {
 let nutri = null;
 const stageLines = (st) => st.map((x) => `${x.upTo} | ${x.rate} | ${x.meals} | ${x.feed} | ${x.protein}`).join("\n");
 // Tổng quan: ca chưa xử lý quá 24 giờ, số ca 14 ngày, bệnh hay gặp và vùng nhiều ca 30 ngày.
+// Thanh cột nhỏ theo ngày (14 ngày), dùng cho các biểu đồ trong Tổng quan.
+function miniBars(days, key, color, unit, title) {
+  const max = Math.max(1, ...days.map((d) => d[key]));
+  const sum = days.reduce((s, d) => s + d[key], 0);
+  return `<div><div class="small" style="display:flex;justify-content:space-between"><b>${esc(title)}</b><span class="muted">${sum} ${esc(unit)} / 14 ngày</span></div>
+    <div role="img" aria-label="${esc(title)} mỗi ngày" style="display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:6px">
+    ${days.map((d) => `<div title="${esc(d.date)}: ${d[key]} ${esc(unit)}" style="flex:1;height:${Math.max(2, (d[key] / max) * 60)}px;background:${d[key] ? color : "#e5e2db"};border-radius:3px"></div>`).join("")}</div></div>`;
+}
+
+const fmtNum = (n) => Number(n || 0).toLocaleString("vi-VN");
+const fmtWait = (h) => (h >= 48 ? `${Math.floor(h / 24)} ngày` : h >= 1 ? `${h} giờ` : "vừa xong");
+const fmtMinutes = (m) => (m == null ? "—" : m >= 1440 ? `${Math.round(m / 144) / 10} ngày` : m >= 60 ? `${Math.round(m / 6) / 10} giờ` : `${m} phút`);
+
 async function renderOverview() {
   const box = document.getElementById("overview");
   await loadDiseases();
   const r = await api("/api/admin/overview");
   if (!r.ok) { box.innerHTML = '<p class="muted">Không tải được tổng quan.</p>'; return; }
   const o = await r.json();
+  const a = o.app;
   const name = (id) => esc(diseaseNames[id] || EXTRA[id] || id);
   const TYPE = { "chan-doan": "Chẩn đoán", nuoc: "Nước ao", "tu-van": "Yêu cầu tư vấn" };
-  const max = Math.max(1, ...o.days.map((d) => d.total));
-  const card = 'style="padding:14px 16px;border:1px solid #e5e2db;border-radius:14px;min-width:0"';
+  const card = 'style="padding:14px 16px;border:1px solid #e5e2db;border-radius:14px;min-width:0;background:#fff"';
+  const kpi = (label, value, note, tabName, warn) => `<button type="button" ${tabName ? `data-goto="${tabName}"` : "disabled"} style="text-align:left;padding:12px 14px;border:1px solid ${warn ? "#f0c9c9" : "#e5e2db"};border-radius:14px;background:${warn ? "#fdf3f3" : "#fff"};font:inherit;color:inherit;cursor:${tabName ? "pointer" : "default"}">
+    <div class="small muted">${esc(label)}</div><div style="font-size:28px;font-weight:700;line-height:1.2;color:${warn ? "#b42318" : "inherit"}">${value}</div><div class="small muted">${note}</div></button>`;
+  const caseDays = o.days.map((d) => ({ ...d, cases: d.total }));
   box.innerHTML = `
-  <div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:12px">
+  <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">
+    ${kpi("Người dùng có tài khoản", fmtNum(a.users.total), `+${a.users.new7} trong 7 ngày · +${a.users.new30} trong 30 ngày`, "users")}
+    ${kpi("Ca chẩn đoán, nước ao, tư vấn", fmtNum(o.total30), `30 ngày · ${o.labConfirmed30} ca có xét nghiệm`, "leads")}
+    ${kpi("Ca mới chưa xử lý quá 24 giờ", o.pendingCount, "Đổi trạng thái ở tab Khách hàng", "leads", o.pendingCount > 0)}
+    ${kpi("Tin nhắn chờ chuyên gia", a.expert.waitingCount, `Trả lời trung bình ${fmtMinutes(a.expert.medianReplyMinutes30)} (30 ngày)`, "chats", a.expert.waitingCount > 0)}
+    ${kpi("Câu hỏi gửi AI", fmtNum(a.ai.chats30 + a.ai.nutrition30), `30 ngày · ${a.ai.askExpert30} câu AI khuyên hỏi chuyên gia`, "ai-chats")}
+    ${kpi("Báo cáo nội dung AI chưa xem", a.ai.reportsPending, "Người dùng báo AI trả lời sai", "ai-reports", a.ai.reportsPending > 0)}
+  </div>
+
+  <div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:14px">
+    <div ${card}>
+      <strong>Hoạt động 14 ngày</strong>
+      <div style="display:grid;gap:14px;margin-top:10px">
+        ${miniBars(caseDays, "cases", "#2e4a50", "ca", "Ca gửi lên (chẩn đoán, nước, tư vấn)")}
+        ${miniBars(a.days, "ai", "#12a99c", "câu", "Câu hỏi gửi AI")}
+        ${miniBars(a.days, "messages", "#9a5b00", "tin", "Tin nhắn gửi chuyên gia")}
+        ${miniBars(a.days, "signups", "#0b6e6b", "người", "Đăng ký mới")}
+      </div>
+      <div class="small muted" style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(o.days[0].date.slice(5))}</span><span>${esc(o.days[o.days.length - 1].date.slice(5))}</span></div>
+    </div>
+
+    <div ${card}>
+      <strong>Tin nhắn đang chờ trả lời</strong>
+      ${a.expert.waiting.length ? `<table style="margin-top:8px;width:100%"><tbody>${a.expert.waiting.map((w) => `<tr data-openchat="${esc(w.id)}" style="cursor:pointer">
+        <td class="small" style="white-space:nowrap;color:${w.hours >= 24 ? "#b42318" : "inherit"}">${fmtWait(w.hours)}</td>
+        <td class="small"><b>${esc(w.name || w.phone)}</b><br><span class="muted">${esc(w.lastText)}</span></td></tr>`).join("")}</tbody></table>
+        <p class="small muted">Bấm vào một dòng để mở cuộc trò chuyện.</p>` : '<p class="small muted">Không ai đang chờ. Tốt!</p>'}
+      <p class="small muted" style="margin-top:8px">${a.expert.threads} cuộc trò chuyện · ${a.expert.replies30} lượt trả lời trong 30 ngày</p>
+    </div>
+
+    <div ${card}>
+      <strong>Ao nuôi trong app</strong> <span class="small muted">(người dùng đã đăng nhập, đồng bộ: ${a.users.syncing})</span>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0">
+        <div><div class="small muted">Đang nuôi</div><b style="font-size:20px">${fmtNum(a.ponds.active)}</b> ao</div>
+        <div><div class="small muted">Con giống thả</div><b style="font-size:20px">${fmtNum(a.ponds.stocked)}</b></div>
+        <div><div class="small muted">Thu hoạch 30 ngày</div><b style="font-size:20px">${a.ponds.harvested30}</b> ao</div>
+      </div>
+      ${a.ponds.bySpecies.length ? `<table style="width:100%"><tbody>${a.ponds.bySpecies.map((x) => `<tr><td>${esc(x.name)}</td><td style="text-align:right">${x.ponds} ao</td><td class="small muted" style="text-align:right">${fmtNum(x.stocked)} con</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có ao nào được đồng bộ.</p>'}
+      <p class="small muted" style="margin-top:8px">30 ngày: ${fmtNum(a.ponds.feedLogs30)} lần ghi cho ăn (${fmtNum(a.ponds.feedKg30)} kg), ${fmtNum(a.ponds.waterLogs30)} lần đo nước.</p>
+    </div>
+
     <div ${card}>
       <strong>Ca mới chưa xử lý quá 24 giờ: <span style="color:${o.pendingCount ? "#a33" : "inherit"}">${o.pendingCount}</span></strong>
       ${o.pending.length ? `<table style="margin-top:8px;width:100%"><tbody>${o.pending.map((p) => `<tr>
@@ -515,15 +571,7 @@ async function renderOverview() {
         <td class="small muted">${esc(p.region)}<br>Mã ca ${esc(p.id)}</td></tr>`).join("")}</tbody></table>
         <p class="small muted">Đổi trạng thái ở tab Khách hàng / chẩn đoán để ca rời danh sách này.</p>` : '<p class="small muted">Không có ca nào bị bỏ sót.</p>'}
     </div>
-    <div ${card}>
-      <strong>Số ca 14 ngày qua</strong> <span class="small muted">(30 ngày: ${o.total30} ca, ${o.labConfirmed30} ca có xét nghiệm)</span>
-      <div role="img" aria-label="Số ca mỗi ngày" style="display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:10px">
-        ${o.days.map((d) => `<div title="${esc(d.date)}: ${d.total} ca (${d.diagnose} chẩn đoán, ${d.water} nước ao, ${d.request} tư vấn)" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:100%">
-          <span class="small muted">${d.total || ""}</span>
-          <div style="width:100%;height:${Math.max(2, (d.total / max) * 90)}px;background:${d.total ? "#2e4a50" : "#e5e2db"};border-radius:3px"></div></div>`).join("")}
-      </div>
-      <div class="small muted" style="display:flex;justify-content:space-between"><span>${esc(o.days[0].date.slice(5))}</span><span>${esc(o.days[o.days.length - 1].date.slice(5))}</span></div>
-    </div>
+
     <div ${card}>
       <strong>Bệnh hay gặp (30 ngày)</strong>
       <p class="small muted" style="margin:4px 0 8px">Theo kết quả xét nghiệm; ca chưa xét nghiệm tính theo AI.</p>
@@ -534,6 +582,75 @@ async function renderOverview() {
       ${o.regions.length ? `<table style="width:100%;margin-top:8px"><tbody>${o.regions.map((g) => `<tr><td>${esc(g.region)}</td><td style="text-align:right;white-space:nowrap">${g.n} ca</td><td class="small muted">${g.topDisease ? `${name(g.topDisease.id)} (${g.topDisease.n})` : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có ca nào ghi vùng nuôi.</p>'}
     </div>
   </div>`;
+}
+
+// Chuyển tab từ thẻ số liệu / dòng tin nhắn trong Tổng quan.
+function goTab(name) {
+  const btn = document.querySelector(`[data-tab="${name}"]`);
+  if (btn) btn.click();
+}
+document.getElementById("overview").addEventListener("click", (e) => {
+  const chat = e.target.closest("[data-openchat]");
+  if (chat) { chatOpen = chat.dataset.openchat; goTab("chats"); return; }
+  const g = e.target.closest("[data-goto]");
+  if (g) goTab(g.dataset.goto);
+});
+
+// ---------- Người dùng app ----------
+let usersQuery = "";
+async function renderUsers() {
+  const box = document.getElementById("users");
+  const [r, n] = await Promise.all([
+    api(`/api/admin/users${usersQuery ? `?q=${encodeURIComponent(usersQuery)}` : ""}`),
+    nutri ? null : api("/api/admin/nutrition"), // để hiện tên loài thay cho mã
+  ]);
+  if (n?.ok) nutri = await n.json();
+  if (!r.ok) { box.innerHTML = '<p class="muted">Không tải được danh sách người dùng.</p>'; return; }
+  const rows = await r.json();
+  const total = r.headers.get("X-Total-Count") || rows.length;
+  const day = (s) => (s ? new Date(s).toLocaleDateString("vi-VN") : "—");
+  const sp = (id) => esc((nutri?.species || {})[id] || id);
+  box.innerHTML = `
+  <form id="usersearch" style="display:flex;gap:8px;margin:12px 0;max-width:520px">
+    <input id="usersq" type="search" placeholder="Tìm theo số điện thoại hoặc tên" value="${esc(usersQuery)}" style="flex:1;min-width:0">
+    <button class="btn" type="submit">Tìm</button></form>
+  <p class="small muted">${total} người dùng${usersQuery ? " khớp" : ""}. Mật khẩu quên: dùng mục "Đặt mật khẩu tạm" ở tab Khách hàng.</p>
+  <div class="table-wrap"><table class="param-table"><thead><tr><th>Người dùng</th><th>Đăng ký</th><th>Ca đã gửi</th><th>Ao nuôi</th><th>Đồng bộ gần nhất</th><th>Tin nhắn</th></tr></thead><tbody>
+  ${rows.length ? rows.map((u) => `<tr>
+    <td><b>${esc(u.name || "—")}</b>${u.demo ? ' <span class="small muted">(thử)</span>' : ""}<br><a href="tel:${esc(u.phone)}">${esc(u.phone)}</a></td>
+    <td class="small">${day(u.createdAt)}</td>
+    <td>${u.cases}</td>
+    <td>${u.activePonds} đang nuôi${u.ponds > u.activePonds ? `<br><span class="small muted">${u.ponds - u.activePonds} đã thu</span>` : ""}${u.species.length ? `<br><span class="small muted">${u.species.map(sp).join(", ")}</span>` : ""}</td>
+    <td class="small">${day(u.syncedAt)}</td>
+    <td>${u.chat ? `<button class="chip" type="button" data-openchat="${esc(u.id)}">${u.chat.unread ? "● " : ""}${u.chat.count} tin</button>` : '<span class="small muted">—</span>'}</td>
+  </tr>`).join("") : '<tr><td colspan="6" class="muted">Chưa có người dùng.</td></tr>'}</tbody></table></div>`;
+}
+document.getElementById("users").addEventListener("submit", (e) => {
+  if (e.target.id !== "usersearch") return;
+  e.preventDefault();
+  usersQuery = document.getElementById("usersq").value.trim();
+  renderUsers();
+});
+document.getElementById("users").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-openchat]");
+  if (b) { chatOpen = b.dataset.openchat; goTab("chats"); }
+});
+
+// ---------- Trò chuyện AI: xem AI trả lời gì ----------
+async function renderAiChats() {
+  const box = document.getElementById("aichats");
+  const [r, n] = await Promise.all([api("/api/admin/ai-chats"), nutri ? null : api("/api/admin/nutrition")]);
+  if (n?.ok) nutri = await n.json();
+  if (!r.ok) { box.innerHTML = '<p class="muted">Không tải được.</p>'; return; }
+  const rows = await r.json();
+  const sp = (id) => esc((nutri?.species || {})[id] || id);
+  const time = (s) => new Date(s).toLocaleString("vi-VN");
+  box.innerHTML = `
+  <p class="small muted" style="margin-top:12px">Câu người nuôi hỏi trong màn "Trò chuyện với AI" của app (mới nhất trước). Câu có dấu ⚑ là AI khuyên hỏi thêm chuyên gia. Câu hỏi riêng về dinh dưỡng xem ở tab Dinh dưỡng; câu bị báo cáo xem ở tab Báo cáo AI.</p>
+  <div class="table-wrap"><table class="param-table"><thead><tr><th>Thời gian</th><th>Người nuôi hỏi</th><th>AI trả lời</th></tr></thead><tbody>
+  ${rows.length ? rows.map((x) => `<tr><td class="small">${time(x.createdAt)}<br><span class="muted">${x.species ? sp(x.species) : "Không rõ loài"}${x.region ? ` · ${esc(x.region)}` : ""}${x.userId ? " · có tài khoản" : ""}</span></td>
+    <td style="max-width:300px">${x.askExpert ? "⚑ " : ""}${esc(x.message)}</td>
+    <td class="small" style="max-width:440px">${esc(x.answer)}${x.tips && x.tips.length ? `<ul style="margin:4px 0 0 16px">${x.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.ai ? `<div class="muted">${esc(x.ai.model)} · ${esc(x.ai.promptVersion || "")}</div>` : ""}</td></tr>`).join("") : '<tr><td colspan="3" class="muted">Chưa có câu hỏi nào.</td></tr>'}</tbody></table></div>`;
 }
 
 async function renderNutrition() {
@@ -620,7 +737,7 @@ document.getElementById("gdform").addEventListener("submit", async (e) => {
   gddlg.close(); toast("Đã lưu. App và AI dùng bản mới ngay."); renderNutrition();
 });
 
-const PANES = { overview: "overview", library: "lib", staff: "staff", nutrition: "nutri", chats: "chats" };
+const PANES = { overview: "overview", library: "lib", staff: "staff", nutrition: "nutri", chats: "chats", users: "users", "ai-chats": "aichats" };
 const reportKinds = { diagnosis: "Chẩn đoán", water: "Ảnh nước", nutrition: "Hỏi đáp dinh dưỡng", chat: "Trò chuyện AI" };
 const reportReasons = { unsafe: "Có thể gây hại", offensive: "Phản cảm", incorrect: "Sai hoặc gây hiểu lầm", other: "Lý do khác" };
 
@@ -645,7 +762,7 @@ async function load() {
   for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
   if (tab in PANES) {
     document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
-    await ({ overview: renderOverview, library: renderLibrary, staff: renderStaff, nutrition: renderNutrition, chats: renderChats })[tab]();
+    await ({ overview: renderOverview, library: renderLibrary, staff: renderStaff, nutrition: renderNutrition, chats: renderChats, users: renderUsers, "ai-chats": renderAiChats })[tab]();
     return;
   }
   document.getElementById("kform").hidden = tab !== "knowledge";

@@ -9,6 +9,8 @@ import { EXTRA_LABELS, logEntry } from "../http/common.js";
 import { aiGate } from "../ai-gate.js";
 import { aiConfigured, aiModelName, aiProvider } from "../ai.js";
 import { zipWriter } from "../zip.js";
+import { appStats } from "../dashboard.js";
+import { ROLES } from "../accounts.js";
 
 const router = createRouter();
 
@@ -237,7 +239,61 @@ export function overview(leads, now = Date.now()) {
   };
 }
 
-router.get("/api/admin/overview", requireAdmin, async (_req, res) => res.json(overview(await store.find("leads", {}, { limit: 20000 }))));
+router.get("/api/admin/overview", requireAdmin, async (_req, res) => {
+  const [leads, users, userData, aiChats, nutritionQs, threads, reports] = await Promise.all([
+    store.find("leads", {}, { limit: 20000 }),
+    store.find("users", {}, { limit: 50000 }),
+    store.find("user-data", {}, { limit: 5000 }),
+    store.find("ai-chats", {}, { limit: 20000 }),
+    store.find("nutrition-questions", {}, { limit: 20000 }),
+    store.find("expert-chats", {}, { limit: 2000 }),
+    store.find("ai-reports", {}, { limit: 5000 }),
+  ]);
+  res.json({ ...overview(leads), app: appStats({ users, userData, aiChats, nutritionQs, threads, reports }) });
+});
+
+// ---------- Người dùng app: danh sách kèm số ca, số ao, lần đồng bộ, tin nhắn ----------
+router.get("/api/admin/users", requireAdmin, async (req, res) => {
+  const q = String(req.query.q || "").trim().toLowerCase().slice(0, 50);
+  const [users, leads, userData, threads] = await Promise.all([
+    store.find("users", {}, { limit: 50000 }),
+    store.find("leads", {}, { limit: 20000 }),
+    store.find("user-data", {}, { limit: 5000 }),
+    store.find("expert-chats", {}, { limit: 2000 }),
+  ]);
+  const cases = new Map();
+  for (const l of leads) if (l.userId) cases.set(l.userId, (cases.get(l.userId) || 0) + 1);
+  const data = new Map(userData.map((d) => [d.id, d]));
+  const chat = new Map(threads.map((t) => [t.id, t]));
+  const rows = users
+    .filter((u) => !ROLES[u.role])
+    .filter((u) => !q || u.phone.includes(q) || String(u.name || "").toLowerCase().includes(q))
+    .map((u) => {
+      const ponds = (data.get(u.id)?.data?.ponds || []).filter((p) => !p.deleted);
+      const t = chat.get(u.id);
+      return {
+        id: u.id,
+        name: u.name || "",
+        phone: u.phone,
+        createdAt: u.createdAt,
+        demo: Boolean(u.demo),
+        cases: cases.get(u.id) || 0,
+        ponds: ponds.length,
+        activePonds: ponds.filter((p) => p.harvestKg == null).length,
+        species: [...new Set(ponds.map((p) => p.species).filter(Boolean))],
+        syncedAt: data.get(u.id)?.updatedAt || null,
+        chat: t ? { count: (t.messages || []).length, unread: Boolean(t.unreadStaff), updatedAt: t.updatedAt } : null,
+      };
+    });
+  res.set("X-Total-Count", String(rows.length)).json(rows.slice(0, 1000));
+});
+
+// ---------- Câu hỏi trò chuyện AI (để chuyên gia xem AI trả lời gì) ----------
+router.get("/api/admin/ai-chats", requireAdmin, async (req, res) => {
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 1000);
+  const [rows, total] = await Promise.all([store.find("ai-chats", {}, { limit }), store.count("ai-chats", {})]);
+  res.set("X-Total-Count", String(total)).json(rows);
+});
 
 router.get("/api/admin/ai-accuracy", requireAdmin, async (_req, res) =>
   res.json(aiAccuracy(await store.find("leads", { type: "chan-doan" }, { limit: 20000 }))));

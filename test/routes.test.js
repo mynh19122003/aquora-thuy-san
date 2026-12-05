@@ -389,6 +389,19 @@ test("trò chuyện: AI cần bật, nhắn chuyên gia cần đăng nhập, chu
   assert.equal(mine.d.messages[1].actor, undefined, "không lộ số điện thoại nhân sự");
   assert.equal((await call("GET", "/api/me/chat", { token: me })).d.unread, 0, "đọc rồi thì hết báo");
 
+  // Bảng tổng quan và danh sách người dùng có số liệu của tính năng app.
+  const ov = await call("GET", "/api/admin/overview", { token: admin });
+  assert.equal(ov.status, 200);
+  assert.ok(ov.d.app.users.total >= 2 && ov.d.app.expert.threads >= 1, JSON.stringify(ov.d.app));
+  assert.ok(Array.isArray(ov.d.days), "giữ số liệu ca cũ");
+  assert.equal((await call("GET", "/api/admin/users", { token: me })).status, 403, "người nuôi không xem được");
+  const us = await call("GET", "/api/admin/users?q=0977000222", { token: admin });
+  assert.equal(us.d.length, 1);
+  assert.equal(us.d[0].name, "Chị Tư");
+  assert.equal(us.d[0].chat.count, 2);
+  assert.equal(us.d[0].passHash, undefined, "không lộ mật khẩu băm");
+  assert.equal((await call("GET", "/api/admin/ai-chats", { token: admin })).status, 200);
+
   // Xoá tài khoản thì xoá luôn tin nhắn với chuyên gia.
   assert.equal((await call("POST", "/api/me/delete", { token: me, body: { password: "nguoinuoi3" } })).status, 200);
   assert.equal(await store.get("expert-chats", t.id), null);
