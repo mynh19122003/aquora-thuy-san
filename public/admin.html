@@ -7,6 +7,7 @@
   <title>Quản trị — Tôm Cá Khoẻ</title>
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/admin.css">
   <!-- Thuộc tính hidden phải thắng display:flex/grid viết trong thẻ, nếu không các khối bị ẩn vẫn hiện ra. -->
   <style>[hidden]{display:none !important}
     .imgs{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
@@ -16,11 +17,12 @@
     .imgs button{font-size:12px;margin-top:2px}
     .authbox{display:grid;gap:10px;padding:18px;border:1px solid var(--line,#e5e2db);border-radius:16px;margin-top:12px}</style>
 </head>
-<body>
-<main class="container" style="padding-top:48px;padding-bottom:96px">
-  <span class="eyebrow">Chăm sóc khách hàng</span>
-  <h1>Quản trị</h1>
-  <div id="auth" hidden style="max-width:420px">
+<body class="admin">
+  <div id="auth" class="auth" hidden>
+   <div class="authcard">
+    <div class="brand"><img src="/assets/logo.png" alt="" width="40" height="40"><span>Tôm Cá <b>Khoẻ</b></span></div>
+    <h1>Quản trị</h1>
+    <p class="muted small" style="margin:0">Dành cho kỹ thuật viên và nhân viên chăm sóc khách hàng.</p>
     <form id="login" class="authbox">
       <strong>Đăng nhập bằng số điện thoại</strong>
       <input id="lphone" type="tel" inputmode="tel" autocomplete="username" required placeholder="Số điện thoại">
@@ -59,12 +61,35 @@
       <span class="small muted" id="setupback"><a href="#" data-show="login">Quay lại đăng nhập</a></span>
     </form>
   </div>
-  <div id="app" hidden>
-    <div class="filters"><button class="chip active" data-tab="overview">Tổng quan</button><button class="chip" data-tab="leads">Khách hàng / chẩn đoán</button><button class="chip" data-tab="chats" id="chatstab">Tin nhắn</button><button class="chip" data-tab="users">Người dùng</button><button class="chip" data-tab="ai-chats">Trò chuyện AI</button><button class="chip" data-tab="orders">Đơn hàng</button><button class="chip" data-tab="knowledge">Kiến thức kỹ thuật viên</button><button class="chip" data-tab="dataset">Kho dữ liệu AI</button><button class="chip" data-tab="ai-reports">Báo cáo AI</button><button class="chip" data-tab="library">Thư viện bệnh &amp; ảnh</button><button class="chip" data-tab="nutrition">Dinh dưỡng</button><button class="chip" data-tab="staff" id="stafftab" hidden>Quản trị viên</button></div>
-    <div class="small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">
-      <span>Đang đăng nhập: <b id="who"></b> <span class="muted" id="whorole"></span> · nhật ký ghi tên này</span>
-      <button class="chip" type="button" id="accbtn">Tài khoản của tôi</button>
-      <button class="chip" type="button" id="logout">Đăng xuất</button></div>
+   </div>
+  <div id="app" class="shell" hidden>
+   <aside class="side">
+    <div class="brand"><img src="/assets/logo.png" alt="" width="34" height="34"><span>Tôm Cá <b>Khoẻ</b></span></div>
+    <nav class="filters side-nav" aria-label="Mục quản trị">
+      <button class="nav-item active" type="button" data-tab="overview"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Tổng quan</span></button>
+      <div class="nav-group">Chăm sóc khách hàng</div>
+      <button class="nav-item" type="button" data-tab="leads"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg><span>Ca &amp; chẩn đoán</span></button>
+      <button class="nav-item" type="button" data-tab="chats" id="chatstab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Tin nhắn</span><em class="badge" id="chatsbadge" hidden></em></button>
+      <button class="nav-item" type="button" data-tab="users"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.5 3.5 5.2"/></svg><span>Người dùng</span></button>
+      <button class="nav-item" type="button" data-tab="orders"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg><span>Đơn hàng</span></button>
+      <div class="nav-group">AI</div>
+      <button class="nav-item" type="button" data-tab="ai-chats"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>Trò chuyện AI</span></button>
+      <button class="nav-item" type="button" data-tab="ai-reports"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>Báo cáo AI</span></button>
+      <button class="nav-item" type="button" data-tab="dataset"><svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/></svg><span>Kho dữ liệu AI</span></button>
+      <button class="nav-item" type="button" data-tab="knowledge"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><span>Kiến thức kỹ thuật viên</span></button>
+      <div class="nav-group">Nội dung app</div>
+      <button class="nav-item" type="button" data-tab="library"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>Thư viện bệnh &amp; ảnh</span></button>
+      <button class="nav-item" type="button" data-tab="nutrition"><svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="9" cy="8" rx="4" ry="3"/><ellipse cx="16" cy="9" rx="4" ry="3"/><ellipse cx="7" cy="15" rx="4" ry="3"/><ellipse cx="16" cy="16" rx="4" ry="3"/></svg><span>Dinh dưỡng</span></button>
+      <button class="nav-item" type="button" data-tab="staff" id="stafftab" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Quản trị viên</span></button>
+    </nav>
+   </aside>
+   <main class="content">
+    <header class="topbar">
+      <div class="titles"><h1 id="pagetitle">Tổng quan</h1><p id="pagesub" class="muted small"></p></div>
+      <div class="me"><span class="avatar" id="whoavatar" aria-hidden="true"></span><span class="small"><b id="who"></b><br><span class="muted" id="whorole"></span></span>
+        <button class="chip" type="button" id="accbtn">Tài khoản</button>
+        <button class="chip" type="button" id="logout">Đăng xuất</button></div>
+    </header>
     <div id="staff" hidden></div>
     <div id="dsbar" hidden style="margin:12px 0;display:flex;gap:12px;align-items:center">
       <button class="btn" id="dszip" type="button">Tải cả bộ (ảnh + nhãn, .zip)</button>
@@ -98,6 +123,7 @@
     <div id="users" hidden></div>
     <div id="aichats" hidden></div>
     <div id="overview" hidden></div>
+   </main>
   </div>
   <dialog id="gddlg" style="border:0;border-radius:16px;padding:20px;max-width:720px;width:94vw">
     <form id="gdform" style="display:grid;gap:10px">
@@ -190,7 +216,6 @@
       </div>
     </form>
   </dialog>
-</main>
 <script src="/assets/app.js"></script>
 <script src="/assets/admin.js"></script>
 </body>

@@ -39,8 +39,8 @@ function signedIn(user) {
   document.getElementById("whorole").textContent = ROLE[user.role] || "";
   document.getElementById("stafftab").hidden = user.role !== "owner";
   // Người trước có thể đang ở tab khác (kể cả tab chỉ chủ mới thấy): luôn về tab đầu, xoá nội dung cũ.
-  tab = "overview";
-  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  setTab("overview");
+  document.getElementById("whoavatar").textContent = (user.name || user.phone || "?").trim().split(/\s+/).pop().slice(0, 1).toUpperCase();
   document.getElementById("staff").innerHTML = document.getElementById("lib").innerHTML = document.getElementById("nutri").innerHTML = document.getElementById("chats").innerHTML = document.getElementById("users").innerHTML = document.getElementById("aichats").innerHTML = document.getElementById("overview").innerHTML = document.getElementById("table").innerHTML = "";
   document.getElementById("auth").hidden = true;
   document.getElementById("app").hidden = false;
@@ -219,12 +219,37 @@ document.getElementById("resetform").addEventListener("submit", async (e) => {
   if (!r.ok) { toast(d.error || "Không đặt lại được"); return; }
   resetdlg.close(); toast("Đã đặt mật khẩu tạm. Báo trực tiếp cho người đó."); renderStaff();
 });
-document.querySelector(".filters").addEventListener("click", (e) => {
-  if (!e.target.dataset.tab) return;
-  tab = e.target.dataset.tab;
+// Tiêu đề và mô tả ngắn trên thanh trên cùng theo từng mục.
+const PAGE = {
+  overview: ["Tổng quan", "Số liệu 14–30 ngày của app và việc cần xử lý"],
+  leads: ["Ca & chẩn đoán", "Ca chẩn đoán, ảnh nước ao, yêu cầu tư vấn người nuôi gửi lên"],
+  chats: ["Tin nhắn", "Trò chuyện với người nuôi, tự tải lại 10 giây một lần"],
+  users: ["Người dùng", "Tài khoản người nuôi, ao đã đồng bộ và tin nhắn"],
+  orders: ["Đơn hàng", "Đơn đặt sản phẩm từ trang web"],
+  "ai-chats": ["Trò chuyện AI", "Câu hỏi người nuôi gửi AI gần đây"],
+  "ai-reports": ["Báo cáo AI", "Nội dung AI bị người dùng báo sai hoặc không an toàn"],
+  dataset: ["Kho dữ liệu AI", "Ảnh đã xét nghiệm xác nhận, độ chính xác và chi phí AI"],
+  knowledge: ["Kiến thức kỹ thuật viên", "Kinh nghiệm điều trị cho AI và app dùng"],
+  library: ["Thư viện bệnh & ảnh", "Bài cẩm nang và ảnh minh hoạ trong app"],
+  nutrition: ["Dinh dưỡng", "Bảng khẩu phần, cẩm nang cho ăn, câu hỏi gửi AI"],
+  staff: ["Quản trị viên", "Cấp quyền và đặt lại mật khẩu cho nhân viên"],
+};
+function setTab(name) {
+  tab = name;
   pageLimit = 200;
-  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === e.target));
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  const [title, sub] = PAGE[tab] || [tab, ""];
+  document.getElementById("pagetitle").textContent = title;
+  document.getElementById("pagesub").textContent = sub;
+  document.title = `${title} — Quản trị Tôm Cá Khoẻ`;
+}
+document.querySelector(".filters").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  setTab(b.dataset.tab);
   load();
+  document.querySelector(".content")?.scrollTo?.(0, 0);
+  window.scrollTo(0, 0);
 });
 
 const NOTE_STATUS = { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" };
@@ -411,7 +436,7 @@ async function renderLibrary() {
   box.innerHTML = `
     <h2 style="margin:20px 0 6px">Bộ ảnh chạy (gallery) trong app</h2>
     <p class="small muted">Ảnh hiện ở Trang chủ, mục Chẩn đoán và Nước ao. Bấm Lưu bộ ảnh sau khi thêm, xoá hoặc sửa chú thích.</p>
-    ${Object.entries(lib.galleryNames).map(([g, name]) => `<div style="border:1px solid #e5e2db;border-radius:14px;padding:12px;margin:10px 0">
+    ${Object.entries(lib.galleryNames).map(([g, name]) => `<div style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0">
       <b>${esc(name)}</b><div class="imgs" data-gbox="${g}">${imagesHtml(lib.galleries[g] || [], "g")}</div>
       <input type="file" accept="image/*" multiple data-gfile="${g}"> <button class="btn" type="button" data-gsave="${g}">Lưu bộ ảnh</button></div>`).join("")}
     <h2 style="margin:24px 0 6px">Thư viện bệnh</h2>
@@ -500,14 +525,23 @@ const stageLines = (st) => st.map((x) => `${x.upTo} | ${x.rate} | ${x.meals} | $
 function miniBars(days, key, color, unit, title) {
   const max = Math.max(1, ...days.map((d) => d[key]));
   const sum = days.reduce((s, d) => s + d[key], 0);
-  return `<div><div class="small" style="display:flex;justify-content:space-between"><b>${esc(title)}</b><span class="muted">${sum} ${esc(unit)} / 14 ngày</span></div>
-    <div role="img" aria-label="${esc(title)} mỗi ngày" style="display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:6px">
-    ${days.map((d) => `<div title="${esc(d.date)}: ${d[key]} ${esc(unit)}" style="flex:1;height:${Math.max(2, (d[key] / max) * 60)}px;background:${d[key] ? color : "#e5e2db"};border-radius:3px"></div>`).join("")}</div></div>`;
+  return `<div class="spark"><div class="spark-head"><span>${esc(title)}</span><b>${fmtNum(sum)} <span class="muted">${esc(unit)}</span></b></div>
+    <div class="bars" role="img" aria-label="${esc(title)} mỗi ngày, tổng ${sum} ${esc(unit)} trong 14 ngày">
+    ${days.map((d) => `<i title="${esc(d.date)}: ${d[key]} ${esc(unit)}" style="height:${Math.max(4, (d[key] / max) * 100)}%;${d[key] ? `background:${color}` : ""}"></i>`).join("")}</div></div>`;
 }
 
 const fmtNum = (n) => Number(n || 0).toLocaleString("vi-VN");
 const fmtWait = (h) => (h >= 48 ? `${Math.floor(h / 24)} ngày` : h >= 1 ? `${h} giờ` : "vừa xong");
 const fmtMinutes = (m) => (m == null ? "—" : m >= 1440 ? `${Math.round(m / 144) / 10} ngày` : m >= 60 ? `${Math.round(m / 6) / 10} giờ` : `${m} phút`);
+// Biểu tượng nhỏ cho thẻ số liệu (nét, cùng bộ với thanh bên).
+const KPI_ICON = {
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.5 3.5 5.2"/>',
+  cases: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  spark: '<path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+};
 
 async function renderOverview() {
   const box = document.getElementById("overview");
@@ -518,69 +552,73 @@ async function renderOverview() {
   const a = o.app;
   const name = (id) => esc(diseaseNames[id] || EXTRA[id] || id);
   const TYPE = { "chan-doan": "Chẩn đoán", nuoc: "Nước ao", "tu-van": "Yêu cầu tư vấn" };
-  const card = 'style="padding:14px 16px;border:1px solid #e5e2db;border-radius:14px;min-width:0;background:#fff"';
-  const kpi = (label, value, note, tabName, warn) => `<button type="button" ${tabName ? `data-goto="${tabName}"` : "disabled"} style="text-align:left;padding:12px 14px;border:1px solid ${warn ? "#f0c9c9" : "#e5e2db"};border-radius:14px;background:${warn ? "#fdf3f3" : "#fff"};font:inherit;color:inherit;cursor:${tabName ? "pointer" : "default"}">
-    <div class="small muted">${esc(label)}</div><div style="font-size:28px;font-weight:700;line-height:1.2;color:${warn ? "#b42318" : "inherit"}">${value}</div><div class="small muted">${note}</div></button>`;
+  const kpi = (icon, label, value, note, tabName, warn) => `<button type="button" class="kpi${warn ? " warn" : ""}" ${tabName ? `data-goto="${tabName}"` : "disabled"}>
+    <span class="kpi-icon"><svg aria-hidden="true" viewBox="0 0 24 24">${KPI_ICON[icon]}</svg></span>
+    <span class="kpi-label">${esc(label)}</span><span class="kpi-value">${value}</span><span class="kpi-note">${note}</span></button>`;
   const caseDays = o.days.map((d) => ({ ...d, cases: d.total }));
+  const rows = (items, empty) => (items.length ? `<table class="list"><tbody>${items.join("")}</tbody></table>` : `<p class="empty">${empty}</p>`);
+  const maxSp = Math.max(1, ...a.ponds.bySpecies.map((x) => x.ponds));
+  const maxD = Math.max(1, ...o.diseases.map((d) => d.n));
+  const maxR = Math.max(1, ...o.regions.map((g) => g.n));
+  const meter = (n, max) => `<span class="meter"><i style="width:${Math.max(4, (n / max) * 100)}%"></i></span>`;
   box.innerHTML = `
-  <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">
-    ${kpi("Người dùng có tài khoản", fmtNum(a.users.total), `+${a.users.new7} trong 7 ngày · +${a.users.new30} trong 30 ngày`, "users")}
-    ${kpi("Ca chẩn đoán, nước ao, tư vấn", fmtNum(o.total30), `30 ngày · ${o.labConfirmed30} ca có xét nghiệm`, "leads")}
-    ${kpi("Ca mới chưa xử lý quá 24 giờ", o.pendingCount, "Đổi trạng thái ở tab Khách hàng", "leads", o.pendingCount > 0)}
-    ${kpi("Tin nhắn chờ chuyên gia", a.expert.waitingCount, `Trả lời trung bình ${fmtMinutes(a.expert.medianReplyMinutes30)} (30 ngày)`, "chats", a.expert.waitingCount > 0)}
-    ${kpi("Câu hỏi gửi AI", fmtNum(a.ai.chats30 + a.ai.nutrition30), `30 ngày · ${a.ai.askExpert30} câu AI khuyên hỏi chuyên gia`, "ai-chats")}
-    ${kpi("Báo cáo nội dung AI chưa xem", a.ai.reportsPending, "Người dùng báo AI trả lời sai", "ai-reports", a.ai.reportsPending > 0)}
+  <div class="kpis">
+    ${kpi("users", "Người dùng có tài khoản", fmtNum(a.users.total), `+${a.users.new7} trong 7 ngày · +${a.users.new30} trong 30 ngày`, "users")}
+    ${kpi("cases", "Ca gửi lên (30 ngày)", fmtNum(o.total30), `${o.labConfirmed30} ca có xét nghiệm`, "leads")}
+    ${kpi("clock", "Ca chưa xử lý quá 24 giờ", o.pendingCount, o.pendingCount ? "Cần đổi trạng thái" : "Không ca nào bị bỏ sót", "leads", o.pendingCount > 0)}
+    ${kpi("chat", "Tin nhắn chờ chuyên gia", a.expert.waitingCount, `Trả lời trung bình ${fmtMinutes(a.expert.medianReplyMinutes30)}`, "chats", a.expert.waitingCount > 0)}
+    ${kpi("spark", "Câu hỏi gửi AI (30 ngày)", fmtNum(a.ai.chats30 + a.ai.nutrition30), `${a.ai.askExpert30} câu AI khuyên hỏi chuyên gia`, "ai-chats")}
+    ${kpi("flag", "Báo cáo AI chưa xem", a.ai.reportsPending, "Người dùng báo AI trả lời sai", "ai-reports", a.ai.reportsPending > 0)}
   </div>
 
-  <div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:14px">
-    <div ${card}>
-      <strong>Hoạt động 14 ngày</strong>
-      <div style="display:grid;gap:14px;margin-top:10px">
-        ${miniBars(caseDays, "cases", "#2e4a50", "ca", "Ca gửi lên (chẩn đoán, nước, tư vấn)")}
-        ${miniBars(a.days, "ai", "#12a99c", "câu", "Câu hỏi gửi AI")}
-        ${miniBars(a.days, "messages", "#9a5b00", "tin", "Tin nhắn gửi chuyên gia")}
-        ${miniBars(a.days, "signups", "#0b6e6b", "người", "Đăng ký mới")}
+  <div class="dash">
+    <section class="card span2">
+      <header class="card-head"><h2>Hoạt động 14 ngày</h2><span class="muted small">${esc(o.days[0].date.slice(5).split("-").reverse().join("/"))} – ${esc(o.days[o.days.length - 1].date.slice(5).split("-").reverse().join("/"))}</span></header>
+      <div class="sparks">
+        ${miniBars(caseDays, "cases", "#0F3B57", "ca", "Ca gửi lên")}
+        ${miniBars(a.days, "ai", "#12A99C", "câu", "Câu hỏi gửi AI")}
+        ${miniBars(a.days, "messages", "#C27C0E", "tin", "Tin nhắn gửi chuyên gia")}
+        ${miniBars(a.days, "signups", "#0B6E6B", "người", "Đăng ký mới")}
       </div>
-      <div class="small muted" style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(o.days[0].date.slice(5))}</span><span>${esc(o.days[o.days.length - 1].date.slice(5))}</span></div>
-    </div>
+    </section>
 
-    <div ${card}>
-      <strong>Tin nhắn đang chờ trả lời</strong>
-      ${a.expert.waiting.length ? `<table style="margin-top:8px;width:100%"><tbody>${a.expert.waiting.map((w) => `<tr data-openchat="${esc(w.id)}" style="cursor:pointer">
-        <td class="small" style="white-space:nowrap;color:${w.hours >= 24 ? "#b42318" : "inherit"}">${fmtWait(w.hours)}</td>
-        <td class="small"><b>${esc(w.name || w.phone)}</b><br><span class="muted">${esc(w.lastText)}</span></td></tr>`).join("")}</tbody></table>
-        <p class="small muted">Bấm vào một dòng để mở cuộc trò chuyện.</p>` : '<p class="small muted">Không ai đang chờ. Tốt!</p>'}
-      <p class="small muted" style="margin-top:8px">${a.expert.threads} cuộc trò chuyện · ${a.expert.replies30} lượt trả lời trong 30 ngày</p>
-    </div>
+    <section class="card">
+      <header class="card-head"><h2>Tin nhắn đang chờ</h2>${a.expert.waitingCount ? `<span class="pill warn">${a.expert.waitingCount} chờ</span>` : '<span class="pill ok">Đã trả lời hết</span>'}</header>
+      ${rows(a.expert.waiting.map((w) => `<tr class="click" data-openchat="${esc(w.id)}">
+        <td><b>${esc(w.name || w.phone)}</b><br><span class="muted small clamp">${esc(w.lastText)}</span></td>
+        <td class="num"><span class="pill ${w.hours >= 24 ? "bad" : "warn"}">${fmtWait(w.hours)}</span></td></tr>`), "Không ai đang chờ.")}
+      <footer class="card-foot">${a.expert.threads} cuộc trò chuyện · ${a.expert.replies30} lượt trả lời trong 30 ngày</footer>
+    </section>
 
-    <div ${card}>
-      <strong>Ao nuôi trong app</strong> <span class="small muted">(người dùng đã đăng nhập, đồng bộ: ${a.users.syncing})</span>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0">
-        <div><div class="small muted">Đang nuôi</div><b style="font-size:20px">${fmtNum(a.ponds.active)}</b> ao</div>
-        <div><div class="small muted">Con giống thả</div><b style="font-size:20px">${fmtNum(a.ponds.stocked)}</b></div>
-        <div><div class="small muted">Thu hoạch 30 ngày</div><b style="font-size:20px">${a.ponds.harvested30}</b> ao</div>
+    <section class="card">
+      <header class="card-head"><h2>Ao nuôi trong app</h2><span class="muted small">${a.users.syncing} người đồng bộ</span></header>
+      <div class="stats3">
+        <div><span>Đang nuôi</span><b>${fmtNum(a.ponds.active)}</b><small>ao</small></div>
+        <div><span>Con giống thả</span><b>${fmtNum(a.ponds.stocked)}</b><small>con</small></div>
+        <div><span>Thu hoạch 30 ngày</span><b>${a.ponds.harvested30}</b><small>ao</small></div>
       </div>
-      ${a.ponds.bySpecies.length ? `<table style="width:100%"><tbody>${a.ponds.bySpecies.map((x) => `<tr><td>${esc(x.name)}</td><td style="text-align:right">${x.ponds} ao</td><td class="small muted" style="text-align:right">${fmtNum(x.stocked)} con</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có ao nào được đồng bộ.</p>'}
-      <p class="small muted" style="margin-top:8px">30 ngày: ${fmtNum(a.ponds.feedLogs30)} lần ghi cho ăn (${fmtNum(a.ponds.feedKg30)} kg), ${fmtNum(a.ponds.waterLogs30)} lần đo nước.</p>
-    </div>
+      ${rows(a.ponds.bySpecies.map((x) => `<tr><td>${esc(x.name)}</td><td class="bar">${meter(x.ponds, maxSp)}</td><td class="num">${x.ponds} ao</td></tr>`), "Chưa có ao nào được đồng bộ.")}
+      <footer class="card-foot">30 ngày: ${fmtNum(a.ponds.feedLogs30)} lần ghi cho ăn (${fmtNum(a.ponds.feedKg30)} kg) · ${fmtNum(a.ponds.waterLogs30)} lần đo nước</footer>
+    </section>
 
-    <div ${card}>
-      <strong>Ca mới chưa xử lý quá 24 giờ: <span style="color:${o.pendingCount ? "#a33" : "inherit"}">${o.pendingCount}</span></strong>
-      ${o.pending.length ? `<table style="margin-top:8px;width:100%"><tbody>${o.pending.map((p) => `<tr>
-        <td class="small" style="white-space:nowrap">${p.hours} giờ</td><td class="small">${esc(TYPE[p.type] || p.type)}<br><span class="muted">${esc(p.name || "—")} · ${esc(p.phone)}</span></td>
-        <td class="small muted">${esc(p.region)}<br>Mã ca ${esc(p.id)}</td></tr>`).join("")}</tbody></table>
-        <p class="small muted">Đổi trạng thái ở tab Khách hàng / chẩn đoán để ca rời danh sách này.</p>` : '<p class="small muted">Không có ca nào bị bỏ sót.</p>'}
-    </div>
+    <section class="card">
+      <header class="card-head"><h2>Ca chưa xử lý quá 24 giờ</h2>${o.pendingCount ? `<span class="pill bad">${o.pendingCount}</span>` : '<span class="pill ok">0</span>'}</header>
+      ${rows(o.pending.slice(0, 6).map((p) => `<tr class="click" data-goto="leads">
+        <td><b>${esc(TYPE[p.type] || p.type)}</b>${p.region ? ` <span class="muted small">· ${esc(p.region)}</span>` : ""}<br><span class="muted small">${esc(p.name || "—")} · ${esc(p.phone)} · mã ${esc(p.id)}</span></td>
+        <td class="num"><span class="pill bad">${fmtWait(p.hours)}</span></td></tr>`), "Không có ca nào bị bỏ sót.")}
+      ${o.pendingCount > 6 ? `<footer class="card-foot"><a href="#" data-goto="leads">Xem tất cả ${o.pendingCount} ca ở mục Ca &amp; chẩn đoán →</a></footer>` : ""}
+    </section>
 
-    <div ${card}>
-      <strong>Bệnh hay gặp (30 ngày)</strong>
-      <p class="small muted" style="margin:4px 0 8px">Theo kết quả xét nghiệm; ca chưa xét nghiệm tính theo AI.</p>
-      ${o.diseases.length ? `<table style="width:100%"><tbody>${o.diseases.map((d) => `<tr><td>${name(d.id)}</td><td style="text-align:right;white-space:nowrap">${d.n} ca</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có.</p>'}
-    </div>
-    <div ${card}>
-      <strong>Vùng nhiều ca (30 ngày)</strong>
-      ${o.regions.length ? `<table style="width:100%;margin-top:8px"><tbody>${o.regions.map((g) => `<tr><td>${esc(g.region)}</td><td style="text-align:right;white-space:nowrap">${g.n} ca</td><td class="small muted">${g.topDisease ? `${name(g.topDisease.id)} (${g.topDisease.n})` : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="small muted">Chưa có ca nào ghi vùng nuôi.</p>'}
-    </div>
+    <section class="card">
+      <header class="card-head"><h2>Bệnh hay gặp</h2><span class="muted small">30 ngày</span></header>
+      ${rows(o.diseases.map((d) => `<tr><td>${name(d.id)}</td><td class="bar">${meter(d.n, maxD)}</td><td class="num">${d.n} ca</td></tr>`), "Chưa có.")}
+      <footer class="card-foot">Theo kết quả xét nghiệm; ca chưa xét nghiệm tính theo AI.</footer>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><h2>Vùng nhiều ca</h2><span class="muted small">30 ngày</span></header>
+      ${rows(o.regions.map((g) => `<tr><td>${esc(g.region)}${g.topDisease ? `<br><span class="muted small">${name(g.topDisease.id)} (${g.topDisease.n})</span>` : ""}</td><td class="bar">${meter(g.n, maxR)}</td><td class="num">${g.n} ca</td></tr>`), "Chưa có ca nào ghi vùng nuôi.")}
+    </section>
   </div>`;
 }
 
@@ -593,7 +631,7 @@ document.getElementById("overview").addEventListener("click", (e) => {
   const chat = e.target.closest("[data-openchat]");
   if (chat) { chatOpen = chat.dataset.openchat; goTab("chats"); return; }
   const g = e.target.closest("[data-goto]");
-  if (g) goTab(g.dataset.goto);
+  if (g) { e.preventDefault(); goTab(g.dataset.goto); }
 });
 
 // ---------- Người dùng app ----------
@@ -663,7 +701,7 @@ async function renderNutrition() {
   document.getElementById("nutri").innerHTML = `
     <h2 style="margin:20px 0 6px">Bảng khẩu phần cho ăn</h2>
     <p class="small muted">App dùng bảng này để tính lượng thức ăn mỗi ngày theo cỡ con. Mỗi dòng: <b>cỡ con tới (g/con) | % khối lượng thân mỗi ngày | số cữ | cỡ thức ăn | độ đạm</b>, cỡ con tăng dần. Lưu xong app và AI dùng ngay.</p>
-    ${Object.entries(nutri.feeding).map(([id, f]) => `<details style="border:1px solid #e5e2db;border-radius:14px;padding:10px 12px;margin:8px 0">
+    ${Object.entries(nutri.feeding).map(([id, f]) => `<details style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0">
       <summary><b>${sp(id)}</b> <span class="small muted">· ${f.stages.length} mức${f.updatedBy ? ` · sửa: ${esc(f.updatedBy)}` : ""}</span></summary>
       <div style="display:grid;gap:8px;margin-top:10px" data-feed="${esc(id)}">
         <div class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Nhiệt độ ăn mạnh (°C)
@@ -832,7 +870,9 @@ async function refreshChatBadge() {
   const r = await api("/api/admin/chats").catch(() => null);
   if (!r?.ok) return null;
   const d = await r.json();
-  document.getElementById("chatstab").textContent = d.unread ? `Tin nhắn (${d.unread})` : "Tin nhắn";
+  const badge = document.getElementById("chatsbadge");
+  badge.textContent = d.unread > 99 ? "99+" : String(d.unread);
+  badge.hidden = !d.unread;
   return d;
 }
 
@@ -847,26 +887,26 @@ async function renderChats({ keepDraft = false } = {}) {
     if (thread) { const t = d.threads.find((x) => x.id === thread.id); if (t) t.unreadStaff = false; await refreshChatBadge(); }
   }
   const draft = keepDraft ? document.getElementById("chattext")?.value || "" : "";
-  const card = "border:1px solid #e5e2db;border-radius:14px";
   box.innerHTML = `
-  <div style="display:grid;gap:14px;grid-template-columns:minmax(220px,320px) minmax(0,1fr);margin-top:12px;align-items:start">
-    <div style="${card};max-height:70vh;overflow:auto">
-      ${d.threads.length ? d.threads.map((t) => `<button type="button" data-chat="${esc(t.id)}" style="display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #eee;background:${t.id === chatOpen ? "#eaf7f5" : "transparent"};cursor:pointer;font:inherit;color:inherit">
-        <b>${esc(t.name || t.phone || "Người nuôi")}</b>${t.unreadStaff ? ' <span style="background:#c0262d;color:#fff;border-radius:99px;padding:0 7px;font-size:12px">mới</span>' : ""}
-        <br><span class="small muted">${esc(t.phone || "")} · ${esc(chatTime(t.updatedAt))}</span>
-        <br><span class="small">${t.lastFrom === "staff" ? "Bạn: " : ""}${esc(t.lastText || "")}</span></button>`).join("") : '<p class="small muted" style="padding:12px">Chưa có ai nhắn.</p>'}
+  <div class="chat">
+    <div class="card chat-list">
+      ${d.threads.length ? d.threads.map((t) => `<button type="button" data-chat="${esc(t.id)}" class="thread${t.id === chatOpen ? " on" : ""}">
+        <span class="avatar sm">${esc((t.name || t.phone || "?").trim().split(/\s+/).pop().slice(0, 1).toUpperCase())}</span>
+        <span class="thread-body"><span class="thread-top"><b>${esc(t.name || t.phone || "Người nuôi")}</b><span class="muted small">${esc(chatTime(t.updatedAt))}</span></span>
+        <span class="small clamp${t.unreadStaff ? " strong" : " muted"}">${t.lastFrom === "staff" ? "Bạn: " : ""}${esc(t.lastText || "")}</span></span>
+        ${t.unreadStaff ? '<em class="badge">mới</em>' : ""}</button>`).join("") : '<p class="empty">Chưa có ai nhắn.</p>'}
     </div>
-    <div style="${card};padding:12px;min-width:0">
+    <div class="card chat-main">
       ${thread ? `
-        <strong>${esc(thread.name || "Người nuôi")}</strong> · <a href="tel:${esc(thread.phone)}">${esc(thread.phone)}</a>
-        <div id="chatlog" style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto;margin:10px 0;padding:4px">
-          ${thread.messages.map((m) => `<div style="align-self:${m.from === "staff" ? "flex-end" : "flex-start"};max-width:78%;padding:8px 12px;border-radius:14px;background:${m.from === "staff" ? "#0b6e6b" : "#f1f4f5"};color:${m.from === "staff" ? "#fff" : "inherit"};white-space:pre-wrap">${esc(m.text)}
-            <div class="small" style="opacity:.75;margin-top:2px">${m.from === "staff" ? esc(m.by || "Chuyên gia") + " · " : ""}${esc(chatTime(m.at))}</div></div>`).join("")}
+        <header class="chat-head"><span class="avatar">${esc((thread.name || "?").trim().split(/\s+/).pop().slice(0, 1).toUpperCase())}</span>
+          <div><b>${esc(thread.name || "Người nuôi")}</b><br><a class="small" href="tel:${esc(thread.phone)}">${esc(thread.phone)}</a></div></header>
+        <div id="chatlog" class="chat-log">
+          ${thread.messages.map((m) => `<div class="msg ${m.from === "staff" ? "me" : "them"}">${esc(m.text)}<span class="msg-meta">${m.from === "staff" ? esc(m.by || "Chuyên gia") + " · " : ""}${esc(chatTime(m.at))}</span></div>`).join("")}
         </div>
-        <form id="chatform" style="display:flex;gap:8px;align-items:flex-end">
-          <textarea id="chattext" rows="2" maxlength="2000" required placeholder="Trả lời người nuôi… (Ctrl+Enter để gửi)" style="flex:1;min-width:0"></textarea>
+        <form id="chatform" class="chat-form">
+          <textarea id="chattext" rows="2" maxlength="2000" required placeholder="Trả lời người nuôi… (Ctrl+Enter để gửi)"></textarea>
           <button class="btn" type="submit">Gửi</button>
-        </form>` : '<p class="muted">Chọn một cuộc trò chuyện bên trái.</p>'}
+        </form>` : '<p class="empty">Chọn một cuộc trò chuyện bên trái.</p>'}
     </div>
   </div>`;
   const ta = document.getElementById("chattext");
