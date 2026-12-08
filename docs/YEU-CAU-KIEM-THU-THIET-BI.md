@@ -1,6 +1,6 @@
-# Yêu cầu Antigravity 3: kiểm thử toàn bộ app trên iOS và Android
+# Yêu cầu Antigravity 1: kiểm thử toàn bộ app trên iOS và Android
 
-Người làm: **Antigravity 3** (vai "kiểm thử thiết bị"). **Chỉ kiểm thử và báo lỗi, KHÔNG sửa mã**, không commit.
+Người làm: **Antigravity 1** (vai kiểm thử). **Chỉ kiểm thử và báo lỗi, KHÔNG sửa mã**, không commit.
 Báo cáo ghi vào `.phoi-hop/kiem-thu-thiet-bi.md`. Claude đọc, kiểm chứng rồi giao Codex sửa.
 
 ## Điều kiện trước khi chạy (Claude lo)

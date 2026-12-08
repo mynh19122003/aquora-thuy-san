@@ -5,15 +5,14 @@ description: Phân công 3 AI trong dự án Tôm Cá Khoẻ — Codex viết m�
 
 # Phân công Claude Code + Codex + Antigravity
 
-Người dùng chốt phân công ngày 08/12/2026 (thêm Antigravity 2 tìm tài liệu cùng ngày):
+Người dùng chốt phân công ngày 08/12/2026 (thêm Antigravity 2 tìm tài liệu cùng ngày; việc test iOS/Android giao Antigravity 1, không có Antigravity 3):
 
 | AI | Vai | Làm | Không làm |
 | --- | --- | --- | --- |
 | **Codex** (`codex exec`, hoặc Codex người dùng đang mở) | Thợ code | Viết/sửa mã theo file yêu cầu, dùng tài liệu Antigravity 2 đã tìm (tự tra cứu thêm khi cần gấp) | Không commit, không push, không tự đổi phạm vi |
 | **Claude Code** (phiên này) | Giao việc + điều phối | Viết yêu cầu (`docs/YEU-CAU-CODEX-*.md`), giao cho Codex, giao kiểm thử cho agy, phân tích lỗi, báo người dùng, commit/push khi đạt | Không tự viết phần việc lớn đã giao cho Codex |
-| **Antigravity 1** (`agy --print [KIEM-THU] …`) | Kiểm thử | Chạy analyze/test, chụp màn hình, thử theo tiêu chí trong file yêu cầu, rà diff; **báo lỗi về Claude** | Không sửa mã |
+| **Antigravity 1** (`agy --print [KIEM-THU] …`) | Kiểm thử | Chạy analyze/test, chụp màn hình, thử theo tiêu chí trong file yêu cầu, rà diff; **test toàn app trên máy ảo iOS rồi Android** (hoặc điện thoại thật) theo `docs/YEU-CAU-KIEM-THU-THIET-BI.md`; **báo lỗi về Claude** | Không sửa mã; không bật iOS và Android cùng lúc; không chạy với máy chủ thật |
 | **Antigravity 2** (`agy --print [TIM-TAI-LIEU] …`) | Tìm tài liệu | Tra cứu tài liệu kỹ thuật, ảnh có giấy phép, kiểm tra giấy phép, so sánh phương án; ghi `.phoi-hop/tim-<viec>.md` (ảnh mẫu tải về để trong `.phoi-hop/tim-<viec>/`) | Không sửa mã, không chép gì vào `app/` hay `src/` |
-| **Antigravity 3** (`agy --print [KIEM-THU-THIET-BI] …`) | Kiểm thử trên thiết bị | Test toàn bộ app trên máy ảo iOS rồi Android (hoặc điện thoại thật) theo `docs/YEU-CAU-KIEM-THU-THIET-BI.md`; báo `.phoi-hop/kiem-thu-thiet-bi.md` | Không sửa mã; không bật iOS và Android cùng lúc; không chạy với máy chủ thật |
 
 Cả hai đã đăng nhập sẵn (Codex bằng ChatGPT, agy bằng tài khoản Google). Máy không có `timeout`, dùng
 `perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian. Báo cáo trung gian để ở `.phoi-hop/` (đã gitignore).
@@ -89,7 +88,7 @@ cd /Users/mac/development/aquora && mkdir -p .phoi-hop/tim-<viec> && perl -e 'al
 Claude đọc báo cáo, kiểm lại giấy phép của nguồn được chọn, rồi đưa đường dẫn báo cáo vào file yêu cầu cho Codex.
 Lời nhắn kiểm thử cho Antigravity 1 bắt đầu bằng `[KIEM-THU]`.
 
-**Giới hạn số AI chạy cùng lúc (Mac Intel 8 GB):** tối đa 4 AI. Antigravity 3 dùng máy ảo nên chạy **một mình** (các AI khác nghỉ hoặc chỉ tìm tài liệu). Chỉ **1** AI được chạy `flutter test` / build tại một
+**Giới hạn số AI chạy cùng lúc (Mac Intel 8 GB):** tối đa 4 AI. Khi Antigravity 1 test trên máy ảo thì chạy **một mình** (các AI khác nghỉ hoặc chỉ tìm tài liệu). Chỉ **1** AI được chạy `flutter test` / build tại một
 thời điểm. Antigravity 2 chạy song song thoải mái; Antigravity 1 chỉ chạy sau khi Codex xong.
 
 ## Văn phòng AI (xem ai đang làm gì)
