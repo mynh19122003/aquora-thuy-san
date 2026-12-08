@@ -55,7 +55,8 @@ async function processes() {
   return {
     codexExec: find(/codex(-darwin[^ ]*)?\/[^ ]*codex exec|\bcodex exec\b/, /zsh -c|perl -e/),
     codexTui: find(/\/codex\s*$/),
-    agy: find(/\bagy --print\b/, /zsh -c|perl -e|\[TIM-TAI-LIEU\]/),
+    agy: find(/\bagy --print\b/, /zsh -c|perl -e|\[TIM-TAI-LIEU\]|\[KIEM-THU-THIET-BI\]/),
+    device: find(/\bagy --print \[KIEM-THU-THIET-BI\]/, /zsh -c|perl -e/),
     research: find(/\bagy --print \[TIM-TAI-LIEU\]/, /zsh -c|perl -e/),
   };
 }
@@ -75,11 +76,18 @@ async function state() {
   })();
   const codexBusy = ps.codexExec.length > 0 || ps.codexTui.length > 0;
 
-  const agyLog = newest("agy-", "agy-tim-");
+  const agyLog = [newest("agy-")].filter((x) => x && !/^agy-(tim|thietbi)-/.test(x.name))[0] ||
+    trySync(() => fs.readdirSync(DIR), [])
+      .filter((f) => f.startsWith("agy-") && !/^agy-(tim|thietbi)-/.test(f))
+      .map((f) => ({ file: path.join(DIR, f), name: f, mtime: fs.statSync(path.join(DIR, f)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime)[0];
+  const devLog = newest("agy-thietbi-");
+  const devReport = newest("kiem-thu-thiet-bi");
+  const devBusy = ps.device.length > 0;
   const resLog = newest("agy-tim-");
   const resReport = newest("tim-");
   const resBusy = ps.research.length > 0;
-  const report = newest("kiem-thu-");
+  const report = newest("kiem-thu-", "kiem-thu-thiet-bi");
   const agyBusy = ps.agy.length > 0;
 
   const claudeFile = path.join(DIR, "claude.json");
@@ -140,6 +148,16 @@ async function state() {
         say: lastLineSync((resBusy ? resLog : resReport ?? resLog)?.file || "") || (resBusy ? "Đang tra cứu…" : "Rảnh, chờ việc tìm tài liệu."),
         report: resReport?.name || null,
         since: ago((resBusy ? resLog : resReport ?? resLog)?.mtime),
+      },
+      {
+        id: "agy3",
+        name: "Antigravity 3",
+        role: "Kiểm thử iOS · Android",
+        busy: devBusy,
+        runFor: elapsed(ps.device),
+        say: lastLineSync((devBusy ? devLog : devReport ?? devLog)?.file || "") || (devBusy ? "Đang chạy máy ảo…" : "Rảnh, chờ bản cuối để test trên máy ảo."),
+        report: devReport?.name || null,
+        since: ago((devBusy ? devLog : devReport ?? devLog)?.mtime),
       },
     ],
   };
