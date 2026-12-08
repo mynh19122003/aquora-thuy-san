@@ -71,6 +71,10 @@ cd /Users/mac/development/aquora && git diff > .phoi-hop/diff-<viec>.patch && pe
 ```
 
 - Chạy nền. `flutter test` trên Mac Intel mất vài phút.
+- Quyền chạy lệnh của agy chạy nền nằm ở `~/.gemini/antigravity-cli/settings.json` → `permissions.allow` (flutter, dart,
+  script máy ảo, xcrun simctl, adb, lệnh đọc). Người dùng chốt 08/12/2026: cho phép lệnh test, **không** cho lệnh xoá;
+  cần xoá thì agy ghi vào báo cáo, Claude hỏi người dùng. Lệnh chưa có trong danh sách bị tự chối: thêm lệnh không xoá
+  thì được, lệnh xoá thì hỏi người dùng.
 - Nếu agy hỏi xin quyền chạy lệnh mà không có người bấm, Claude tự chạy analyze/test và chỉ giao agy phần rà diff và
   ảnh chụp.
 
