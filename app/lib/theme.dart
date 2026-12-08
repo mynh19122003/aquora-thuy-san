@@ -95,10 +95,19 @@ class AppPhotos {
   static const fish = 'assets/photos/ca.webp';
   static const water = 'assets/photos/nuoc.webp';
   static const feeding = 'assets/photos/an.webp';
+  static const feedPellets = 'assets/photos/cam-vien.webp';
+  static const farmerFeeding = 'assets/photos/cho-an.webp';
+  static const sickShrimp = 'assets/photos/tom-benh.webp';
+  static const pondWater = 'assets/photos/nuoc-ao.webp';
   static const pondLabel = 'Nhìn từ trên cao xuống các ao nuôi';
   static const fishLabel = 'Cá rô phi đang bơi';
   static const waterLabel = 'Gợn sóng trên mặt nước';
   static const feedingLabel = 'Đàn cá ăn trên mặt ao';
+  static const feedPelletsLabel = 'Thức ăn dạng viên cho tôm nuôi';
+  static const farmerFeedingLabel = 'Người nuôi rải cám cho cá trong lồng bè';
+  static const sickShrimpLabel = 'Tôm trên nền xanh, có vùng đỏ gần mang và các đốm nhạt trên vỏ';
+  static const sickShrimpCredit = 'Ảnh: Islam và cộng sự, CC BY 4.0';
+  static const pondWaterLabel = 'Mặt nước ao nuôi tôm có màu xanh xám';
 }
 
 class Breakpoints {

@@ -8,3 +8,12 @@
 | `an.webp` | Cá ăn trong ao, Joshua J. Cotten. Dùng minh hoạ hành động cho ăn. [Ảnh Unsplash](https://unsplash.com/photos/a-group-of-fish-that-are-swimming-in-some-water--6Ogj29idsw), [giấy phép](https://unsplash.com/license). |
 
 Thẻ Tính lượng ăn dùng minh hoạ máy tính trên nền `sky` trong lúc chọn ảnh cám phù hợp.
+
+## Ảnh cập nhật theo góp ý thử máy thật
+
+| Tệp | Ảnh và nguồn |
+| --- | --- |
+| `cam-vien.webp` | Cám viên cho tôm, Peggy Greb (USDA ARS). Cắt phần cám viên từ ảnh D776-1. [Ảnh gốc](https://www.ars.usda.gov/oc/images/photos/apr07/d776-1/), [phạm vi công cộng theo USDA ARS](https://www.ars.usda.gov/oc/images/copyright/). |
+| `cho-an.webp` | Người nuôi rải cám cho cá trong lồng bè ở Việt Nam, HONG SON. [Ảnh gốc](https://www.pexels.com/photo/fisherman-feeding-fish-on-a-floating-fish-farm-37052316/), [giấy phép Pexels](https://www.pexels.com/license/). |
+| `tom-benh.webp` | Tôm có vùng đỏ gần mang và các đốm nhạt trên vỏ. Bộ *ShrimpDiseaseImageBD* (v3, Mendeley Data) của Mohammad Manzurul Islam, Anabil Sarker, Ashiquzzaman Choudhury, Noortaz Ahmed và Ahmed Abdal Shafi Rasel Rasel. Ảnh gốc `Raw Images/3. WSSV/WSSV-69-img-3.jpg` ([tệp Raw Images.zip](https://data.mendeley.com/datasets/jhrtdj9txm/3/files/55ee3cf4-f60c-4913-aa8b-f8a17d17a8af)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Ảnh đã cắt khung và chuyển sang WebP. |
+| `nuoc-ao.webp` | Mặt nước ao nuôi tôm ở Quất Lâm, Nam Định, USAID Vietnam. [Ảnh gốc](https://www.flickr.com/photos/usaid_vietnam/11977292915/), [xác nhận phạm vi công cộng](https://commons.wikimedia.org/wiki/File:A_shrimp_farm_in_Nam_Dinh._(11977292915).jpg#Licensing). |

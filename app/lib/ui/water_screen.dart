@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -79,19 +81,34 @@ class _WaterScreenState extends State<WaterScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
-        child: Scaffold(
-          appBar: AppBar(
-            title: const BrandBar(),
-            bottom: TabBar(tabs: [
-              const Tab(text: 'Nhập chỉ số'),
-              Tab(text: ImagePickerField.hasCamera ? 'Chụp ảnh nước' : 'Ảnh nước ao'),
-            ]),
+  Widget build(BuildContext context) {
+    final titleStyle = Theme.of(context).textTheme.titleSmall!;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) * (titleStyle.height ?? 1.24);
+    final tabHeight = math.max(AppSpace.touch, 2 * lineHeight + 4);
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const BrandBar(),
+          bottom: TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+            tabs: [
+              Tab(height: tabHeight, child: const Text('Nhập chỉ số', textAlign: TextAlign.center, maxLines: 2)),
+              Tab(
+                height: tabHeight,
+                child: Text(
+                  ImagePickerField.hasCamera ? 'Chụp ảnh nước' : 'Ảnh nước ao',
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                ),
+              ),
+            ],
           ),
-          body: TabBarView(children: [_paramsTab(), _photoTab()]),
         ),
-      );
+        body: TabBarView(children: [_paramsTab(), _photoTab()]),
+      ),
+    );
+  }
 
   Widget _paramsTab() {
     final std = waterStandards[_species]!;
@@ -166,18 +183,23 @@ class _WaterScreenState extends State<WaterScreen> {
     ]);
   }
 
-  Widget _waterGallery() => AutoGallery(
-        images: context.watch<CatalogModel>().catalog?.galleries['water'] ?? const [],
+  Widget _waterGallery() {
+    final images = context.watch<CatalogModel>().catalog?.galleries['water'] ?? const [];
+    if (images.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: AppSpace.gap),
+        child: WaveHero(asset: AppPhotos.pondWater, semanticLabel: AppPhotos.pondWaterLabel, height: 108),
       );
+    }
+    return AutoGallery(images: images, bottomSpacing: AppSpace.gap);
+  }
 
   Widget _photoTab() => Form(
         key: _form,
         child: PageList(children: [
           const ScreenHeader('Ảnh màu nước', subtitle: 'Chụp nước ao hoặc que thử'),
-          if ((context.watch<CatalogModel>().catalog?.galleries['water'] ?? const []).isEmpty)
-            const WaveHero(asset: AppPhotos.water, semanticLabel: AppPhotos.waterLabel, height: 108)
-          else
-            _waterGallery(),
+          _waterGallery(),
+          const _WaterColorReference(),
           const SizedBox(height: 8),
           const Text(
               'Chụp mặt nước ao lúc 9–15 giờ (đủ sáng, không ngược nắng), hoặc chụp que / lọ test cạnh bảng màu.',
@@ -219,6 +241,13 @@ class _WaterScreenState extends State<WaterScreen> {
           ),
         ]),
       );
+}
+
+class _WaterColorReference extends StatelessWidget {
+  const _WaterColorReference();
+
+  @override
+  Widget build(BuildContext context) => const SectionCard(child: WaterColorScale(showMeaning: true));
 }
 
 class _WaterEvaluation extends StatelessWidget {
@@ -331,16 +360,6 @@ class WaterResultScreen extends StatelessWidget {
   final WaterDiagnoseResponse response;
   final PickedImage? image;
 
-  int? _colorIndex(String value) {
-    final color = value.trim().toLowerCase();
-    if (color == 'trong' || color == 'nước trong') return 0;
-    if (color.contains('xanh nhạt')) return 1;
-    if (color.contains('xanh nâu') || color.contains('nâu xanh')) return 4;
-    if (color.contains('xanh đậm')) return 3;
-    if (color == 'xanh' || color.contains('xanh lá vừa') || color.contains('xanh vừa')) return 2;
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = response.result;
@@ -392,7 +411,7 @@ class WaterResultScreen extends StatelessWidget {
               ConfidenceMeter(r.confidence),
               if (r.imageType != 'que-test' && r.waterColor.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                WaterColorScale(selected: _colorIndex(r.waterColor)),
+                WaterColorScale(selected: WaterColorScale.indexFor(r.waterColor)),
               ],
             ])),
         if (needsLab) LabSampleCard(caseId: response.id, confidence: r.confidence, isWater: true),

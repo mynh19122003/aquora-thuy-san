@@ -30,10 +30,11 @@ class NetImage extends StatelessWidget {
 /// Bộ ảnh có thể lướt hoặc chuyển bằng nút, kèm chú thích và vị trí.
 /// Chạm vào ảnh để xem toàn màn hình, phóng to được. Chưa có ảnh thì không hiện gì (không chiếm chỗ của nội dung chính).
 class AutoGallery extends StatefulWidget {
-  const AutoGallery({super.key, required this.images, this.aspectRatio = 16 / 9});
+  const AutoGallery({super.key, required this.images, this.aspectRatio = 16 / 9, this.bottomSpacing = 14});
 
   final List<MediaImage> images;
   final double aspectRatio;
+  final double bottomSpacing;
 
   @override
   State<AutoGallery> createState() => _AutoGalleryState();
@@ -104,7 +105,7 @@ class _AutoGalleryState extends State<AutoGallery> {
   Widget build(BuildContext context) {
     if (_count == 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: EdgeInsets.only(bottom: widget.bottomSpacing),
       child: Focus(
         onFocusChange: (value) {
           _focused = value;

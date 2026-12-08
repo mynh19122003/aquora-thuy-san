@@ -116,6 +116,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
   Widget build(BuildContext context) {
     final catalog = context.watch<CatalogModel>().catalog;
     final aiEnabled = catalog?.aiEnabled ?? false;
+    final gallery = catalog?.galleries['diagnose'] ?? const <MediaImage>[];
     // Trang chủ bấm "Nói triệu chứng": tạo nút micro mới với autoStart để bật nghe ngay.
     final nav = context.watch<NavModel>();
     if (nav.listenOnOpen) {
@@ -137,10 +138,19 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
                 )),
             const _PendingBanner(),
-            if ((catalog?.galleries['diagnose'] ?? const []).isNotEmpty)
-              AutoGallery(aspectRatio: 2.6, images: catalog!.galleries['diagnose']!)
-            else
-              const WaveHero(asset: AppPhotos.fish, semanticLabel: AppPhotos.fishLabel, height: 122),
+            if (gallery.isNotEmpty)
+              AutoGallery(aspectRatio: 2.6, images: gallery)
+            else ...[
+              const WaveHero(asset: AppPhotos.sickShrimp, semanticLabel: AppPhotos.sickShrimpLabel, height: 122),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  AppPhotos.sickShrimpCredit,
+                  style: AppType.caption,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpace.gap),
             SectionCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

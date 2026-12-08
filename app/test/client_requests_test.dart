@@ -14,6 +14,7 @@ import 'package:aquora_app/ui/diagnose_screen.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
 import 'package:aquora_app/ui/disease_screen.dart';
 import 'package:aquora_app/ui/library_screen.dart';
+import 'package:aquora_app/ui/media.dart';
 import 'package:aquora_app/ui/shell.dart';
 import 'package:aquora_app/ui/water_screen.dart';
 import 'package:aquora_app/ui/home_screen.dart';
@@ -53,7 +54,12 @@ final _disease = {
   'productIds': ['iodine'],
 };
 
-Catalog _catalog({bool shop = false, String labAddress = ''}) => Catalog.fromJson({
+Catalog _catalog({
+  bool shop = false,
+  String labAddress = '',
+  List<Map<String, String>> diagnoseGallery = const [],
+}) =>
+    Catalog.fromJson({
       'species': {
         'tom-the': 'Tôm thẻ chân trắng',
         'ca-chep': 'Cá chép',
@@ -100,6 +106,7 @@ Catalog _catalog({bool shop = false, String labAddress = ''}) => Catalog.fromJso
       'features': {'shop': shop},
       'contact': {'hotline': '', 'zalo': '', 'labAddress': labAddress},
       'labThreshold': 60,
+      'galleries': {'diagnose': diagnoseGallery},
     });
 
 DiagnoseResponse _diagnosis(int confidence, {String diseaseId = 'ems'}) =>
@@ -115,7 +122,13 @@ DiagnoseResponse _diagnosis(int confidence, {String diseaseId = 'ems'}) =>
       'products': [_product],
     })) as Map<String, dynamic>);
 
-Future<void> _pump(WidgetTester tester, Widget home, {bool shop = false, String labAddress = ''}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget home, {
+  bool shop = false,
+  String labAddress = '',
+  List<Map<String, String>> diagnoseGallery = const [],
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final api = ApiClient();
@@ -126,7 +139,11 @@ Future<void> _pump(WidgetTester tester, Widget home, {bool shop = false, String 
     providers: [
       Provider<ApiClient>.value(value: api),
       ChangeNotifierProvider<CatalogModel>(
-          create: (_) => _FakeCatalog(api, _catalog(shop: shop, labAddress: labAddress))),
+        create: (_) => _FakeCatalog(
+          api,
+          _catalog(shop: shop, labAddress: labAddress, diagnoseGallery: diagnoseGallery),
+        ),
+      ),
       ChangeNotifierProvider(create: (_) => NavModel()),
       ChangeNotifierProvider(create: (_) => CartModel(prefs)),
       ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),
@@ -290,6 +307,31 @@ void main() {
       expect(find.widgetWithText(TextFormField, 'Vùng nuôi (tỉnh, huyện)'), findsOneWidget);
       // Chưa có ảnh thật: băng ảnh không chiếm chỗ (khung chụp ảnh lên ngay đầu màn); có ảnh thì hiện (xem test bên dưới).
       expect(find.byType(PageView), findsNothing);
+    });
+
+    testWidgets('chẩn đoán chỉ ghi nguồn dưới ảnh minh hoạ có sẵn', (tester) async {
+      await _pump(tester, const DiagnoseScreen());
+      final hero = find.byWidgetPredicate((widget) => widget is WaveHero && widget.asset == AppPhotos.sickShrimp);
+      final credit = find.text(AppPhotos.sickShrimpCredit);
+      expect(hero, findsOneWidget);
+      expect(credit, findsOneWidget);
+      expect(tester.getTopLeft(credit).dy, greaterThanOrEqualTo(tester.getBottomLeft(hero).dy));
+      final caption = tester.widget<Text>(credit);
+      expect(caption.textAlign, TextAlign.right);
+      expect(caption.style, AppType.caption);
+      expect(caption.style!.color, AppColors.muted);
+      final foreground = AppColors.muted.computeLuminance();
+      for (final background in AppColors.pageGradient.colors) {
+        expect((background.computeLuminance() + 0.05) / (foreground + 0.05), greaterThanOrEqualTo(4.5));
+      }
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pump(tester, const DiagnoseScreen(), diagnoseGallery: const [
+        {'file': 'anh-may-chu.jpg'},
+      ]);
+      expect(find.byType(AutoGallery), findsOneWidget);
+      expect(hero, findsNothing);
+      expect(credit, findsNothing);
     });
 
     testWidgets('chỉ xin quyền micro khi người dùng chọn tiếp tục', (tester) async {

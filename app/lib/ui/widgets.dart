@@ -534,46 +534,118 @@ class CheckLine extends StatelessWidget {
 }
 
 class WaterColorScale extends StatelessWidget {
-  const WaterColorScale({super.key, this.selected});
+  const WaterColorScale({super.key, this.selected, this.showMeaning = false});
 
   final int? selected;
+  final bool showMeaning;
 
-  static const colors = [
-    (AppColors.waterClear, 'Trong'),
-    (AppColors.waterPale, 'Xanh nhạt'),
-    (AppColors.waterGreen, 'Xanh'),
-    (AppColors.waterDeep, 'Xanh đậm'),
-    (AppColors.waterBrown, 'Xanh nâu'),
+  static const _colors = <({Color color, String name, String meaning, List<String> keywords})>[
+    (
+      color: AppColors.waterClear,
+      name: 'Trong',
+      meaning: 'Thiếu thức ăn tự nhiên',
+      keywords: ['trong', 'nước trong', 'trong veo', 'trong suốt'],
+    ),
+    (
+      color: AppColors.waterPale,
+      name: 'Xanh nhạt / nõn chuối',
+      meaning: 'Tốt',
+      keywords: ['xanh nhạt', 'xanh lá nhạt', 'nõn chuối', 'lá chuối', 'chuối non'],
+    ),
+    (
+      color: AppColors.waterGreen,
+      name: 'Xanh vừa',
+      meaning: 'Có tảo ở mức vừa',
+      keywords: ['xanh', 'xanh vừa', 'xanh lá vừa'],
+    ),
+    (
+      color: AppColors.waterDeep,
+      name: 'Xanh đậm',
+      meaning: 'Tảo dày, cần theo dõi',
+      keywords: ['xanh đậm', 'xanh lá đậm'],
+    ),
+    (
+      color: Color(0xFFB99B4D),
+      name: 'Vàng nâu',
+      meaning: 'Tảo khuê, tốt',
+      keywords: ['vàng nâu', 'nâu vàng', 'tảo khuê'],
+    ),
+    (
+      color: AppColors.waterBrown,
+      name: 'Xanh nâu',
+      meaning: 'Cần theo dõi màu nước',
+      keywords: ['xanh nâu', 'nâu xanh', 'xanh lá nâu'],
+    ),
+    (
+      color: Color(0xFF302821),
+      name: 'Đen / nâu đen',
+      meaning: 'Đáy bẩn, cần xử lý',
+      keywords: ['đen', 'nâu đen', 'đen nâu', 'nước đen', 'màu đen', 'đen sẫm'],
+    ),
   ];
+
+  static int? indexFor(String description) {
+    final value = description.toLowerCase().replaceAll(RegExp(r'[\s,.;:!?()/–—-]+'), ' ').trim();
+    final words = ' $value ';
+    int? index;
+    var longestMatch = 0;
+    for (final (i, entry) in _colors.indexed) {
+      for (final keyword in entry.keywords) {
+        if (value == keyword) return i;
+        // Từ đơn như “trong” có thể chỉ là giới từ trong một câu mô tả.
+        if (keyword.length > longestMatch && keyword.contains(' ') && words.contains(' $keyword ')) {
+          index = i;
+          longestMatch = keyword.length;
+        }
+      }
+    }
+    return index;
+  }
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Màu nước tham chiếu', style: AppType.cardTitle),
-        const SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final (i, (color, label)) in colors.indexed)
-            Expanded(
-              child: Semantics(
-                selected: selected == i,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(children: [
-                    Icon(Icons.arrow_drop_down, size: 19, color: selected == i ? AppColors.brand : Colors.transparent),
+        Text(showMeaning ? 'Màu nước tham khảo' : 'Màu nước tham chiếu', style: AppType.cardTitle),
+        const SizedBox(height: AppSpace.gap),
+        LayoutBuilder(builder: (context, constraints) {
+          const gap = 8.0;
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final columns = ((constraints.maxWidth + gap) / (100 * scale + gap)).floor().clamp(1, _colors.length);
+          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          return Wrap(spacing: gap, runSpacing: AppSpace.gap, children: [
+            for (final (i, entry) in _colors.indexed)
+              Semantics(
+                container: true,
+                label: showMeaning ? '${entry.name}. ${entry.meaning}.' : entry.name,
+                selected: showMeaning ? null : selected == i,
+                excludeSemantics: true,
+                child: SizedBox(
+                  width: width,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Container(
-                      height: 25,
+                      height: 24,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: color,
+                        color: entry.color,
                         borderRadius: BorderRadius.circular(7),
-                        border: selected == i ? Border.all(color: AppColors.navy, width: 2) : null,
+                        border: selected == i
+                            ? Border.all(color: AppColors.navy, width: 2)
+                            : Border.all(color: AppColors.controlBorder),
                       ),
+                      child: selected == i
+                          ? const DecoratedBox(
+                              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle),
+                              child: Icon(Icons.check_circle, color: AppColors.navy, size: 18),
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 4),
-                    Text(label, textAlign: TextAlign.center, style: AppType.label),
+                    Text(entry.name, style: AppType.label),
+                    if (showMeaning) Text(entry.meaning, style: AppType.caption),
                   ]),
                 ),
               ),
-            ),
-        ]),
+          ]);
+        }),
       ]);
 }
 

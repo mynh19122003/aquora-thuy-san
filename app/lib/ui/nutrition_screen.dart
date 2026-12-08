@@ -197,7 +197,7 @@ class _FeedCalcTabState extends State<_FeedCalcTab> with AutomaticKeepAliveClien
         : null;
 
     return PageList(children: [
-      const WaveHero(asset: AppPhotos.pond, semanticLabel: AppPhotos.pondLabel, height: 128),
+      const WaveHero(asset: AppPhotos.feedPellets, semanticLabel: AppPhotos.feedPelletsLabel, height: 128),
       const ScreenHeader('Tính lượng ăn', subtitle: 'Biết mỗi ngày cần bao nhiêu kg'),
       SectionCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -1110,7 +1110,7 @@ class _GuidesTabState extends State<_GuidesTab> with AutomaticKeepAliveClientMix
     final guides = nutrition.guides.where((guide) => species == null || guide.appliesTo(species));
 
     return PageList(children: [
-      const WaveHero(asset: AppPhotos.feeding, semanticLabel: AppPhotos.feedingLabel, height: 154),
+      const WaveHero(asset: AppPhotos.farmerFeeding, semanticLabel: AppPhotos.farmerFeedingLabel, height: 154),
       const ScreenHeader('Hướng dẫn cho ăn', subtitle: 'Theo loài và cỡ vật nuôi'),
       const SectionTitle('Giai đoạn'),
       Wrap(spacing: 8, runSpacing: 4, children: [
