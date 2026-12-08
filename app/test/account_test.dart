@@ -118,7 +118,7 @@ AuthModel _auth(WidgetTester t) => t.element(find.byType(Scaffold).first).read<A
 
 void main() {
   group('mã OTP', () {
-    testWidgets('đăng ký giả lập: hiện thông báo, tự điền 6 số và xác nhận', (tester) async {
+    testWidgets('đăng ký giả lập: hiện thông báo, chạm mã để điền và xác nhận', (tester) async {
       final confirmation = Completer<void>();
       final server = _Server(demoCode: '123456', confirmation: confirmation);
       final notifications = _FakeDemoOtpNotifier();
@@ -127,12 +127,18 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại *'), '0912345678');
       await tester.enterText(find.widgetWithText(TextFormField, 'Mật khẩu *'), 'matkhau1');
       await tester.tap(find.widgetWithText(FilledButton, 'Đăng ký'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(notifications.codes, ['123456']);
-      expect(server.requests, isNot(contains('/api/auth/register')));
+      final demoOtp = find.byKey(const Key('demo-otp-code'));
+      final otpInput = find.byKey(const Key('otp-code'));
+      expect(find.text('Mã OTP của bạn: 123456'), findsOneWidget);
+      expect(find.text('Chạm để tự điền'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
-      expect(tester.widget<TextField>(find.byKey(const Key('otp-code'))).controller!.text, '123456');
-      expect(find.text('Chế độ thử nghiệm: mã đã được điền tự động.'), findsOneWidget);
+      expect(tester.widget<TextField>(otpInput).controller!.text, isEmpty);
+      expect(server.requests, isNot(contains('/api/auth/register')));
+      await tester.tap(demoOtp);
+      await tester.pump();
+      expect(tester.widget<TextField>(otpInput).controller!.text, '123456');
       expect(server.bodies['/api/auth/register']!['otp'], '123456');
       confirmation.complete();
       await tester.pumpAndSettle();
@@ -140,7 +146,7 @@ void main() {
       expect(tester.element(find.byType(MaterialApp)).read<AuthModel>().loggedIn, isTrue);
     });
 
-    testWidgets('gửi lại mã giả lập tự điền ngay cả khi không có thông báo', (tester) async {
+    testWidgets('gửi lại mã giả lập: chạm mã mới để xác nhận khi không có thông báo', (tester) async {
       final server = _Server(demoCode: '123456');
       final (prefs, api) = await _setup(server);
       String? submitted;
@@ -150,15 +156,22 @@ void main() {
             phone: '0912345678',
             purpose: 'reset',
             resendIn: 0,
+            demoCode: '654321',
             submit: (code) async => submitted = code,
           ),
           prefs,
           api);
+      expect(find.text('Mã OTP của bạn: 654321'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Gửi lại mã'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Mã OTP của bạn: 654321'), findsNothing);
+      expect(find.text('Mã OTP của bạn: 123456'), findsOneWidget);
+      expect(submitted, isNull);
+      await tester.tap(find.byKey(const Key('demo-otp-code')));
+      await tester.pumpAndSettle();
       expect(submitted, '123456');
       expect(server.bodies['/api/auth/otp']!['purpose'], 'reset');
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('đăng ký: mã sai báo dưới ô, Ctrl+V trên Windows điền đủ 6 số và xác nhận', (tester) async {
@@ -179,6 +192,7 @@ void main() {
       expect(server.bodies['/api/auth/otp'], {'phone': '+84912345678', 'purpose': 'register'});
       expect(server.requests, isNot(contains('/api/auth/register')), reason: 'chưa nhập mã thì chưa tạo tài khoản');
       expect(find.byType(OtpScreen), findsOneWidget);
+      expect(find.byKey(const Key('demo-otp-code')), findsNothing);
       expect(find.textContaining('+84 912 345 678'), findsOneWidget);
       // 6 ô mã riêng: gõ dở thì hiện từng số trong từng ô.
       await tester.enterText(find.byKey(const Key('otp-code')), '12');

@@ -363,7 +363,8 @@ void main() {
     expect(submit.hitTestable(), findsOneWidget, reason: 'nút gửi phải bấm được sau khi cuộn trong bảng liên hệ');
     await t.tap(submit);
     final outcome = inSheet(find.byWidgetPredicate(
-      (widget) => widget is Text &&
+      (widget) =>
+          widget is Text &&
           (widget.key == const Key('contact-send-error') || (widget.data?.startsWith('Đã gửi yêu cầu') ?? false)),
       description: 'xác nhận hoặc lỗi gửi yêu cầu',
     ));
@@ -433,8 +434,11 @@ void main() {
     final demoOtp = t.widget<OtpScreen>(otpScreen).demoCode != null;
     expect(find.text('Nhập mã xác nhận'), findsOneWidget);
     expect(find.textContaining(demoOtp ? 'Mã xác minh thử nghiệm cho' : 'Mã 6 số đã gửi tới'), findsOneWidget);
-    // Máy chủ ở chế độ log dùng mã cố định; chế độ demo để app tự điền và gửi mã.
-    if (!demoOtp) await enter(t, find.byKey(const Key('otp-code')), otpCode);
+    if (demoOtp) {
+      await tap(t, find.byKey(const Key('demo-otp-code')));
+    } else {
+      await enter(t, find.byKey(const Key('otp-code')), otpCode);
+    }
     await pumpUntil(t, find.text('Đăng xuất'), seconds: 20);
     expect(read<AuthModel>(t).user!.phone, testPhone);
     expect(find.text('Ảnh của tôi'), findsOneWidget);

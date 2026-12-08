@@ -50,38 +50,30 @@ class _OtpScreenState extends State<OtpScreen> {
   bool _busy = false;
   late int _wait = widget.resendIn;
   Timer? _timer;
-  Timer? _demoTimer;
-  late bool _demo = widget.demoCode != null;
-  bool _demoFilled = false;
+  late String? _demoCode = widget.demoCode;
   bool _usedSms = false;
 
   @override
   void initState() {
     super.initState();
     _startCountdown();
-    _receiveCode(widget.demoCode);
+    _receiveCode();
   }
 
-  void _receiveCode(String? demoCode) {
-    _demoTimer?.cancel();
+  void _receiveCode() {
+    final demoCode = _demoCode;
     if (demoCode == null) {
       unawaited(_listenSms());
       return;
     }
     unawaited(_showDemoNotification(demoCode));
-    _demoTimer = Timer(const Duration(seconds: 1), () {
-      if (!mounted || _busy || ModalRoute.of(context)?.isCurrent == false || _code.text.isNotEmpty) return;
-      _code.text = demoCode;
-      setState(() => _demoFilled = true);
-      unawaited(_confirm());
-    });
   }
 
   Future<void> _showDemoNotification(String code) async {
     try {
       await context.read<DemoOtpNotifier?>()?.showDemoOtp(code);
     } on Exception {
-      // Quyền hoặc dịch vụ thông báo có thể không khả dụng. App vẫn tự điền mã.
+      // Quyền hoặc dịch vụ thông báo có thể không khả dụng. Mã vẫn hiện trên màn hình.
     }
   }
 
@@ -92,7 +84,7 @@ class _OtpScreenState extends State<OtpScreen> {
     _usedSms = true;
     final r = await SmartAuth.instance.getSmsWithUserConsentApi(matcher: r'(?<!\d)\d{6}(?!\d)');
     final code = r.data?.code;
-    if (!mounted || code == null || _busy || _demo) return;
+    if (!mounted || code == null || _busy || _demoCode != null) return;
     _code.text = code;
     unawaited(_confirm());
   }
@@ -109,11 +101,17 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    _demoTimer?.cancel();
     if (_usedSms) SmartAuth.instance.removeUserConsentApiListener();
     _code.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  Future<void> _confirmDemoCode() async {
+    final demoCode = _demoCode;
+    if (demoCode == null || _busy) return;
+    _code.text = demoCode;
+    await _confirm();
   }
 
   Future<void> _confirm() async {
@@ -149,12 +147,11 @@ class _OtpScreenState extends State<OtpScreen> {
       setState(() {
         _error = null;
         _wait = otp.resendIn;
-        _demo = otp.demoCode != null;
-        _demoFilled = false;
+        _demoCode = otp.demoCode;
       });
       _startCountdown();
-      _receiveCode(otp.demoCode);
-      if (!_demo) showSnack(context, 'Đã gửi mã mới tới ${prettyPhone(widget.phone)}');
+      _receiveCode();
+      if (_demoCode == null) showSnack(context, 'Đã gửi mã mới tới ${prettyPhone(widget.phone)}');
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } finally {
@@ -174,7 +171,7 @@ class _OtpScreenState extends State<OtpScreen> {
           const SizedBox(height: 12),
           Text.rich(
             TextSpan(children: [
-              TextSpan(text: _demo ? 'Mã xác minh thử nghiệm cho ' : 'Mã 6 số đã gửi tới '),
+              TextSpan(text: _demoCode != null ? 'Mã xác minh thử nghiệm cho ' : 'Mã 6 số đã gửi tới '),
               TextSpan(text: prettyPhone(widget.phone), style: const TextStyle(fontWeight: FontWeight.w700)),
               const TextSpan(text: '. Mã dùng được 5 phút.'),
             ]),
@@ -183,21 +180,40 @@ class _OtpScreenState extends State<OtpScreen> {
           const SizedBox(height: 16),
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_demoCode case final demoCode?) ...[
+                FilledButton(
+                  key: const Key('demo-otp-code'),
+                  onPressed: _busy ? null : _confirmDemoCode,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.brandSoft,
+                    foregroundColor: AppColors.brand,
+                    padding: const EdgeInsets.all(12),
+                    minimumSize: const Size(0, AppSpace.touch),
+                    shape:
+                        const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppShape.field))),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(
+                      'Mã OTP của bạn: $demoCode',
+                      style: AppType.screenTitle,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Chạm để tự điền', style: AppType.caption, textAlign: TextAlign.center),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+              ],
               OtpBoxes(
                 controller: _code,
                 focusNode: _focus,
                 error: _error,
-                autofocus: !_demo,
+                autofocus: _demoCode == null,
                 onChanged: (v) {
                   if (_error != null) setState(() => _error = null);
                   if (v.length == 6 && !_busy) _confirm(); // đủ 6 số thì tự gửi, đỡ một lần bấm
                 },
               ),
-              if (_demoFilled)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Chế độ thử nghiệm: mã đã được điền tự động.'),
-                ),
               const SizedBox(height: 16),
               PrimaryButton(onPressed: _busy ? null : _confirm, child: Text(_busy ? 'Đang kiểm tra…' : 'Xác nhận')),
               const SizedBox(height: 4),
