@@ -54,10 +54,14 @@
   .art text { fill:var(--ink); font-family:system-ui,sans-serif; }
   .room-tag { font-size:var(--text-body); font-weight:var(--weight-strong); }
   .desk-label { font-size:var(--text-body); font-weight:var(--weight-strong); text-anchor:middle; }
-  .art .desk-full-name { fill:var(--muted); font-size:var(--text-small); text-anchor:middle; }
+  .art .desk-full-name { fill:var(--muted); font-size:var(--text-small); text-anchor:middle; translate:0 -5px; }
   .wall { fill:none; stroke:var(--outline); stroke-width:9; stroke-linecap:round; stroke-linejoin:round; }
   .cap { stroke:var(--plaster); stroke-width:4; }
   .threshold { fill:var(--plaster); stroke:var(--outline); stroke-width:1; }
+  /* Ẩn hình cửa phụ ở cuối hành lang, lối đi khi tan ca vẫn đi qua mép bản đồ. */
+  .art > path:has(+ .threshold[x="1099"]),
+  .art > .threshold[x="1099"],
+  .art > .threshold[x="1099"] + path { display:none; }
   .glass { fill:var(--glass); fill-opacity:.65; stroke:var(--outline); stroke-width:3; }
   .stars,.moon { display:none; }
   [data-period="night"] .stars,[data-period="night"] .moon { display:inline; }
@@ -74,10 +78,12 @@
   .station[data-off-shift] .desk-model { visibility:hidden; }
   .station[data-typing] .screen { fill:#234d49; filter:drop-shadow(0 0 5px #68efb694); }
   .station[data-typing] .screen-lines { stroke:#9ff9c4; animation:screen-pulse 1.6s ease-in-out infinite alternate; }
-  .desk-progress rect { fill:var(--active-bg); }
-  .desk-progress path { stroke:var(--active); stroke-width:3; stroke-linecap:round; animation:desk-progress 1.8s ease-in-out infinite alternate; }
-  .art .desk-progress text { fill:var(--active); font-size:var(--text-small); font-weight:var(--weight-strong); text-anchor:middle; }
-  .art .desk-model { fill:var(--muted); font-size:var(--text-small); font-weight:var(--weight-strong); text-anchor:middle; }
+  .desk-progress { transform:translateY(-12px); }
+  .desk-progress rect { fill:var(--active-bg); y:74.5px; height:2px; }
+  .desk-progress path { stroke:var(--active); stroke-width:2; stroke-linecap:round; animation:desk-progress 1.8s ease-in-out infinite alternate; }
+  .art .desk-progress text { fill:var(--active); font-size:var(--text-small); font-weight:var(--weight-strong); text-anchor:middle; translate:0 -14px; }
+  .art .desk-model { fill:var(--muted); font-size:var(--text-small); font-weight:var(--weight-strong); text-anchor:middle; translate:0 -5px; }
+  #station-claude .desk-model,.desk-progress:not([display="none"]) + .desk-model { display:none; }
   @keyframes desk-progress { to { transform:translateX(46px); } }
   .kanban { position:absolute; left:731px; top:79px; width:147px; border:2px solid var(--outline); border-radius:10px; padding:var(--space-2); background:var(--surface); box-shadow:0 4px var(--floor-shadow); }
   .kanban h3 { font-size:var(--text-small); margin-bottom:var(--space-1); }
@@ -95,12 +101,14 @@
   .actor[data-pose="coffee"] .coffee,.actor[data-pose="water"] .water,
   .actor[data-pose="phone"] .phone,.actor[data-pose="game"] .game { display:inline; }
   .actor[data-pose="coffee"] .steam,.actor[data-pose="water"] .drops { animation:drift 1.1s ease-out infinite; }
-  .speech { position:absolute; bottom:66px; left:0; transform:translateX(-50%); width:max-content; max-width:172px; padding:var(--space-1) var(--space-2); background:var(--surface); border:1px solid var(--line); border-radius:11px; box-shadow:0 3px 0 #38264c21; font-size:var(--text-small); font-weight:var(--weight-strong); line-height:1.27; overflow-wrap:anywhere; }
-  .speech::after { content:""; position:absolute; width:7px; height:7px; background:inherit; border:solid var(--line); border-width:0 1px 1px 0; transform:rotate(45deg); bottom:-5px; left:calc(50% - 4px); }
-  .speech span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
-  .actor[data-pose="work"] .speech span { -webkit-line-clamp:2; }
-  .actor.claude[data-pose="work"] .speech { max-width:150px; }
-  .actor[data-pose="handoff"] .speech { background:var(--butter); max-width:220px; }
+  .speech-layer { position:absolute; inset:0; z-index:600; pointer-events:none; }
+  .speech { position:absolute; width:max-content; max-width:172px; padding:var(--space-1) var(--space-2); background:var(--surface); border:1px solid var(--line); border-radius:11px; box-shadow:0 3px 0 #38264c21; font-size:var(--text-small); font-weight:var(--weight-strong); line-height:1.27; overflow-wrap:anywhere; }
+  .speech::after { content:""; position:absolute; width:7px; height:7px; background:inherit; border:solid var(--line); border-width:0 1px 1px 0; transform:rotate(45deg); bottom:-5px; left:calc(var(--tail-x) - 4px); }
+  .speech span { display:block; max-height:184px; overflow:auto; overscroll-behavior:contain; }
+  .speech[data-scroll] span { pointer-events:auto; }
+  .speech[data-pose="coffee"] { max-width:160px; }
+  .speech[data-pose="work"].claude { max-width:150px; }
+  .speech[data-pose="handoff"] { background:var(--butter); max-width:220px; }
   .people { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); margin-top:var(--space-3); }
   .profile { border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:var(--space-2) var(--space-3); min-width:0; }
   .claude { --identity:#e99a87; --shirt:#ab5e68; --hair:#724039; --skin:#f5ba97; }
@@ -168,11 +176,11 @@
   #processed-proposals summary { width:fit-content; padding:var(--space-2) 0; font-weight:var(--weight-strong); cursor:pointer; }
   .library-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
   .pantry-menu,.shelf-button { position:absolute; z-index:580; }
-  .pantry-menu { top:325px; left:201px; width:119px; padding:var(--space-1) var(--space-2) var(--space-1); border:2px solid #89775d; border-radius:7px; background:#332d2a; color:#fff3d6; box-shadow:0 3px var(--floor-shadow); }
-  .pantry-menu h3 { text-align:center; font:var(--weight-strong) var(--text-small)/1.3 system-ui,sans-serif; }
-  .pantry-menu button { display:block; width:100%; padding:var(--space-1) 0; border:0; border-top:1px dashed #fff3d666; background:none; color:inherit; font:var(--weight-strong) var(--text-small)/1.3 system-ui,sans-serif; text-align:start; cursor:pointer; }
+  .pantry-menu { top:327px; left:192px; width:107px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:var(--space-2); padding:var(--space-1) var(--space-2); border:2px solid #89775d; border-radius:7px; background:#332d2a; color:#fff3d6; box-shadow:0 3px var(--floor-shadow); }
+  .pantry-menu h3 { grid-column:1/-1; text-align:center; font:var(--weight-strong) var(--text-small)/1.3 system-ui,sans-serif; }
+  .pantry-menu button { padding:2px 0; border:0; border-top:1px dashed #fff3d666; background:none; color:inherit; font:var(--weight-strong) var(--text-small)/1.3 system-ui,sans-serif; text-align:start; cursor:pointer; }
   .pantry-menu button:hover { color:#fff; text-decoration:underline; }
-  .shelf-button { top:422px; left:781px; min-width:79px; min-height:44px; padding:var(--space-1); background:var(--blue); }
+  .shelf-button { top:425px; left:777px; width:77px; min-height:32px; padding:var(--space-1); background:var(--blue); }
   .shelf-book { opacity:0; }
   .shelf-book[data-shelved] { opacity:1; animation:shelve .48s ease-out both; }
   .actor[data-pose="shelve"] .book,.actor[data-pose="read"] .book { display:inline; }
@@ -653,6 +661,9 @@
   const demoHour = /^(?:[01]?\d|2[0-3])$/.test(override ?? "") ? Number(override) : null;
   const desks = new Map();
   const mapFrame = $(".map-frame");
+  const speechLayer = node("div", "speech-layer");
+  speechLayer.setAttribute("aria-hidden", "true");
+  $(".map").append(speechLayer);
   new ResizeObserver(([entry]) => {
     mapFrame.style.setProperty("--map-scale", entry.contentRect.width / 1120);
   }).observe(mapFrame);
@@ -715,7 +726,7 @@
   path("meeting-hall", [["meeting-door", 953, 315], ["meeting-center", 953, 374]]);
   path("meeting-center", [["chat-left", 896, 414]]);
   path("meeting-center", [["chat-right", 1003, 414]]);
-  path("meeting-center", [["library-aisle", 863, 376], ["library-shelf", 859, 488]]);
+  path("meeting-center", [["library-aisle", 863, 376], ["library-shelf", 869, 488]]);
 
   const lines = Object.entries({
     coffee: ["Cà phê là chân ái.", "Một ly cho tỉnh táo nha.", "Mùi cà phê thơm ghê!", "Pha thêm một ly hong?"],
@@ -753,10 +764,56 @@
     desk.actor.style.zIndex = pose === "handoff" ? 570 : Math.round(desk.y);
     desk.station.toggleAttribute("data-typing", pose === "work");
     if (desk.speechText === text) return;
+    desk.speech.dataset.pose = pose;
     desk.speechText = text;
     desk.speechUntil = text ? Date.now() + 6000 : 0;
     setText(desk.speech.firstElementChild, text ? `${NGUOI[desk.id].name} · ${text}` : "");
     refreshSpeech();
+  }
+
+  // Tọa độ theo mặt bằng 1120 × 560, chừa khoảng trong vách cho viền và đuôi.
+  const speechRooms = [
+    { left: 24, top: 25, right: 676, bottom: 229 },
+    { left: 713, top: 25, right: 1096, bottom: 229 },
+    { left: 24, top: 323, right: 301, bottom: 534 },
+    { left: 338, top: 323, right: 728, bottom: 534 },
+    { left: 765, top: 323, right: 1096, bottom: 534 },
+  ];
+  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+  function positionSpeech(desk, occupied) {
+    const { x, y, speech } = desk;
+    const room = speechRooms.find(({ left, top, right, bottom }) =>
+      x >= left && x <= right && y >= top && y <= bottom);
+    if (!room) {
+      speech.hidden = true;
+      return;
+    }
+    const width = speech.offsetWidth;
+    const height = speech.offsetHeight;
+    const text = speech.firstElementChild;
+    speech.toggleAttribute("data-scroll", text.scrollHeight > text.clientHeight);
+    // Giữ lời thoại cà phê bên trái bảng menu treo tường.
+    const maxRight = speech.dataset.pose === "coffee" ? 188 : room.right;
+    const left = clamp(x - width / 2, room.left, maxRight - width);
+    const top = clamp(y - 66 - height, room.top, room.bottom - height - 6);
+    const gap = 8;
+    const candidates = [[left, top]];
+    for (const other of occupied) {
+      candidates.push(
+        [other.left - width - gap, top], [other.right + gap, top],
+        [left, other.top - height - gap], [left, other.bottom + gap],
+      );
+    }
+    const [boxLeft, boxTop] = candidates.find(([l, t]) =>
+      l >= room.left && l + width <= maxRight && t >= room.top && t + height + 6 <= room.bottom &&
+      occupied.every((other) => l + width + gap <= other.left || l >= other.right + gap ||
+        t + height + gap <= other.top || t >= other.bottom + gap)
+    ) || candidates[0];
+    speech.style.left = boxLeft + "px";
+    speech.style.top = boxTop + "px";
+    speech.style.setProperty("--tail-x", clamp(x - boxLeft, 10, width - 10) + "px");
+    occupied.push({ left: boxLeft, top: boxTop, right: boxLeft + width, bottom: boxTop + height });
   }
 
   let nextSpeechExpiry = Infinity;
@@ -767,6 +824,8 @@
     active.sort((a, b) => priority(b) - priority(a) || b.speechUntil - a.speechUntil);
     const visible = active.slice(0, 2);
     for (const desk of desks.values()) desk.speech.hidden = !visible.includes(desk);
+    const occupied = [];
+    for (const desk of visible) positionSpeech(desk, occupied);
     nextSpeechExpiry = Math.min(...active.map((desk) => desk.speechUntil), Infinity);
   }
 
@@ -861,8 +920,11 @@
     $(".accessory", profile).setAttribute("href", `#look-${id}`);
     $("#actors").append(actor);
     $("#people").append(profile);
+    const speech = $(".speech", actor);
+    speech.classList.add(id);
+    speechLayer.append(speech);
     const desk = {
-      id, actor, profile, node: id, station: $(`#station-${id}`), speech: $(".speech", actor),
+      id, actor, profile, speech, node: id, station: $(`#station-${id}`),
       name: $("h3", profile), fullName: $(".role", profile), say: $(".say", profile),
       status: $(".profile-status", profile), miniQuota: $(".mini-quota", profile),
       countdown: $(".shift-label", profile), profilePaper: $(".profile-handoff", profile),
@@ -882,7 +944,7 @@
     $("#desk-notices").append(desk.notice, desk.paper);
     desk.progress = $("#progress-template").content.querySelector("g").cloneNode(true);
     desk.modelLabel = $("#progress-template").content.querySelector(".desk-model").cloneNode(true);
-    desk.station.append(desk.modelLabel, desk.progress);
+    desk.station.append(desk.progress, desk.modelLabel);
     setText($(".desk-label", desk.station), NGUOI[id].name);
     setText($(".desk-full-name", desk.station), NGUOI[id].fullName);
     setText(desk.name, NGUOI[id].name);
