@@ -12,7 +12,7 @@ bố cục hay chữ khác.
 | --- | --- | --- | --- | --- |
 | 1 | Dinh dưỡng → tab **Tính lượng ăn** | `nutrition_screen.dart:200` `WaveHero(asset: AppPhotos.pond, height: 128)` | `ao.webp`: ao nuôi nhìn từ trên cao | Thay bằng ảnh **thức ăn công nghiệp dạng viên** (cám viên cho cá/tôm) |
 | 2 | Dinh dưỡng → tab **Cẩm nang** (Hướng dẫn cho ăn) | `nutrition_screen.dart:1113` `WaveHero(asset: AppPhotos.feeding, height: 154)` | `an.webp`: đàn cá koi tranh ăn (không phải cá nuôi thương phẩm) | Thay bằng ảnh **người nông dân đang cho cá ăn** (rải cám xuống ao) |
-| 3 | **Chẩn đoán bệnh** | `diagnose_screen.dart:143` `WaveHero(asset: AppPhotos.fish, height: 122)` | `ca.webp`: cá rô phi khoẻ đang bơi | Thay bằng ảnh **cận cảnh con cá bị bệnh** (thấy rõ dấu hiệu bệnh) |
+| 3 | **Chẩn đoán bệnh** | `diagnose_screen.dart:143` `WaveHero(asset: AppPhotos.fish, height: 122)` | `ca.webp`: cá rô phi khoẻ đang bơi | Thay bằng ảnh **cận cảnh con tôm bị bệnh thật** (người dùng chốt 08/12: tôm thay cho cá) |
 | 4 | **Nước ao** → tab Nhập chỉ số, bấm "Ảnh màu nước" | `water_screen.dart:100` `_waterGallery()`; tab ảnh `water_screen.dart:177–180` | Tab Nhập chỉ số chỉ hiện bộ ảnh từ máy chủ (`galleries['water']`). Máy chủ đang trả **rỗng**, nên không có ảnh nào. Tab ảnh chỉ có `nuoc.webp` là gợn sóng mặt nước, không giúp người nuôi biết chụp gì. | Phải có ảnh minh hoạ cho chức năng màu nước |
 
 ## Việc cần làm
@@ -22,15 +22,15 @@ bố cục hay chữ khác.
   Wikimedia Commons (CC0 / CC BY / CC BY-SA). **Không** dùng ảnh do AI tạo, ảnh lấy từ Google Images hay ảnh có logo
   hoặc nhãn hiệu cám.
 - **Ưu tiên ảnh hợp bối cảnh nuôi trồng Việt Nam / Đông Nam Á** (ao đất, lồng bè, cá tra, cá rô phi, tôm).
-- **Ảnh 3 (cá bệnh):**
+- **Ảnh 3 (tôm bệnh):**
   - Phải là bệnh thật, nhìn rõ: xuất huyết, lở loét, nấm, đốm trắng…
   - Không ghê rợn quá mức (không mổ phanh).
-  - `semanticLabel` ghi đúng loài và dấu hiệu, vd "Cá rô phi bị xuất huyết, lở loét trên thân". Không đoán bừa tên bệnh.
+  - `semanticLabel` ghi đúng loài và dấu hiệu, vd "Tôm thẻ bị đốm trắng trên vỏ". Không đoán bừa tên bệnh.
 - **Xử lý ảnh:**
   - Cắt theo khung ngang (hero cao 122–154 dp, rộng toàn màn hình). Chủ thể nằm giữa, không bị sóng ở đáy che.
   - Xuất `.webp` rộng 840 px, mỗi tệp **≤ 100 KB**, bỏ dữ liệu EXIF/GPS.
-- **Tên tệp mới:** `cam-vien.webp`, `cho-an.webp`, `ca-benh.webp` trong `app/assets/photos/`.
-- **Hằng số mới trong `AppPhotos`:** `feedPellets`, `farmerFeeding`, `sickFish`, mỗi hằng có `…Label` đi kèm.
+- **Tên tệp mới:** `cam-vien.webp`, `cho-an.webp`, `tom-benh.webp` trong `app/assets/photos/`.
+- **Hằng số mới trong `AppPhotos`:** `feedPellets`, `farmerFeeding`, `sickShrimp`, mỗi hằng có `…Label` đi kèm.
 - **Chỉ đổi 3 chỗ ở bảng trên.** Giữ nguyên các thẻ ở Trang chủ (`home_screen.dart`) và màn chào. Không xoá `ao.webp`,
   `ca.webp`, `an.webp` vì còn dùng ở nơi khác.
 - **Ghi nguồn từng ảnh** vào `app/tool/phuong_an/photos/NGUON-ANH.md`: tác giả, link ảnh gốc, link giấy phép. Ảnh CC BY /
