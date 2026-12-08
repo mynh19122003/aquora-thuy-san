@@ -23,37 +23,122 @@ const REPORT_LIMIT = 1024 * 1024;
 const PORT = Number(process.env.VAN_PHONG_PORT || 3300);
 
 const NGUOI = {
-  claude: { name: "Claude", fullName: "Claude Code", role: "Điều phối" },
+  claude: { name: "Claude", fullName: "Claude Code", role: "Điều phối, báo cáo, kiểm thử máy ảo" },
   codex: { name: "Bin", fullName: "Codex", role: "Code" },
-  agy: { name: "Su", fullName: "Antigravity 1", role: "Kiểm thử" },
   agy2: { name: "Mây", fullName: "Antigravity 2", role: "Tìm tài liệu" },
 };
 
 const safe = async (fn, fallback) => { try { return await fn(); } catch { return fallback; } };
 const trySync = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
 
-/** Tệp mới nhất trong .phoi-hop khớp tiền tố. */
-function newest(prefix, skip, extension = "") {
-  const files = directoryFiles(DIR);
+function newestFile(dir, pattern) {
+  const files = directoryFiles(dir);
   let best = null;
   for (const f of files) {
-    if (!f.startsWith(prefix) || (skip && f.startsWith(skip)) || !f.endsWith(extension)) continue;
-    const st = trySync(() => fs.lstatSync(path.join(DIR, f)), null);
+    if (!pattern.test(f)) continue;
+    const file = path.join(dir, f);
+    const st = trySync(() => fs.lstatSync(file), null);
     if (!st?.isFile()) continue;
-    if (!best || st.mtimeMs > best.mtime) best = { file: path.join(DIR, f), name: f, mtime: st.mtimeMs };
+    if (!best || st.mtimeMs > best.mtime) best = { file, name: f, mtime: st.mtimeMs };
   }
   return best;
 }
 
+function elapsedSeconds(value) {
+  const parts = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(value);
+  if (!parts) return 0;
+  const [, days = 0, hours = 0, minutes, seconds] = parts;
+  return Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+}
+
+const FLUTTER = /^(?:\S*\/)?(?:flutter(?:\.bat)?|dart(?:vm)?(?:\.exe)?\s+.*?flutter_tools\.(?:snapshot|dart))\s+(drive|test|build|analyze)\b/;
+const NODE_TEST = /^(?:\S*\/)?(?:npm(?:\s+(?:run|run-script))?\s+test|node\s+--test)(?=\s|$)/;
+const TEST_LABELS = {
+  build: "Đang build Flutter",
+  analyze: "Đang phân tích mã Flutter",
+  apk: "Đang build APK",
+  appbundle: "Đang build Android App Bundle",
+  ios: "Đang build iOS",
+  ipa: "Đang build IPA",
+};
+
+export function claudeWork(command) {
+  if (NODE_TEST.test(command)) return { say: "Đang chạy test" };
+  const flutter = FLUTTER.exec(command);
+  if (!flutter) return null;
+  const [, action] = flutter;
+  const args = command.slice(flutter[0].length);
+  if (action === "build" || action === "analyze") {
+    const target = args.trim().split(/\s+/)[0];
+    return { say: TEST_LABELS[action === "build" && Object.hasOwn(TEST_LABELS, target) ? target : action] };
+  }
+  const device = /(?:^|\s)(?:-d|--device-id)(?:\s+|=)["']?([^\s"']+)/i.exec(args)?.[1] || "";
+  const ios = /^(?:ios|iphone|ipad|[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})/i.test(device);
+  const android = /^(?:emulator-|android|tomca_api)/i.test(device);
+  // Trong repo, flutter drive mặc định dùng Android. Kiểm thử iOS truyền UDID cho flutter test.
+  const platform = ios ? "iOS" : android || (action === "drive" && !device) ? "Android" : null;
+  return platform ? { say: `Đang chạy test máy ảo ${platform}`, platform } : { say: "Đang chạy test" };
+}
+
+function inRepo(cwd, root) {
+  return typeof cwd === "string" && (cwd === root || cwd.startsWith(root + path.sep));
+}
+
+async function processDirectories(pids) {
+  if (!pids.length) return new Map();
+  if (process.platform === "linux") {
+    return new Map(pids.map((pid) => [pid, trySync(() => fs.readlinkSync(`/proc/${pid}/cwd`), null)]));
+  }
+  // lsof có thể trả mã 1 nếu một PID đã kết thúc, nhưng vẫn trả cwd của các PID còn lại.
+  const { stdout = "" } = await run("lsof", ["-a", "-d", "cwd", "-Fpn", "-p", pids.join(",")], { timeout: 2000 })
+    .catch((error) => error);
+  const directories = new Map();
+  let pid;
+  for (const line of stdout.split("\n")) {
+    if (line.startsWith("p")) pid = Number(line.slice(1));
+    else if (line.startsWith("n") && pid) directories.set(pid, line.slice(1));
+  }
+  return directories;
+}
+
 async function processes() {
-  const { stdout } = await safe(() => run("ps", ["-axo", "pid=,etime=,command="]), { stdout: "" });
-  const lines = stdout.split("\n");
-  const find = (re, not) => lines.filter((l) => re.test(l) && !(not && not.test(l)));
+  const { stdout } = await safe(() => run("ps", ["-axww", "-o", "pid=,etime=,command="]), { stdout: "" });
+  const entries = stdout.split("\n").flatMap((line) => {
+    const row = /^\s*(\d+)\s+(\S+)\s+(.+)$/.exec(line);
+    return row ? [{ pid: Number(row[1]), elapsed: row[2], command: row[3] }] : [];
+  });
+  const checks = entries.flatMap((entry) => {
+    const work = claudeWork(entry.command);
+    return work ? [{ ...entry, ...work }] : [];
+  });
+  const directories = await processDirectories(checks.map(({ pid }) => pid));
+  const find = (re) => entries.find(({ command }) => re.test(command));
   return {
-    codexExec: find(/codex(-darwin[^ ]*)?\/[^ ]*codex exec|\bcodex exec\b/, /zsh -c|perl -e/),
-    codexTui: find(/\/codex\s*$/),
-    agy: find(/\bagy --print\b/, /zsh -c|perl -e|\[TIM-TAI-LIEU\]|\bagy --print \/quota\s*$/),
-    research: find(/\bagy --print \[TIM-TAI-LIEU\]/, /zsh -c|perl -e/),
+    codexExec: find(/^(?:\S*\/)?codex(?:-darwin[^\s/]*)?\s+exec\b/),
+    codexApp: find(/^.*\/Codex\.app\/Contents\/Resources\/codex\s+app-server\b/) ||
+      find(/^(?:\S*\/)?codex\s*$/),
+    research: find(/^(?:\S*\/)?agy\s+[^\n]*\[TIM-TAI-LIEU\]/),
+    checks: checks.map((entry) => ({ ...entry, cwd: directories.get(entry.pid) })),
+  };
+}
+
+export function summarizeClaude({ now, root, sessionMtime, checks = [], manual }) {
+  const recentSession = Number.isFinite(sessionMtime) && sessionMtime <= now && now - sessionMtime < 180_000;
+  const active = checks.filter(({ cwd }) => inRepo(cwd, root)).sort((a, b) =>
+    Number(Boolean(b.platform)) - Number(Boolean(a.platform)) ||
+    Number(b.say.startsWith("Đang build")) - Number(a.say.startsWith("Đang build")) ||
+    elapsedSeconds(b.elapsed) - elapsedSeconds(a.elapsed))[0];
+  const processStart = active ? now - elapsedSeconds(active.elapsed) * 1000 : 0;
+  const evidenceAt = Math.max(processStart, recentSession ? sessionMtime : 0);
+  const recentManual = Number.isFinite(manual?.at) && manual.at <= now && now - manual.at < 900_000;
+  const busy = Boolean(active || recentSession || (recentManual && manual.busy !== false));
+  const say = recentManual && manual.at > evidenceAt && typeof manual.say === "string" && manual.say.trim()
+    ? manual.say : active?.say || (busy ? "Đang điều phối công việc" : "Đang chờ việc mới từ chủ dự án.");
+  return {
+    busy, say, platform: active?.platform ?? null, runFor: active?.elapsed ?? "",
+    startedAt: active ? processStart : recentSession ? sessionMtime : busy ? manual.at : null,
+    activityKey: active ? `test:${active.pid}` : "claude",
+    activityTitle: active?.say || say,
   };
 }
 
@@ -83,84 +168,116 @@ function phase(file) {
 const sayBusy = (j, file, fallback) => `${j?.viec || fallback} · ${file ? phase(file) : "đang làm"}`;
 const sayIdle = (j, fallback) => (j?.viec ? `Vừa xong: ${j.viec}. Đang nghỉ.` : fallback);
 
-const elapsed = (ps) => (ps[0] ? ps[0].trim().split(/\s+/)[1] : "");
+function latestCodexTask() {
+  const local = newestFile(DIR, /^yeu-cau-.*\.md$/);
+  const docs = newestFile(DOCS, /^YEU-CAU-CODEX-.*\.md$/);
+  const latest = local && (!docs || local.mtime >= docs.mtime) ? local : docs;
+  if (!latest) return null;
+  const title = trySync(() => withFile(latest.file, (fd, stat) =>
+    /^#\s+([^\r\n]+)/m.exec(readBytes(fd, Math.min(stat.size, 4096)))?.[1].trim()), null);
+  return { file: latest.name, title: title || latest.name.slice(0, -3).replace(/[-_]+/g, " ") };
+}
 
-async function state() {
+const previousActivity = new Map();
+const workEvents = [];
+
+function recentActivity(desks, gitLog, now) {
+  for (const desk of desks) {
+    const previous = previousActivity.get(desk.id);
+    if (desk.busy && previous?.key === desk.activityKey) desk.startedAt = previous.startedAt;
+    const current = desk.busy ? {
+      key: desk.activityKey, title: desk.activityTitle, startedAt: desk.startedAt ?? now,
+    } : null;
+    if (previous && previous.key !== current?.key) {
+      workEvents.push({ at: now, type: "Xong việc", text: `${desk.name} · ${previous.title}` });
+    }
+    if (current && current.key !== previous?.key) {
+      workEvents.push({ at: current.startedAt, type: "Bắt đầu", text: `${desk.name} · ${current.title}` });
+    }
+    previousActivity.set(desk.id, current);
+  }
+  workEvents.sort((a, b) => b.at - a.at).splice(10);
+  const commits = gitLog.trimEnd().split("\n").filter(Boolean).map((line) => {
+    const [hash, seconds, title] = line.split("\0");
+    return { at: Number(seconds) * 1000, type: "Commit", text: `${hash} · ${title}` };
+  });
+  return [...workEvents, ...commits].sort((a, b) => b.at - a.at).slice(0, 10);
+}
+
+async function sampleState() {
   // Làm mới ngầm để lệnh /quota không chặn nhịp cập nhật mặt bằng.
   void quota();
-  const ps = await processes();
-  const ago = (t) => (t ? Math.round((Date.now() - t) / 1000) : null);
+  const git = (args) => safe(() => run("git", args, { cwd: ROOT }), { stdout: "" });
+  const [ps, status, log] = await Promise.all([
+    processes(), git(["status", "--short"]), git(["log", "-10", "--format=%h%x00%ct%x00%s"]),
+  ]);
+  const now = Date.now();
+  const ago = (t) => (t ? Math.round((now - t) / 1000) : null);
+  const task = latestCodexTask();
+  const codex = ps.codexExec || ps.codexApp;
+  const codexLog = newestFile(DIR, /^codex-.*\.log$/);
+  const codexSummary = newestFile(DIR, /^codex-.*\.md$/);
+  const codexJob = job("codex");
+  const codexTitle = task?.title || codexJob?.viec || "Việc Claude giao";
 
-  const codexLog = newest("codex-");
-  const codexSummary = newest("codex-", null, ".md");
-  const codexBusy = ps.codexExec.length > 0 || ps.codexTui.length > 0;
-
-  const agyLog = newest("agy-", "agy-tim-");
-
-  const resLog = newest("agy-tim-");
-  const resReport = newest("tim-");
-  const resBusy = ps.research.length > 0;
-  const report = newest("kiem-thu-");
-  const agyBusy = ps.agy.length > 0;
+  const resLog = newestFile(DIR, /^agy-tim-/);
+  const resReport = newestFile(DIR, /^tim-/);
+  const resJob = job("agy2");
+  const resTitle = resJob?.viec || "Tìm tài liệu";
 
   const claudeState = trySync(() => readCoordinationJson("claude.json"), null);
+  const session = newestFile(path.join(os.homedir(), ".claude", "projects", "-" + ROOT.slice(1).replace(/[^\w]/g, "-")), /\.jsonl$/);
   const models = trySync(readModels, {});
 
-  const { stdout: git } = await safe(() => run("git", ["status", "--short"], { cwd: ROOT }), { stdout: "" });
-  const changed = git.split("\n").filter(Boolean).length;
+  const desks = [
+    {
+      id: "claude",
+      model: typeof claudeState?.model === "string" ? claudeState.model : null,
+      ...summarizeClaude({ now, root: ROOT, sessionMtime: session?.mtime, checks: ps.checks, manual: claudeState }),
+    },
+    {
+      id: "codex",
+      model: models.codex?.model || null,
+      busy: Boolean(codex),
+      runFor: codex?.elapsed || "",
+      startedAt: codex ? now - elapsedSeconds(codex.elapsed) * 1000 : null,
+      mode: ps.codexExec ? "tự chạy" : ps.codexApp ? "bạn đang mở" : "",
+      say: codex
+        ? sayBusy({ viec: codexTitle }, codexLog?.file)
+        : sayIdle(codexJob, "Rảnh, chờ Claude giao việc."),
+      since: ago(codex ? codexLog?.mtime : codexSummary?.mtime),
+      activityKey: `${codex?.pid}:${task?.file || codexTitle}`,
+      activityTitle: codexTitle,
+    },
+    {
+      id: "agy2",
+      model: models.agy2?.model || null,
+      busy: Boolean(ps.research),
+      runFor: ps.research?.elapsed || "",
+      startedAt: ps.research ? now - elapsedSeconds(ps.research.elapsed) * 1000 : null,
+      say: ps.research ? sayBusy(resJob, resLog?.file, "Đang tìm tài liệu") : sayIdle(resJob, "Rảnh, chờ việc tìm tài liệu."),
+      report: resReport?.name || null,
+      since: ago((ps.research ? resLog : resReport ?? resLog)?.mtime),
+      activityKey: `${ps.research?.pid}:${resTitle}`,
+      activityTitle: resTitle,
+    },
+  ].map((desk) => {
+    const shift = shiftStatus(desk.id, now);
+    const offShift = shift.offShift && !(desk.id === "claude" && desk.busy);
+    return { ...desk, ...NGUOI[desk.id], ...shift, offShift, busy: desk.busy && !offShift };
+  });
+  const activity = recentActivity(desks, log.stdout, now);
+  return { now, task, changed: status.stdout.split("\n").filter(Boolean).length, desks, activity };
+}
 
-  const task = (() => {
-    const report = reportFiles(DOCS).find(({ duongDan }) => duongDan.startsWith("docs/YEU-CAU-CODEX"));
-    return report ? { file: path.basename(report.duongDan), title: report.ten } : null;
-  })();
-
-  const now = Date.now();
-  return {
-    now,
-    task,
-    changed,
-    desks: [
-      {
-        id: "claude",
-        model: typeof claudeState?.model === "string" ? claudeState.model : null,
-        busy: claudeState ? claudeState.busy !== false && ago(claudeState.at) < 900 : false,
-        say: claudeState?.say || "Đang chờ việc mới từ chủ dự án.",
-        since: claudeState ? ago(claudeState.at) : null,
-      },
-      {
-        id: "codex",
-        model: models.codex?.model || null,
-        busy: codexBusy,
-        runFor: elapsed(ps.codexExec.length ? ps.codexExec : ps.codexTui),
-        mode: ps.codexExec.length ? "tự chạy" : ps.codexTui.length ? "bạn đang mở" : "",
-        say: codexBusy
-          ? sayBusy(job("codex"), codexLog?.file, `Đang làm việc ${NGUOI.claude.name} giao`)
-          : sayIdle(job("codex"), `Rảnh, chờ ${NGUOI.claude.name} giao việc.`),
-        since: ago(codexBusy ? codexLog?.mtime : codexSummary?.mtime),
-      },
-      {
-        id: "agy",
-        model: models.agy?.model || null,
-        busy: agyBusy,
-        runFor: elapsed(ps.agy),
-        say: agyBusy ? sayBusy(job("agy"), agyLog?.file, "Đang kiểm thử") : sayIdle(job("agy"), "Rảnh, chờ có bản để kiểm."),
-        report: report?.name || null,
-        since: ago(agyBusy ? agyLog?.mtime : report?.mtime ?? agyLog?.mtime),
-      },
-      {
-        id: "agy2",
-        model: models.agy2?.model || null,
-        busy: resBusy,
-        runFor: elapsed(ps.research),
-        say: resBusy ? sayBusy(job("agy2"), resLog?.file, "Đang tìm tài liệu") : sayIdle(job("agy2"), "Rảnh, chờ việc tìm tài liệu."),
-        report: resReport?.name || null,
-        since: ago((resBusy ? resLog : resReport ?? resLog)?.mtime),
-      },
-    ].map((desk) => {
-      const shift = shiftStatus(desk.id, now);
-      return { ...desk, ...NGUOI[desk.id], ...shift, busy: desk.busy && !shift.offShift };
-    }),
-  };
+let lastState;
+let statePending;
+function refreshState() {
+  statePending ??= sampleState().then((state) => {
+    lastState = state;
+    return state;
+  }).finally(() => { statePending = null; });
+  return statePending;
 }
 
 // Đọc lại giao diện mỗi lần tải trang: sửa van-phong.html xong chỉ cần tải lại trang, không phải khởi động lại.
@@ -454,8 +571,7 @@ function quota() {
   if (quotaPending) return quotaPending;
   const codex = trySync(codexQuota, null) || QUOTA_UNAVAILABLE;
   quotaPending = safe(agyQuota, QUOTA_UNAVAILABLE).then((agy) => {
-    // Hai vai trò Antigravity dùng cùng quota mà CLI cục bộ đang đăng nhập.
-    const data = { codex, agy, agy2: agy, claude: { message: "Xem bằng /usage trong Claude Code" } };
+    const data = { codex, agy2: agy, claude: { message: "Xem bằng /usage trong Claude Code" } };
     quotaCache = { at: Date.now(), data };
     quotaPending = null;
     return data;
@@ -492,7 +608,7 @@ const MODEL_SOURCES = {
   codex: ["codex", ["debug", "models"]],
   agy: ["agy", ["models"]],
 };
-const MODEL_AGENTS = ["codex", "agy", "agy2"];
+const MODEL_AGENTS = ["codex", "agy2"];
 const modelCatalogs = new Map();
 const modelSource = (id) => id === "agy2" ? "agy" : id;
 
@@ -544,18 +660,22 @@ function modelCatalog(source, reload = false) {
   return pending;
 }
 
-function readModels() {
+function readModelFile() {
   try {
     const data = readCoordinationJson("mo-hinh.json");
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Tệp mô hình không hợp lệ.");
-    return Object.fromEntries(MODEL_AGENTS.flatMap((id) => {
-      const { model, effort } = data[id] || {};
-      return typeof model === "string" && typeof effort === "string" ? [[id, { model, effort }]] : [];
-    }));
+    return data;
   } catch (error) {
     if (error.code === "ENOENT") return {};
     throw error;
   }
+}
+
+function readModels(data = readModelFile()) {
+  return Object.fromEntries(MODEL_AGENTS.flatMap((id) => {
+    const { model, effort } = data[id] || {};
+    return typeof model === "string" && typeof effort === "string" ? [[id, { model, effort }]] : [];
+  }));
 }
 
 async function saveModels(body) {
@@ -573,15 +693,17 @@ async function saveModels(body) {
   }));
   // Không chờ tác vụ khác giữa lúc đọc lựa chọn hiện có và ghi, để giữ các cập nhật đồng thời.
   fs.mkdirSync(DIR, { recursive: true });
-  const choices = { ...readModels(), ...Object.fromEntries(validated) };
-  writeAtomic(MODEL_FILE, JSON.stringify(choices, null, 2) + "\n");
+  const stored = readModelFile();
+  const choices = { ...readModels(stored), ...Object.fromEntries(validated) };
+  writeAtomic(MODEL_FILE, JSON.stringify({ ...stored, ...choices }, null, 2) + "\n");
   return choices;
 }
 
 const REPORT_SOURCES = [
   ...Object.keys(NGUOI).map((id) => [DIR, new RegExp(`^ban-giao-${id}\\.md$`), id, "Bàn giao"]),
   [DIR, /^codex-.*\.md$/, "codex", "Báo cáo"],
-  [DIR, /^kiem-thu-.*\.md$/, "agy", "Kiểm thử"],
+  [DIR, /^ban-giao-agy\.md$/, "agy", "Bàn giao"],
+  [DIR, /^kiem-thu-.*\.md$/, "claude", "Kiểm thử"],
   [DIR, /^tim-.*\.md$/, "agy2", "Tìm tài liệu"],
   [RESEARCH, /^[^.].*\.md$/, "agy2", "Nghiên cứu"],
   [DOCS, /^YEU-CAU-.*\.md$/, "claude", "Yêu cầu"],
@@ -600,9 +722,10 @@ function reportFiles(onlyDirectory) {
       const id = createHash("sha256").update(duongDan).digest("hex").slice(0, 32);
       const report = trySync(() => withFile(file, (fd, stat) => {
         const first = readBytes(fd, Math.min(stat.size, 4096));
-        const fallback = loai === "Bàn giao" ? `Bàn giao của ${NGUOI[ai].name}` : name.slice(0, -3).replace(/[-_]+/g, " ");
+        const fallback = loai === "Bàn giao" ? `Bàn giao của ${NGUOI[ai]?.name ?? "Su"}` : name.slice(0, -3).replace(/[-_]+/g, " ");
         const ten = /^#\s+([^\r\n]+)/m.exec(first)?.[1].trim() || fallback;
-        return { id, ten, ai, loai, viec: fallback, at: stat.mtimeMs, bytes: stat.size, duongDan };
+        const author = loai === "Kiểm thử" && /Người kiểm thử:\s*\*{0,2}Su\b/i.test(first) ? "agy" : ai;
+        return { id, ten, ai: author, loai, viec: fallback, at: stat.mtimeMs, bytes: stat.size, duongDan };
       }), null);
       if (report) reports.push(report);
     }
@@ -624,8 +747,8 @@ function reportDetail(id) {
   return { ...report, noiDung };
 }
 
-http
-  .createServer(async (req, res) => {
+if (trySync(() => fs.realpathSync(process.argv[1]), null) === fileURLToPath(import.meta.url)) {
+  http.createServer(async (req, res) => {
     if (!allowed(req, res)) return;
     try {
       const body = req.method === "POST" ? await readBody(req) : null;
@@ -640,13 +763,13 @@ http
         throw new HttpError(pathname.startsWith("/api/bao-cao/") ? 400 : 403, "Đường dẫn không hợp lệ.");
       }
       const get = req.method === "GET";
-      if (get && pathname === "/api/state") return json(res, 200, await state());
+      if (get && pathname === "/api/state") return json(res, 200, lastState ?? await refreshState());
       if (get && pathname === "/api/quota") return json(res, 200, await quota());
       if (pathname === "/api/mo-hinh") {
         if (get) return json(res, 200, readModels());
         if (body) return json(res, 200, await saveModels(body));
       }
-      const modelPath = /^\/api\/mo-hinh\/danh-sach\/(codex|agy|agy2)$/.exec(pathname);
+      const modelPath = /^\/api\/mo-hinh\/danh-sach\/(codex|agy2)$/.exec(pathname);
       if (modelPath && (get || body)) {
         return json(res, 200, await modelCatalog(modelSource(modelPath[1]), Boolean(body)));
       }
@@ -684,10 +807,13 @@ http
       const loi = error instanceof HttpError ? error.message : status === 404 ? "Không tìm thấy tệp." : "Không thể đọc hoặc lưu dữ liệu.";
       if (!res.destroyed) json(res, status, { loi });
     }
-  })
-  .listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+  }).listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+    const sample = () => { void refreshState().catch(() => {}); };
+    sample();
+    setInterval(sample, 3000).unref();
     console.log(`Văn phòng AI: http://127.0.0.1:${PORT}`);
     if (!LAN) return;
     const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal);
     for (const i of ips) console.log(`Trong mạng nhà: http://${i.address}:${PORT}`);
   });
+}
