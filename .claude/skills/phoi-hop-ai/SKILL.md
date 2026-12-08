@@ -1,56 +1,89 @@
 ---
 name: phoi-hop-ai
-description: Điều phối Codex CLI và Antigravity (agy) làm việc cùng Claude Code trong dự án Tôm Cá Khoẻ — giao việc lớn cho Codex, nhờ agy review chéo, Claude kiểm tra rồi commit. Dùng khi người dùng bảo "giao cho Codex", "để Codex làm", "nhờ agy/antigravity review", "cho 3 AI làm việc với nhau".
+description: Phân công 3 AI trong dự án Tôm Cá Khoẻ — Codex viết mã và tìm tài liệu, Claude Code giao việc và điều phối, Antigravity (agy) kiểm thử và báo lỗi về Claude; Claude phân tích, báo người dùng rồi giao tiếp. Dùng khi người dùng bảo "giao cho Codex", "để Codex làm", "nhờ agy/antigravity kiểm thử", "cho 3 AI làm việc với nhau", hoặc có việc mới cần làm theo quy trình này.
 ---
 
-# Phối hợp Claude Code + Codex + Antigravity
+# Phân công Claude Code + Codex + Antigravity
 
-Vai trò:
-- **Claude Code** (phiên hiện tại): viết yêu cầu, giao việc, kiểm tra (test, ảnh chụp), quyết định commit/push.
-- **Codex** (`codex exec`): làm phần sửa mã lớn theo file yêu cầu trong `docs/YEU-CAU-CODEX-*.md`.
-- **Antigravity** (`agy --print`, model Gemini): review chéo diff, hoặc làm một việc độc lập thứ hai trong worktree riêng.
+Người dùng chốt phân công ngày 08/12/2026:
 
-Cả hai đã đăng nhập sẵn trên máy (Codex bằng ChatGPT, agy bằng tài khoản Google). Máy không có `timeout`,
-dùng `perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian.
+| AI | Vai | Làm | Không làm |
+| --- | --- | --- | --- |
+| **Codex** (`codex exec`, hoặc Codex người dùng đang mở) | Thợ code + tìm tài liệu | Viết/sửa mã, tìm tài liệu, ảnh có giấy phép, tra cứu kỹ thuật theo file yêu cầu | Không commit, không push, không tự đổi phạm vi |
+| **Claude Code** (phiên này) | Giao việc + điều phối | Viết yêu cầu (`docs/YEU-CAU-CODEX-*.md`), giao cho Codex, giao kiểm thử cho agy, phân tích lỗi, báo người dùng, commit/push khi đạt | Không tự viết phần việc lớn đã giao cho Codex |
+| **Antigravity** (`agy --print`, model Gemini) | Kiểm thử | Chạy analyze/test, chụp màn hình, thử theo tiêu chí trong file yêu cầu, rà diff; **báo lỗi về Claude** | Không sửa mã |
+
+Cả hai đã đăng nhập sẵn (Codex bằng ChatGPT, agy bằng tài khoản Google). Máy không có `timeout`, dùng
+`perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian. Báo cáo trung gian để ở `.phoi-hop/` (đã gitignore).
+
+## Quy trình một việc
+
+1. **Claude giao việc:**
+   - Viết `docs/YEU-CAU-CODEX-<VIEC>.md`, gồm: hiện trạng đã kiểm tra trong mã, việc cần làm, ràng buộc, tiêu chí kiểm tra.
+   - Giao cho Codex (mục bên dưới).
+2. **Codex code + tìm tài liệu:**
+   - Làm xong thì tóm tắt: đã sửa gì, nguồn tài liệu/ảnh, đã tự chạy kiểm tra gì.
+3. **Antigravity kiểm thử:**
+   - Claude giao agy kiểm thử theo tiêu chí của file yêu cầu.
+   - agy ghi báo cáo lỗi vào `.phoi-hop/kiem-thu-<viec>.md`.
+4. **Claude phân tích:**
+   - Đọc báo cáo của agy và tự kiểm chứng từng lỗi: mở mã, chạy lại test hoặc ảnh chụp.
+   - Loại lỗi báo nhầm. Xếp phần còn lại theo mức nặng.
+   - Không chuyển nguyên văn lời agy.
+5. **Claude báo người dùng:**
+   - Ngắn gọn bằng tiếng Việt: lỗi thật nào, ở đâu, nặng hay nhẹ, sẽ giao ai sửa.
+   - Gửi ảnh chụp liên quan bằng SendUserFile.
+6. **Claude điều phối tiếp:**
+   - **Còn lỗi:** viết yêu cầu sửa (`codex exec resume --last` hoặc file yêu cầu mới), giao Codex. Codex xong thì quay lại bước 3.
+   - **Đạt:** Claude chạy kiểm tra cuối, commit + push, báo người dùng kèm ảnh.
+   - **Dừng lại hỏi người dùng:**
+     - việc cần triển khai thật, xoá dữ liệu, tải/cài thêm phần mềm;
+     - lỗi buộc phải đổi phạm vi hoặc thiết kế;
+     - sau 3 vòng sửa mà vẫn chưa đạt.
 
 ## Giao việc cho Codex
 
-**Trước khi giao:** kiểm tra người dùng có đang mở Codex tương tác không
-(`pgrep -fl codex | grep -v "app-server\|code-mode-host\|exec"`). Nếu có, và `git status` đang có thay đổi chưa commit, thì
-**không** chạy thêm `codex exec` trên cùng repo (hai bên sẽ ghi đè file). Hỏi người dùng hoặc dùng worktree riêng.
+**Trước khi giao:**
+- Kiểm tra người dùng có đang mở Codex tương tác không: `pgrep -fl codex | grep -v "app-server\|code-mode-host\|exec"`.
+- Nếu có, và `git status` đang có thay đổi chưa commit, thì **không** chạy thêm `codex exec` trên cùng repo (hai bên sẽ
+  ghi đè file). Báo người dùng dán yêu cầu vào Codex họ đang mở, hoặc dùng worktree riêng.
 
-Chạy nền (Bash `run_in_background: true`), không đợi tay:
+Chạy nền (Bash `run_in_background: true`):
 
 ```bash
 cd /Users/mac/development/aquora && codex exec -s workspace-write \
   -c sandbox_workspace_write.network_access=true \
-  -o <scratchpad>/codex-<viec>.md \
-  "Đọc và làm đúng docs/YEU-CAU-CODEX-<VIEC>.md. Không commit, không push. Xong thì tóm tắt đã sửa gì, đã chạy kiểm tra gì, còn gì chưa làm." \
-  </dev/null > <scratchpad>/codex-<viec>.log 2>&1
+  -o .phoi-hop/codex-<viec>.md \
+  "Đọc và làm đúng docs/YEU-CAU-CODEX-<VIEC>.md. Không commit, không push. Không đọc/in file bí mật. Xong thì tóm tắt bằng tiếng Việt: đã sửa gì, nguồn tài liệu/ảnh, đã chạy kiểm tra gì, còn gì chưa làm." \
+  </dev/null > .phoi-hop/codex-<viec>.log 2>&1
 ```
 
-- `network_access=true` chỉ bật khi việc cần tải tài liệu/ảnh từ mạng; còn lại bỏ đi.
-- Góp ý tiếp cho đúng phiên đó: `codex exec resume --last "…"` (cùng thư mục).
-- Codex **không commit**; Claude đọc `git diff`, chạy test, rồi mới commit + push (theo quy tắc tự push khi test đạt).
+- `network_access=true` chỉ bật khi cần tìm tài liệu/ảnh trên mạng.
+- Gửi yêu cầu sửa vào đúng phiên trước: `codex exec resume --last "…"` (cùng thư mục).
 
-## Review chéo bằng Antigravity
+## Giao kiểm thử cho Antigravity
 
 ```bash
-cd /Users/mac/development/aquora && git diff > <scratchpad>/diff.patch && perl -e 'alarm 600; exec @ARGV' \
-  agy --print "Review bản vá trong <scratchpad>/diff.patch cho dự án Flutter + Node này. Chỉ liệt kê lỗi thật (sai logic, vỡ giao diện khi chữ to, ảnh thiếu semanticLabel, thiếu nguồn ảnh, lộ bí mật), mỗi lỗi: file:dòng, vấn đề, cách sửa. Không sửa file." </dev/null
+cd /Users/mac/development/aquora && git diff > .phoi-hop/diff-<viec>.patch && perl -e 'alarm 1800; exec @ARGV' \
+  agy --print "Bạn là người kiểm thử, KHÔNG sửa mã. Đọc docs/YEU-CAU-CODEX-<VIEC>.md (phần tiêu chí kiểm tra) và bản vá .phoi-hop/diff-<viec>.patch. Chạy: cd app && flutter analyze && flutter test; kiểm tra thêm theo tiêu chí (chữ to textScaler 1.3, màn 360 dp, semanticLabel, nguồn ảnh, dung lượng ảnh, không lộ bí mật). Ghi báo cáo vào .phoi-hop/kiem-thu-<viec>.md: mỗi lỗi gồm mức (nặng/vừa/nhẹ), file:dòng, cách tái hiện, kết quả mong đợi. Không có lỗi thì ghi rõ đã kiểm những gì." \
+  </dev/null > .phoi-hop/agy-<viec>.log 2>&1
 ```
 
-Claude tự kiểm chứng từng góp ý của agy trước khi chuyển cho Codex sửa — không chuyển nguyên văn.
+- Chạy nền. `flutter test` trên Mac Intel mất vài phút.
+- Nếu agy hỏi xin quyền chạy lệnh mà không có người bấm, Claude tự chạy analyze/test và chỉ giao agy phần rà diff và
+  ảnh chụp.
 
 ## Làm song song
 
-Hai công cụ cùng sửa mã thì mỗi bên một worktree (`git worktree add ../aquora-agy -b agy/<viec>`), không bao giờ
-để hai bên sửa cùng file. Claude gộp và chạy test chung.
+Hai AI cùng sửa mã thì mỗi bên một worktree (`git worktree add ../aquora-<viec> -b <viec>`). Không bao giờ để hai bên
+sửa cùng file. agy chỉ kiểm thử nên dùng chung thư mục được, nhưng chỉ chạy **sau** khi Codex đã xong.
 
-## Quy tắc chung (áp cho cả Codex và agy)
+## Quy tắc chung (áp cho cả 3 AI)
 
-- Không đọc/in/commit `.env`, `deploy/.env`, `app/android/key.properties`, `*.jks`, `*.keystore`, `deploy/rclone/`.
-- Không chạy `dart format` cho cả `lib`; không sửa `docs/CAI-DAT-MAC.md`.
-- Không triển khai thật (Render, VPS), không xoá dữ liệu.
-- Không chạy giả lập iOS và Android cùng lúc (Mac Intel 8 GB).
-- Báo lại cho người dùng bằng tiếng Việt: ai làm gì, kết quả kiểm tra, đã commit gì.
+- **File bí mật:** không đọc/in/commit `.env`, `deploy/.env`, `app/android/key.properties`, `*.jks`, `*.keystore`,
+  `deploy/rclone/`.
+- **Định dạng và tài liệu:** không chạy `dart format` cho cả `lib`; không sửa `docs/CAI-DAT-MAC.md`.
+- **Việc cần hỏi người dùng trước:** không triển khai thật (Render, VPS), không xoá dữ liệu.
+- **Máy yếu:** không chạy giả lập iOS và Android cùng lúc (Mac Intel 8 GB).
+- **Báo cáo:** mọi báo cáo cho người dùng do Claude viết, bằng tiếng Việt, gồm: ai làm gì, lỗi gì, kết quả kiểm tra,
+  đã commit gì.

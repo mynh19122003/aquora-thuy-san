@@ -24,3 +24,6 @@ app/android/key.properties
 *.jks
 *.keystore
 app/build/symbols/
+
+# Báo cáo trung gian giữa Claude, Codex, Antigravity
+.phoi-hop/
