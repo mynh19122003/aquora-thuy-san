@@ -18,10 +18,30 @@ Báo cáo ghi vào `.phoi-hop/kiem-thu-thiet-bi.md`. Claude đọc, kiểm chứ
   chuyển phần tiếp theo, không lặp mãi.
 - **Không chạy với máy chủ thật** (`tomcakhoe.onrender.com`): test tích hợp tạo tài khoản, gửi ca, nhập xét nghiệm.
 
-## Phần 1. iOS (máy ảo iPhone 17 Pro)
+## Cách đã chạy được (Bin kể lại, đạt 14/14 ngày 28/11 và 02/12/2026)
+
+> Bằng chứng: phiên Codex `~/.codex/sessions/2026/11/28/rollout-2026-11-28T14-41-25-…jsonl`, `docs/BAN-GIAO.md` mục 3.1. Lần 08/12 bị đơ vì dùng iPhone 17 Pro + nhiều AI chạy cùng lúc (tải máy > 80).
+
+- **Mỗi lúc chỉ một việc nặng:** không AI nào khác build/test; tắt preview không cần; tải máy (`uptime`) dưới 8 mới bắt đầu.
+- **iOS:** dùng **iPhone 16e** (máy ảo mặc định của `tool/may-ao.sh`, nhẹ hơn iPhone 17 Pro):
+  ```bash
+  curl -fsS --max-time 10 http://127.0.0.1:3200/api/health && app/tool/may-ao.sh bat && cd app && \
+  flutter test --no-pub integration_test -d 700DD517-AEB6-477B-B941-481E0E045BC4 \
+    --dart-define=API_BASE=http://localhost:3200 --dart-define=ADMIN_KEY=e2e-thu-local \
+    --dart-define=OTP_CODE=246810 --reporter expanded
+  ```
+  Build ~2,5 phút, chạy ~3 phút. Xong: `xcrun simctl shutdown 700DD517-AEB6-477B-B941-481E0E045BC4` rồi `app/tool/may-ao.sh tat`.
+- **Android:** AVD **TomCa_API28** (Android 9, không dịch vụ Google, 2 GB RAM), `emulator-5554`, chạy `app/tool/test-android.sh` từ gốc repo (build APK profile khi máy ảo còn tắt → `gradlew --stop` → bật máy ảo → `flutter drive --profile --no-enable-impeller`). Nếu bước cài APK treo:
+  `adb -s emulator-5554 install --no-streaming -t -r app/build/app/outputs/flutter-apk/app-profile.apk`, mở app bằng
+  `adb shell am start … --ez enable-impeller false --ez enable-dart-profiling true`, lấy VM Service URL từ logcat,
+  `adb forward tcp:0 tcp:<cổng>`, rồi `flutter drive --no-pub --profile -d emulator-5554 --driver=test_driver/integration_test.dart --target=integration_test/app_flow_test.dart --use-existing-app=<url>`.
+  Máy ảo chạy `-no-window`, `swiftshader_indirect`. Xong: `app/tool/may-ao-android.sh tat`.
+- **iOS và Android không bao giờ chạy cùng lúc.** Tắt Android trước khi mở iOS và ngược lại.
+
+## Phần 1. iOS (máy ảo iPhone 16e)
 1. Bật máy ảo:
    ```bash
-   cd app && tool/may-ao.sh bat "iPhone 17 Pro"
+   cd app && tool/may-ao.sh bat   # iPhone 16e mặc định
    ```
 2. Chạy 14 kịch bản test tích hợp:
    ```bash
