@@ -39,9 +39,9 @@ test("đăng ký cần mã OTP: không có mã, mã sai thì từ chối; mã đ
   const sent = await post("/api/auth/otp", { phone, purpose: "register" });
   assert.equal(sent.status, 200, JSON.stringify(sent.d));
   assert.equal(sent.d.resendIn, 60);
-  assert.equal(Object.hasOwn(sent.d, "demoCode"), false);
   const code = lastTestCode("register", phone);
   assert.match(code, /^\d{6}$/);
+  assert.equal(sent.d.demoCode, code, "chế độ log trả mã về app để hiện thông báo giả lập");
   const bad = await post("/api/auth/register", { phone, password: "matkhau1", otp: wrong(code) });
   assert.equal(bad.status, 400);
   assert.match(bad.d.error, /Còn 4 lần thử/);
@@ -118,7 +118,7 @@ test("chưa cấu hình dịch vụ gửi tin thật thì báo lỗi rõ, không
   }
 });
 
-test("OTP_FIXED_CODE bị bỏ qua và log không trả mã trên máy chủ thật", async (t) => {
+test("OTP_FIXED_CODE bị bỏ qua trên máy chủ thật; log vẫn trả mã ngẫu nhiên về app", async (t) => {
   process.env.OTP_FIXED_CODE = "246810";
   t.mock.method(crypto, "randomInt", () => 1234);
   try {
@@ -126,7 +126,7 @@ test("OTP_FIXED_CODE bị bỏ qua và log không trả mã trên máy chủ th�
     assert.equal(lastTestCode("register", "0911000006"), "246810");
     process.env.NODE_ENV = "production";
     const r = await post("/api/auth/otp", { phone: "0911000007", purpose: "register" });
-    assert.deepEqual(r, { status: 200, d: { ok: true, resendIn: 60, expiresIn: 300 } });
+    assert.deepEqual(r, { status: 200, d: { ok: true, resendIn: 60, expiresIn: 300, demoCode: "001234" } });
     assert.equal(lastTestCode("register", "0911000007"), "001234");
   } finally {
     delete process.env.OTP_FIXED_CODE;

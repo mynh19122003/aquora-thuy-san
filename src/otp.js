@@ -1,7 +1,8 @@
 // Mã xác minh một lần (OTP) gửi tới số điện thoại khi đăng ký và khi quên mật khẩu.
 //
 // Cách gửi chọn bằng OTP_PROVIDER:
-//   - "log" (mặc định, CHẾ ĐỘ THỬ): không gửi tin thật, in mã ra nhật ký máy chủ. Dùng khi chưa có dịch vụ gửi tin.
+//   - "log" (mặc định, CHẾ ĐỘ THỬ): không gửi tin thật, in mã ra nhật ký máy chủ và trả mã về app để app hiện
+//     thông báo giả lập + tự điền. Dùng khi chưa có dịch vụ gửi tin. Khi gắn Zalo/SMS thật thì app không còn nhận mã.
 //     OTP_FIXED_CODE=6 số: dùng mã cố định này (chỉ cho test tự động, bị bỏ qua khi NODE_ENV=production).
 //   - "demo": in mã và trả mã cho app tự điền. Chỉ dùng cho tài khoản thử nội bộ.
 //   - "zalo", "sms": chỗ gắn dịch vụ thật (Zalo ZNS, SMS). Chưa cấu hình thì báo lỗi, không âm thầm bỏ qua.
@@ -85,6 +86,8 @@ export async function sendOtp(phone, purpose, now = Date.now()) {
   const code = fixedTestCode() || String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   const provider = otpProvider();
   const demo = provider === "demo";
+  // Chưa có dịch vụ gửi tin thật ("log"/"demo"): trả mã về app để hiện như tin nhắn giả lập.
+  const showCode = demo || provider === "log";
   const rec = {
     demo,
     codeHash: sha256(`${id}:${code}`),
@@ -103,7 +106,7 @@ export async function sendOtp(phone, purpose, now = Date.now()) {
   }
   const found = await store.update("otp", id, (x) => Object.assign(x, rec));
   if (!found) await store.add("otp", { id, createdAt: new Date(now).toISOString(), ...rec }).catch(() => store.update("otp", id, (x) => Object.assign(x, rec)));
-  return { resendIn: RESEND_MS / 1000, expiresIn: OTP_TTL_MS / 1000, ...(demo ? { demoCode: code } : {}) };
+  return { resendIn: RESEND_MS / 1000, expiresIn: OTP_TTL_MS / 1000, ...(showCode ? { demoCode: code } : {}) };
 }
 
 /**
