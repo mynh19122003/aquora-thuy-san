@@ -89,3 +89,21 @@ màu nước" bên dưới.
 2. Đường dẫn các ảnh chụp mới.
 3. Nguồn và giấy phép của ảnh tôm mới, dung lượng các ảnh đã đổi.
 4. Việc nào chưa làm được và vì sao.
+
+## Bổ sung mục 1: người dùng đã quyết (08/12/2026)
+
+Được dùng ảnh **CC BY 4.0 hoặc CC BY-SA**, có ghi công. Phần "không bắt buộc ghi công" ở mục 1 bỏ đi, các yêu cầu khác của
+mục 1 giữ nguyên (ảnh màu, cận cảnh, không mũi tên, cắt khung 2,6–3:1).
+
+- **Chọn ảnh:** chọn ảnh đẹp và rõ dấu hiệu bệnh nhất trong 2 nguồn Codex đã tìm (Wikimedia, tác giả Herman Gunawan,
+  CC BY-SA 3.0; bộ dữ liệu ShrimpDiseaseImageBD trên Mendeley, CC BY 4.0) hoặc nguồn CC BY khác. Nếu hai ảnh đẹp ngang
+  nhau thì ưu tiên CC BY 4.0, vì CC BY-SA buộc bản ảnh đã cắt cũng phải theo BY-SA.
+- **Ghi công ngay trong app:** đặt một dòng chữ nhỏ ngay dưới `WaveHero` ở màn Chẩn đoán, vd "Ảnh: <tác giả>, <giấy
+  phép>".
+  - Dùng `AppType.caption`, màu `AppColors.muted`, căn phải.
+  - Chữ đạt tương phản ≥ 4,5:1.
+  - Chỉ hiện khi đang dùng ảnh này. Khi máy chủ có bộ ảnh `galleries['diagnose']` thì không hiện.
+- **Ghi nguồn:** `NGUON-ANH.md` ghi đủ tác giả, link ảnh gốc, link giấy phép, và ghi rõ "đã cắt khung".
+  - Ảnh BY-SA thì ghi thêm: bản đã cắt cũng theo CC BY-SA.
+- **Đặt lại tên:** `semanticLabel` mô tả đúng ảnh mới.
+- **Kiểm tra lại:** `flutter analyze`, `flutter test`, xuất lại ảnh chụp màn Chẩn đoán (390 dp, và 360 dp chữ 130%).
