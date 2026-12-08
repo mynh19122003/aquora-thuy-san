@@ -5,141 +5,579 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Văn phòng AI — Tôm Cá Khoẻ</title>
 <style>
-  :root { --ink:#0F2E3D; --muted:#5B717B; --brand:#0B6E6B; --line:#E3ECEE; --floor:#EAF2F1; --wall:#D8ECEA; }
-  * { box-sizing: border-box; }
-  body { margin:0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink);
-    background: linear-gradient(180deg, #E4F3F6, #F2F8F9); min-height:100vh; }
+  :root {
+    --ink:#15333f; --muted:#455c65; --brand:#075e59; --line:#d7e4e8;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; color:var(--ink); background:#eff6f6;
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
   header { display:flex; align-items:center; gap:14px; padding:18px 24px; flex-wrap:wrap; }
   header h1 { margin:0; font-size:1.35rem; }
-  header .task { flex:1; min-width:240px; color:var(--muted); font-size:.9rem; }
-  header .task b { color:var(--ink); }
-  .pill { font-size:.78rem; font-weight:600; padding:4px 10px; border-radius:999px; background:#fff; border:1px solid var(--line); }
+  .task { flex:1 1 240px; min-width:0; color:var(--muted); font-size:.9rem; overflow-wrap:anywhere; }
+  .task b { color:var(--ink); }
+  .pill { font-size:.78rem; font-weight:650; padding:4px 10px; border-radius:999px; background:#fff; border:1px solid var(--line); }
+  #clock { font-variant-numeric:tabular-nums; }
 
-  .room { position:relative; margin:0 24px 24px; border-radius:24px; overflow:hidden;
-    background: linear-gradient(180deg, var(--wall) 0 38%, #C7E3DF 38% 39%, var(--floor) 39%);
-    box-shadow: 0 8px 24px rgba(14,80,90,.10); padding: 28px 24px 30px; }
-  .window { position:absolute; top:18px; width:120px; height:70px; border-radius:10px; background:linear-gradient(180deg,#bfe6f5,#e8f7fb);
-    border:5px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+  .room {
+    --wall:#d8ece7; --floor:#eaf2ee; --seam:#b9d3cd; --sky:#a7daf3; --horizon:#f0fbfa; --sun:#fff4c2;
+    position:relative; isolation:isolate; overflow:hidden; margin:0 24px 24px; padding:0 24px 24px;
+    border:1px solid var(--line); border-radius:24px; box-shadow:0 8px 24px #0e505a16;
+    background:repeating-linear-gradient(0deg,transparent 0 33px,#496d6310 34px),var(--floor);
+  }
+  .room[data-period="afternoon"] {
+    --wall:#e6e7d8; --floor:#f1efe4; --seam:#d0cbbb; --sky:#eea286; --horizon:#ffe8b6; --sun:#fff2b1;
+  }
+  .room[data-period="night"] {
+    --wall:#627983; --floor:#aebfc1; --seam:#4c666f; --sky:#1e345b; --horizon:#496487; --sun:#f8f1d5;
+  }
+  .wall { position:absolute; inset:0 0 auto; height:145px; background:var(--wall); border-bottom:6px solid var(--seam); }
+  .commons { position:relative; height:248px; }
+  .sign {
+    position:absolute; top:18px; left:50%; transform:translateX(-50%); white-space:nowrap;
+    padding:5px 12px; border-radius:7px; color:var(--brand); background:#fff; font-weight:750; font-size:.9rem;
+  }
+  .window {
+    position:absolute; top:22px; left:22%; width:140px; height:82px; overflow:hidden;
+    border:5px solid #fff; border-radius:10px 10px 4px 4px; background:linear-gradient(var(--sky),var(--horizon));
+    box-shadow:0 4px 0 #61838170;
+  }
+  .window::before { content:""; position:absolute; top:10px; right:20px; width:21px; height:21px; border-radius:50%; background:var(--sun); }
   .window::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent 48%,#fff 48% 52%,transparent 52%); }
-  .w1 { left:6%; } .w2 { right:6%; }
-  .plant { position:absolute; bottom:22px; width:34px; height:54px; }
-  .plant::before { content:""; position:absolute; bottom:0; left:5px; width:24px; height:20px; background:#b9785a; border-radius:4px 4px 8px 8px; }
-  .plant::after { content:""; position:absolute; bottom:16px; left:0; width:34px; height:40px; background:radial-gradient(circle at 30% 60%,#2f9e6b 30%,transparent 31%),radial-gradient(circle at 70% 50%,#3bb37b 30%,transparent 31%),radial-gradient(circle at 50% 25%,#279160 32%,transparent 33%); }
-  .p1 { left:12px; } .p2 { right:12px; }
-  .sign { text-align:center; position:relative; z-index:1; margin:0 auto 18px; width:max-content; background:#fff; padding:6px 16px; border-radius:10px;
-    font-weight:700; color:var(--brand); box-shadow:0 2px 6px rgba(0,0,0,.06); font-size:.95rem; }
+  [data-period="afternoon"] .window::before { top:32px; }
+  [data-period="night"] .window::before { border-radius:50%; background:none; box-shadow:6px 3px 0 var(--sun); }
+  .wall-clock {
+    position:absolute; top:24px; right:16%; width:58px; height:58px; border:4px solid #315d61;
+    border-radius:50%; background:#fffcf1; box-shadow:0 3px 0 #315d6133;
+  }
+  .wall-clock::after { content:""; position:absolute; left:50%; top:50%; width:6px; height:6px; transform:translate(-50%,-50%); border-radius:50%; background:#315d61; }
+  .hand { position:absolute; bottom:50%; left:calc(50% - 1px); width:2px; border-radius:2px; background:#315d61; transform-origin:bottom; }
+  .hour { height:13px; width:3px; } .minute { height:20px; }
+  .clock-mark { position:absolute; left:calc(50% - 1px); top:3px; width:2px; height:4px; background:#315d61; }
+  .clock-mark:nth-of-type(2) { top:auto; bottom:3px; }
 
-  .desks { position:relative; z-index:1; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px; margin-top:70px; align-items:end; }
-  .desk { position:relative; display:flex; flex-direction:column; align-items:center; }
+  .coffee-station { position:absolute; top:88px; left:2%; width:75px; height:79px; }
+  .coffee-station::before {
+    content:""; position:absolute; inset:40px 0 0; border-top:6px solid #8a5b46; border-radius:4px;
+    background:linear-gradient(90deg,#92634d 8px,#bb9070 8px calc(100% - 8px),#92634d calc(100% - 8px));
+  }
+  .machine { position:absolute; inset:0 9px auto; height:41px; border-radius:7px 7px 3px 3px; background:#416169; }
+  .machine::before { content:""; position:absolute; left:7px; top:13px; width:28px; height:23px; border-radius:3px; background:#1a333b; }
+  .machine::after { content:""; position:absolute; right:7px; top:11px; width:6px; height:6px; border-radius:50%; background:#a2e7ba; box-shadow:0 11px 0 #9eb7bf; }
+  .machine .cup { left:15px; bottom:6px; color:#fff4d3; width:11px; height:9px; }
+  .meeting-table {
+    position:absolute; z-index:3; top:191px; left:50%; width:104px; height:22px; transform:translateX(-50%);
+    border-radius:50%; background:#a67559; box-shadow:0 5px 0 #81563f; pointer-events:none;
+  }
+  .meeting-table::before { content:""; position:absolute; top:24px; left:calc(50% - 5px); width:10px; height:16px; border-radius:0 0 4px 4px; background:#81563f; }
+  .plant { position:absolute; top:99px; right:3%; width:57px; height:77px; z-index:3; pointer-events:none; }
+  .plant::before { content:""; position:absolute; bottom:0; left:11px; width:35px; height:27px; border-radius:4px 4px 10px 10px; background:#a96d51; border-top:6px solid #bd8260; }
+  .plant::after {
+    content:""; position:absolute; inset:0 0 22px;
+    background:radial-gradient(ellipse at 50% 79%,#277554 10%,transparent 11%),radial-gradient(ellipse at 29% 52%,#3c936b 22%,transparent 23%),
+      radial-gradient(ellipse at 73% 49%,#428c5c 22%,transparent 23%),radial-gradient(ellipse at 50% 23%,#277554 22%,transparent 23%);
+  }
+  .spot { position:absolute; width:0; height:0; }
+  #coffee { top:98px; left:calc(2% + 101px); }
+  #water { top:102px; right:calc(3% + 81px); }
+  #look { top:76px; left:calc(22% + 70px); }
+  #chat-left { top:101px; left:calc(50% - 65px); }
+  #chat-right { top:101px; left:calc(50% + 65px); }
 
-  .bubble { position:relative; width:100%; min-height:86px; background:#fff; border-radius:16px; padding:10px 12px; font-size:.85rem;
-    box-shadow:0 4px 14px rgba(14,80,90,.10); margin-bottom:16px; color:var(--ink); word-break:break-word; }
-  .bubble .text { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
-  .bubble::after { content:""; position:absolute; bottom:-9px; left:50%; transform:translateX(-50%); border:9px solid transparent; border-top-color:#fff; border-bottom:0; }
-  .bubble .meta { display:block; color:var(--muted); font-size:.72rem; margin-top:4px; }
-
+  .desks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:24px 18px; }
+  .desk { min-width:0; display:flex; flex-direction:column; align-items:center; }
   .scene { position:relative; width:min(190px,100%); height:150px; }
-  /* người */
-  .person { position:absolute; left:50%; bottom:58px; transform:translateX(-50%); width:70px; height:86px; }
-  .head { position:absolute; left:15px; top:0; width:40px; height:40px; border-radius:50%; background:#F3C9A5; }
-  .hair { position:absolute; left:13px; top:-3px; width:44px; height:22px; border-radius:22px 22px 6px 6px; }
-  .body { position:absolute; left:5px; top:36px; width:60px; height:50px; border-radius:22px 22px 8px 8px; }
+  .avatar {
+    position:absolute; z-index:2; top:6px; left:calc(50% - 35px); width:70px; height:86px; pointer-events:none;
+  }
+  .avatar[data-away] { z-index:4; }
+  .person { position:relative; width:100%; height:100%; transform-origin:50% 78%; }
+  .head { position:absolute; left:15px; top:0; width:40px; height:40px; border-radius:50%; background:#f3c9a5; }
+  .hair { position:absolute; left:13px; top:-3px; width:44px; height:22px; border-radius:22px 22px 6px 6px; background:var(--hair); }
+  .body { position:absolute; left:5px; top:36px; width:60px; height:50px; border-radius:22px 22px 8px 8px; background:var(--shirt); }
+  .arm { position:absolute; z-index:1; top:43px; width:12px; height:29px; border-radius:8px; background:#f3c9a5; transform-origin:50% 6px; }
+  .arm.l { left:6px; transform:rotate(-19deg); } .arm.r { right:6px; transform:rotate(19deg); }
+  .foot { display:none; position:absolute; bottom:-12px; width:15px; height:20px; border-radius:4px; background:#34434e; }
+  .foot.l { left:20px; } .foot.r { right:20px; }
+  [data-away] .foot { display:block; }
   .eye { position:absolute; top:18px; width:5px; height:5px; border-radius:50%; background:#2b2b2b; }
   .eye.l { left:26px; } .eye.r { left:39px; }
-  .busy .eye { animation: blink 3.5s infinite; }
-  .idle .eye { height:2px; top:21px; border-radius:2px; }
-  .zz { position:absolute; right:-6px; top:-14px; font-weight:800; color:var(--muted); opacity:0; }
-  .idle .zz { animation: zz 2.4s infinite; }
-  /* bàn + máy tính */
-  .table { position:absolute; bottom:28px; left:0; right:0; height:16px; background:#A9785A; border-radius:6px; box-shadow:0 4px 0 #8c6047; }
+  [data-pose="sleep"] .eye, [data-pose="stretch"] .eye { top:22px; height:2px; }
+  [data-pose="look"] .eye { transform:translateX(-5px); }
+  [data-pose="stretch"] .person { transform:translateY(-13px); animation:stand .65s ease-out both; }
+  [data-pose="stretch"] .arm.l { transform:rotate(151deg); }
+  [data-pose="stretch"] .arm.r { transform:rotate(-151deg); }
+  [data-pose="sleep"] .person { transform:translateY(6px) rotate(-7deg); }
+  [data-pose="walking"] .person { animation:step .32s infinite alternate ease-in-out; }
+  [data-pose="walking"] .foot { animation:step .32s infinite alternate-reverse ease-in-out; }
+  [data-pose="walking"] .foot.r { animation-direction:alternate; }
+  [data-pose="work"] .person { animation:bob .6s infinite alternate; }
+  [data-pose="work"] .eye { animation:blink 3.5s infinite; }
+  .claude { --hair:#b95132; --shirt:#d97757; }
+  .codex { --hair:#1f1f1f; --shirt:#2a2a2a; }
+  .agy { --hair:#3b6fd8; --shirt:linear-gradient(135deg,#4285f4,#9b72cb,#d96570); }
+  .agy2 { --hair:#1a73e8; --shirt:linear-gradient(135deg,#34a853,#4285f4); }
+  .agy2 .hair { border-radius:22px 22px 14px 6px; }
+
+  .zz,.chat,.held-cup,.watering-can,.look-mark { display:none; position:absolute; z-index:2; }
+  .zz,.chat,.look-mark {
+    top:-23px; right:-16px; border-radius:10px; padding:1px 7px; color:var(--ink);
+    background:#fff; font-weight:750; font-size:.8rem;
+  }
+  [data-pose="sleep"] .zz { display:block; animation:drift 2.6s ease-out infinite; }
+  [data-pose="chat"] .chat, [data-pose="look"] .look-mark { display:block; }
+  [data-pose="coffee"] .held-cup, [data-carrying] .held-cup { display:block; right:-4px; top:53px; color:#fff4d3; }
+  [data-pose="coffee"]:not([data-away]) .held-cup { top:27px; right:-8px; }
+  [data-pose="water"] .watering-can { display:block; top:59px; right:-11px; }
+  .watering-can {
+    width:19px; height:13px; border-radius:3px 3px 6px 6px; background:#237274; transform:rotate(17deg);
+  }
+  .watering-can::before { content:""; position:absolute; left:-6px; top:1px; width:9px; height:8px; border:2px solid #237274; border-radius:50%; }
+  .watering-can::after { content:""; position:absolute; left:14px; top:1px; width:13px; height:4px; background:#237274; transform:rotate(-26deg); }
+  .drops {
+    position:absolute; left:26px; top:5px; width:3px; height:5px; border-radius:50%; background:#1a667f;
+    box-shadow:5px 3px 0 #1a667f,8px 0 0 #1a667f; animation:pour .85s ease-in infinite;
+  }
+  [data-pose="water"]:not([data-away]) .watering-can { top:31px; }
+
+  .chair { position:absolute; bottom:22px; left:calc(50% - 33px); width:66px; height:62px; border-radius:12px; background:#70978f; }
+  .table { position:absolute; z-index:3; bottom:28px; inset-inline:0; height:16px; border-radius:6px; background:#a9785a; box-shadow:0 4px 0 #8c6047; }
   .leg { position:absolute; bottom:0; width:10px; height:30px; background:#8c6047; border-radius:3px; }
   .leg.l { left:18px; } .leg.r { right:18px; }
-  .monitor { position:absolute; bottom:44px; left:50%; transform:translateX(-50%); width:86px; height:56px; background:#23313a; border-radius:8px; padding:5px; z-index:2; }
+  .monitor { position:absolute; z-index:3; bottom:44px; left:calc(50% - 43px); width:86px; height:56px; background:#23313a; border-radius:8px; padding:5px; }
   .monitor::after { content:""; position:absolute; bottom:-10px; left:37px; width:12px; height:10px; background:#23313a; }
+  .agy .monitor::before, .agy2 .monitor::before { position:absolute; right:-19px; bottom:-6px; font-size:17px; }
+  .agy .monitor::before { content:"📱"; } .agy2 .monitor::before { content:"🔎"; }
   .screen { width:100%; height:100%; border-radius:4px; background:#0d1b22; overflow:hidden; position:relative; }
-  .busy .screen { background:#0f2a2a; }
-  .code { position:absolute; left:6px; right:6px; height:3px; border-radius:2px; background:#2fd3b5; opacity:.8; }
-  .busy .code { animation: type 1.2s infinite; }
-  .idle .code { opacity:.15; }
-  .code:nth-child(1){top:6px;width:60%} .code:nth-child(2){top:13px;width:80%;animation-delay:.2s}
-  .code:nth-child(3){top:20px;width:45%;animation-delay:.4s} .code:nth-child(4){top:27px;width:70%;animation-delay:.6s}
-  .code:nth-child(5){top:34px;width:55%;animation-delay:.8s}
-  .person { z-index:1; } .person.front { bottom:58px; }
-  .busy .person { animation: bob .6s infinite alternate; }
+  .code { position:absolute; left:6px; height:3px; border-radius:2px; background:#2fd3b5; opacity:.15; transform-origin:left; }
+  .desk[data-typing] .screen { background:#0f2a2a; }
+  .desk[data-typing] .code { opacity:.8; animation:type 1.2s var(--delay,0s) infinite; }
+  .code:nth-child(1) { top:6px; width:60%; }
+  .code:nth-child(2) { top:13px; width:80%; --delay:.2s; }
+  .code:nth-child(3) { top:20px; width:45%; --delay:.4s; }
+  .code:nth-child(4) { top:27px; width:70%; --delay:.6s; }
+  .code:nth-child(5) { top:34px; width:55%; --delay:.8s; }
+  .cup { position:absolute; width:16px; height:12px; border-radius:2px 2px 5px 5px; background:currentColor; box-shadow:0 1px 2px #20343f50; }
+  .cup::after { content:""; position:absolute; right:-5px; top:2px; width:7px; height:7px; border:2px solid currentColor; border-radius:50%; }
+  .desk-cup { display:none; z-index:3; bottom:44px; left:17px; color:#fff4d3; }
+  .busy .desk-cup { display:block; }
+  .steam { position:absolute; left:4px; bottom:11px; width:5px; height:11px; border-left:2px solid #43636b; border-radius:50%; opacity:.55; animation:steam 2.1s infinite ease-out; }
+  .lamp { position:absolute; z-index:3; right:4px; bottom:43px; width:18px; height:43px; border-right:3px solid #41575c; border-bottom:4px solid #41575c; border-radius:3px; }
+  .lamp::before { content:""; position:absolute; right:-7px; top:-4px; width:26px; height:12px; border-radius:12px 12px 2px 2px; background:#55716f; }
+  [data-period="night"] .lamp::before { background:#fff0ad; box-shadow:0 8px 19px 6px #ffdd82a0; }
+  .log-mark {
+    position:absolute; z-index:5; top:20px; left:calc(50% + 28px); opacity:0; padding:0 6px; border-radius:4px;
+    background:#f7fff8; color:#155735; font-size:.85rem; font-weight:800;
+  }
+  .desk[data-log-flash] .log-mark { animation:drift 1.35s ease-out both; }
 
-  .nameplate { margin-top:10px; text-align:center; }
+  .nameplate { position:relative; z-index:5; margin-top:8px; min-height:72px; text-align:center; }
   .nameplate b { display:block; font-size:1.05rem; }
-  .nameplate span { color:var(--muted); font-size:.8rem; }
-  .status { display:inline-flex; align-items:center; gap:6px; margin-top:6px; font-size:.78rem; font-weight:700; padding:3px 10px; border-radius:999px; }
+  .nameplate .role { color:var(--ink); font-size:.8rem; }
+  .status { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:3px 10px; border-radius:999px; font-size:.78rem; font-weight:750; background:#f3f6f6; color:#445b63; }
   .status i { width:8px; height:8px; border-radius:50%; background:currentColor; }
-  .on .status { background:#E3F5E8; color:#157F3D; } .on .status i { animation: pulse 1.2s infinite; }
-  .off .status { background:#EEF2F3; color:#5B717B; }
+  .busy .status { background:#e3f5e8; color:#126033; }
+  .bubble {
+    position:relative; z-index:5; width:100%; height:114px; margin-top:14px; padding:10px 12px;
+    border-radius:12px; background:#fff; box-shadow:0 3px 10px #0e505a14; font-size:.85rem; overflow-wrap:anywhere;
+  }
+  .bubble::before { content:""; position:absolute; top:-7px; left:calc(50% - 7px); border:7px solid transparent; border-top:0; border-bottom-color:#fff; }
+  .bubble .text,.bubble .meta { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; }
+  .bubble .text { -webkit-line-clamp:3; }
+  .bubble .meta { -webkit-line-clamp:2; color:var(--muted); font-size:.76rem; margin-top:4px; }
+  footer { margin:0 24px 24px; color:var(--muted); font-size:.8rem; }
 
-  /* màu từng bạn */
-  .claude .hair { background:#C15F3C; } .claude .body { background:#D97757; }
-  .codex .hair { background:#1f1f1f; } .codex .body { background:#2a2a2a; }
-  .agy .hair, .agy2 .hair { background:#3b6fd8; } .agy2 .hair { background:#1a73e8; border-radius:22px 22px 14px 6px; }
-  .agy2 .body { background:linear-gradient(135deg,#34A853,#4285F4); }
-  .agy .monitor::before { content:"📱"; position:absolute; right:-18px; bottom:-6px; font-size:18px; }
-  .agy2 .monitor::before { content:"🔎"; position:absolute; right:-18px; bottom:-6px; font-size:18px; } .agy .body { background:linear-gradient(135deg,#4285F4,#9B72CB,#D96570); }
-
-  footer { margin:0 24px 24px; color:var(--muted); font-size:.8rem; display:flex; gap:16px; flex-wrap:wrap; }
-
-  @keyframes type { 0%{transform:scaleX(.3);transform-origin:left} 100%{transform:scaleX(1);transform-origin:left} }
-  @keyframes bob { from{transform:translate(-50%,0)} to{transform:translate(-50%,-3px)} }
+  @keyframes type { from{transform:scaleX(.3)} to{transform:scaleX(1)} }
+  @keyframes bob { to{transform:translateY(-3px)} }
   @keyframes blink { 0%,92%,100%{transform:scaleY(1)} 95%{transform:scaleY(.1)} }
-  @keyframes zz { 0%{opacity:0;transform:translate(0,0)} 40%{opacity:1} 100%{opacity:0;transform:translate(10px,-16px)} }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
-  @media (prefers-reduced-motion: reduce) { * { animation:none !important; } }
-  @media (max-width: 1000px) { .desks { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  @media (max-width: 560px) { .desks { grid-template-columns:1fr; } .room { margin:0 10px 16px; } header { padding:14px; } }
+  @keyframes stand { from{transform:translateY(0) scale(.98)} to{transform:translateY(-13px)} }
+  @keyframes step { to{transform:translateY(-4px)} }
+  @keyframes drift { 0%{opacity:0} 20%{opacity:1} 100%{opacity:0;transform:translate(8px,-21px)} }
+  @keyframes steam { from{opacity:0;transform:translateY(1px)} 35%{opacity:.65} to{opacity:0;transform:translate(3px,-8px)} }
+  @keyframes pour { to{opacity:0;transform:translate(4px,12px)} }
+  [data-paused] *,[data-paused] *::before,[data-paused] *::after { animation-play-state:paused !important; }
+
+  @media (width < 1000px) { .desks { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (560px <= width < 800px) {
+    .commons { height:258px; }
+    .meeting-table { top:211px; }
+    #look { top:39px; }
+    #chat-left,#chat-right { top:122px; }
+  }
+  @media (width < 560px) {
+    header { padding:14px; column-gap:8px; }
+    .task { flex-basis:100%; }
+    .room { margin:0 10px 16px; padding:0 12px 18px; }
+    .desks { grid-template-columns:1fr; }
+    .commons { height:196px; }
+    .wall { height:125px; }
+    .window { top:55px; left:27%; width:100px; height:62px; }
+    .wall-clock { top:57px; right:4%; width:47px; height:47px; }
+    .minute { height:15px; }
+    .coffee-station { left:0; transform:scale(.8); transform-origin:left top; }
+    .plant { top:90px; right:1%; transform:scale(.85); }
+    .meeting-table { top:149px; }
+    .bubble { height:auto; min-height:88px; }
+    [data-pose="stretch"] .person { animation:none; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { animation:none !important; }
+    .avatar { transform:none !important; }
+    .desk[data-log-flash] .log-mark { opacity:1; }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>🏢 Văn phòng AI</h1>
   <div class="task" id="task">Đang tải…</div>
-  <span class="pill" id="changed"></span>
-  <span class="pill" id="clock"></span>
+  <span class="pill" id="changed" hidden></span>
+  <time class="pill" id="clock"></time>
 </header>
-<div class="room">
-  <div class="window w1"></div><div class="window w2"></div>
-  <div class="plant p1"></div><div class="plant p2"></div>
-  <div class="sign">Dự án Tôm Cá Khoẻ</div>
+<main class="room">
+  <div class="wall" aria-hidden="true"></div>
+  <div class="commons">
+    <div class="sign">Dự án Tôm Cá Khoẻ</div>
+    <div class="window" aria-hidden="true"></div>
+    <div class="wall-clock" aria-hidden="true">
+      <i class="clock-mark"></i><i class="clock-mark"></i><i class="hand hour"></i><i class="hand minute"></i>
+    </div>
+    <div class="coffee-station" aria-hidden="true"><div class="machine"><i class="cup"></i></div></div>
+    <div class="plant" aria-hidden="true"></div>
+    <div class="meeting-table" aria-hidden="true"></div>
+    <div class="spot" id="coffee" aria-hidden="true"></div><div class="spot" id="water" aria-hidden="true"></div>
+    <div class="spot" id="look" aria-hidden="true"></div>
+    <div class="spot" id="chat-left" aria-hidden="true"></div><div class="spot" id="chat-right" aria-hidden="true"></div>
+  </div>
   <div class="desks" id="desks"></div>
-</div>
+</main>
 <footer>
-  <span>Trạng thái thật lấy từ tiến trình đang chạy và nhật ký trong <code>.phoi-hop/</code>, tự cập nhật 3 giây một lần.</span>
+  Trạng thái thật lấy từ tiến trình đang chạy và nhật ký trong <code>.phoi-hop/</code>, tự cập nhật 3 giây một lần khi tab hiển thị.
 </footer>
-<script>
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const ago = (s) => s == null ? "" : s < 60 ? `${s} giây trước` : s < 3600 ? `${Math.round(s / 60)} phút trước` : `${Math.round(s / 3600)} giờ trước`;
-  function desk(d) {
-    const live = d.busy ? "on busy" : "off idle";
-    const extra = [d.mode, d.runFor && `chạy ${d.runFor}`, ago(d.since)].filter(Boolean).join(" · ");
-    return `<div class="desk ${d.id} ${live}">
-      <div class="bubble"><span class="text">${esc(d.say)}</span><span class="meta">${esc(extra)}${d.report ? ` · báo cáo: ${esc(d.report)}` : ""}</span></div>
-      <div class="scene">
-        <div class="person"><div class="hair"></div><div class="head"></div><i class="eye l"></i><i class="eye r"></i><div class="body"></div><span class="zz">z z</span></div>
-        <div class="monitor"><div class="screen"><i class="code"></i><i class="code"></i><i class="code"></i><i class="code"></i><i class="code"></i></div></div>
-        <div class="table"></div><div class="leg l"></div><div class="leg r"></div>
+<template id="desk-template">
+  <section class="desk">
+    <div class="scene" aria-hidden="true">
+      <div class="chair"></div>
+      <div class="avatar" data-pose="ready">
+        <div class="person">
+          <i class="foot l"></i><i class="foot r"></i><i class="body"></i>
+          <i class="head"></i><i class="hair"></i><i class="eye l"></i><i class="eye r"></i>
+          <i class="arm l"></i><i class="arm r"></i>
+          <span class="zz">z z</span><span class="chat"></span><span class="look-mark">Nhìn ra cửa sổ</span>
+          <i class="held-cup cup"><i class="steam"></i></i>
+          <i class="watering-can"><i class="drops"></i></i>
+        </div>
       </div>
-      <div class="nameplate"><b>${esc(d.name)}</b><span>${esc(d.role)}</span><br>
-        <span class="status"><i></i>${d.busy ? "Đang làm việc" : "Đang rảnh"}</span></div>
-    </div>`;
+      <div class="table"></div><div class="leg l"></div><div class="leg r"></div>
+      <div class="monitor"><div class="screen"><i class="code"></i><i class="code"></i><i class="code"></i><i class="code"></i><i class="code"></i></div></div>
+      <i class="desk-cup cup"><i class="steam"></i></i><i class="lamp"></i><i class="log-mark"></i>
+    </div>
+    <div class="nameplate"><b></b><span class="role"></span><br><span class="status"><i aria-hidden="true"></i><span></span></span></div>
+    <div class="bubble"><span class="text"></span><span class="meta"></span></div>
+  </section>
+</template>
+<script>
+  const room = document.querySelector(".room");
+  const deskList = document.querySelector("#desks");
+  const template = document.querySelector("#desk-template");
+  const task = document.querySelector("#task");
+  const changed = document.querySelector("#changed");
+  const clock = document.querySelector("#clock");
+  const hourHand = document.querySelector(".hour");
+  const minuteHand = document.querySelector(".minute");
+  const stationary = matchMedia("(prefers-reduced-motion: reduce), (width < 560px)");
+  const desks = new Map();
+  const trips = ["coffee", "water", "look"];
+  const range = (min, max) => min + Math.random() * (max - min);
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+  const ago = (s) => s == null ? "" : s < 60 ? `${Math.max(0, s)} giây trước` :
+    s < 3600 ? `${Math.round(s / 60)} phút trước` : `${Math.round(s / 3600)} giờ trước`;
+
+  function setText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
   }
-  async function tick() {
-    try {
-      const s = await fetch("/api/state", { cache: "no-store" }).then((r) => r.json());
-      document.getElementById("desks").innerHTML = s.desks.map(desk).join("");
-      document.getElementById("task").innerHTML = s.task ? `Việc gần nhất: <b>${esc(s.task.title)}</b>` : "Chưa có việc nào.";
-      document.getElementById("changed").textContent = s.changed ? `${s.changed} tệp đang sửa, chưa commit` : "Không có tệp chưa commit";
-      document.getElementById("clock").textContent = new Date(s.now).toLocaleTimeString("vi-VN");
-    } catch {
-      document.getElementById("task").textContent = "Mất kết nối với máy chủ văn phòng.";
+
+  function createDesk(id) {
+    const element = template.content.firstElementChild.cloneNode(true);
+    element.classList.add(id);
+    const desk = { element };
+    for (const [key, selector] of Object.entries({
+      avatar: ".avatar", scene: ".scene", chat: ".chat", name: ".nameplate b", role: ".role",
+      status: ".status span", say: ".text", meta: ".meta", log: ".log-mark",
+    })) {
+      desk[key] = element.querySelector(selector);
+    }
+    deskList.append(element);
+    desks.set(id, desk);
+    return desk;
+  }
+
+  function setPose(desk, pose) {
+    desk.avatar.dataset.pose = pose;
+    desk.element.toggleAttribute("data-typing", pose === "work");
+  }
+
+  // Mỗi bàn có một bộ hẹn giờ cho hoạt động, giữ thời gian còn lại khi tab ẩn.
+  function armTimer(desk) {
+    desk.deadline = performance.now() + desk.remaining;
+    desk.timer = setTimeout(() => {
+      desk.timer = null;
+      const action = desk.action;
+      desk.action = null;
+      action();
+    }, desk.remaining);
+  }
+
+  function later(desk, delay, action) {
+    clearTimeout(desk.timer);
+    desk.timer = null;
+    desk.remaining = delay;
+    desk.action = action;
+    if (!document.hidden && action) armTimer(desk);
+  }
+
+  function destination(desk) {
+    if (stationary.matches || !desk.target) return [0, 0];
+    const seat = desk.scene.getBoundingClientRect();
+    const spot = document.getElementById(desk.target).getBoundingClientRect();
+    return [spot.left - (seat.left + seat.width / 2), spot.top - (seat.top + 6)];
+  }
+
+  const translate = ([x, y]) => `translate(${x}px,${y}px)`;
+
+  function move(desk, target, finish, fast = false) {
+    const avatar = desk.avatar;
+    const current = desk.motion ? getComputedStyle(avatar).transform : avatar.style.transform;
+    desk.motion?.cancel();
+    desk.motion = null;
+    desk.target = target;
+    const end = destination(desk);
+    avatar.style.transform = translate(end);
+
+    function arrive() {
+      desk.motion = null;
+      avatar.toggleAttribute("data-away", Boolean(desk.target) && !stationary.matches);
+      finish();
+    }
+
+    const from = current && current !== "none" ? new DOMMatrixReadOnly(current) : new DOMMatrixReadOnly();
+    const [x, y] = end;
+    const distance = Math.hypot(x - from.m41, y - from.m42);
+    if (stationary.matches || distance < 1) {
+      arrive();
+      return;
+    }
+    avatar.setAttribute("data-away", "");
+    setPose(desk, "walking");
+    const motion = avatar.animate([{ transform: current || "none" }, { transform: avatar.style.transform }], {
+      duration: Math.max(300, Math.min(fast ? 850 : 1550, distance * (fast ? 1.35 : 2.35))),
+      easing: "ease-in-out",
+    });
+    desk.motion = motion;
+    motion.onfinish = () => { if (desk.motion === motion) arrive(); };
+    if (document.hidden) motion.pause();
+  }
+
+  function queueActivity(desk, delay) {
+    later(desk, delay, () => chooseActivity(desk));
+  }
+
+  function returnToDesk(desk, pose, delay = 0) {
+    if (desk.avatar.dataset.pose === "coffee") desk.avatar.setAttribute("data-carrying", "");
+    move(desk, null, () => {
+      desk.avatar.removeAttribute("data-carrying");
+      desk.activity = null;
+      setPose(desk, pose);
+      if (!desk.busy) queueActivity(desk, delay);
+    }, desk.busy);
+  }
+
+  function endChat(pair, leaving) {
+    for (const desk of pair) {
+      desk.pair = null;
+      later(desk, 0, null);
+      if (desk !== leaving) returnToDesk(desk, "ready", range(12000, 18000));
     }
   }
-  tick(); setInterval(tick, 3000);
+
+  function startChat(desk, partner) {
+    const pair = [desk, partner];
+    let arrived = 0;
+    const symbols = ["…", "☕", "😄"];
+    pair.forEach((person, index) => {
+      person.pair = pair;
+      person.activity = "chat";
+      later(person, 0, null);
+      move(person, index ? "chat-right" : "chat-left", () => {
+        setText(person.chat, symbols[index]);
+        setPose(person, "chat");
+        if (++arrived !== pair.length) return;
+        later(desk, 4500, () => {
+          setText(desk.chat, symbols[1]);
+          setText(partner.chat, symbols[2]);
+          later(desk, range(3500, 6500), () => endChat(pair));
+        });
+      });
+    });
+  }
+
+  function chooseActivity(desk) {
+    const others = [...desks.values()].filter((other) => other !== desk && !other.busy);
+    const partner = others.some((other) => other.pair) ? null :
+      pick(others.filter((other) => !other.activity || ["stretch", "sleep"].includes(other.activity)));
+    const choices = ["stretch", "sleep", ...trips.filter((trip) => !others.some((other) => other.activity === trip))];
+    if (partner) choices.push("chat", "chat");
+    const alternatives = choices.filter((choice) => choice !== desk.previous);
+    const varied = alternatives.filter((choice) => !others.some((other) => other.activity === choice));
+    const activity = pick(varied.length ? varied : alternatives);
+    desk.previous = activity;
+    if (activity === "chat") {
+      partner.previous = activity;
+      startChat(desk, partner);
+      return;
+    }
+
+    desk.activity = activity;
+    const duration = range(20000, 40000);
+    if (!trips.includes(activity) || stationary.matches) {
+      setPose(desk, activity);
+      queueActivity(desk, duration);
+      return;
+    }
+    move(desk, activity, () => {
+      setPose(desk, activity);
+      const visit = range(10000, 16000);
+      later(desk, visit, () => returnToDesk(desk, "ready", Math.max(0, duration - visit - 3000)));
+    });
+  }
+
+  function updateStatus(desk, busy) {
+    const first = desk.busy === undefined;
+    if (desk.busy === busy) return;
+    desk.busy = busy;
+    desk.element.classList.toggle("busy", busy);
+    later(desk, 0, null);
+    if (busy) {
+      if (desk.pair) endChat(desk.pair, desk);
+      returnToDesk(desk, "work");
+    } else {
+      const rest = () => {
+        desk.avatar.removeAttribute("data-carrying");
+        desk.activity = first ? null : "break";
+        setPose(desk, first ? "ready" : "stretch");
+        queueActivity(desk, first ? range(300, 3800) : range(1700, 2400));
+      };
+      if (desk.motion) move(desk, null, rest);
+      else rest();
+    }
+  }
+
+  function updateDesk(data, now) {
+    const desk = desks.get(data.id) || createDesk(data.id);
+    const status = data.busy ? "Đang làm việc" : "Đang rảnh";
+    const meta = [data.runFor && `đã làm ${data.runFor}`, ago(data.since)].filter(Boolean).join(" · ");
+    const label = `${data.name}, ${status}`;
+    if (desk.element.getAttribute("aria-label") !== label) desk.element.setAttribute("aria-label", label);
+    setText(desk.name, data.name);
+    setText(desk.role, data.role);
+    setText(desk.status, status);
+    setText(desk.say, data.say ?? "");
+    setText(desk.meta, meta);
+    updateStatus(desk, data.busy);
+
+    if (!data.busy || data.since == null || data.since >= 5) return;
+    const logAt = now - data.since * 1000;
+    if (desk.logSay === data.say && desk.logReport === data.report && Math.abs(logAt - desk.logAt) < 1100) return;
+    desk.logSay = data.say;
+    desk.logReport = data.report;
+    desk.logAt = logAt;
+    setText(desk.log, pick(["✓", "▤"]));
+    desk.element.setAttribute("data-log-flash", "");
+    clearTimeout(desk.flashTimer);
+    desk.flashTimer = setTimeout(() => desk.element.removeAttribute("data-log-flash"), 1400);
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const hour = now.getHours();
+    const minute = now.getMinutes();
+    const period = hour < 6 || hour >= 18 ? "night" : hour < 12 ? "morning" : "afternoon";
+    if (room.dataset.period !== period) room.dataset.period = period;
+    setText(clock, now.toLocaleTimeString("vi-VN"));
+    const minuteRotation = `rotate(${minute * 6}deg)`;
+    if (minuteHand.style.transform !== minuteRotation) {
+      minuteHand.style.transform = minuteRotation;
+      hourHand.style.transform = `rotate(${hour * 30 + minute / 2}deg)`;
+    }
+  }
+
+  let pollTimer;
+  let polling = false;
+
+  async function tick() {
+    if (document.hidden || polling) return;
+    polling = true;
+    const started = performance.now();
+    updateClock();
+    try {
+      const response = await fetch("/api/state", { cache: "no-store" });
+      if (!response.ok) throw new Error("Không tải được trạng thái");
+      const state = await response.json();
+      if (document.hidden) return;
+      for (const data of state.desks) updateDesk(data, state.now);
+      if (state.task) {
+        if (!task.firstElementChild) task.replaceChildren("Việc gần nhất: ", document.createElement("b"));
+        setText(task.firstElementChild, state.task.title);
+      } else {
+        setText(task, "Chưa có việc nào.");
+      }
+      setText(changed, state.changed ? `${state.changed} tệp đang sửa, chưa commit` : "Không có tệp chưa commit");
+      changed.hidden = false;
+    } catch {
+      if (!document.hidden) setText(task, "Mất kết nối với máy chủ văn phòng.");
+    } finally {
+      polling = false;
+      if (!document.hidden) pollTimer = setTimeout(tick, Math.max(0, 3000 - (performance.now() - started)));
+    }
+  }
+
+  function positionAvatars() {
+    for (const desk of desks.values()) {
+      if (!desk.target && !desk.motion) continue;
+      desk.avatar.style.transform = translate(destination(desk));
+      desk.avatar.toggleAttribute("data-away", Boolean(desk.target) && !stationary.matches);
+      if (!document.hidden) desk.motion?.finish();
+    }
+  }
+
+  function onVisibilityChange() {
+    room.toggleAttribute("data-paused", document.hidden);
+    if (document.hidden) {
+      clearTimeout(pollTimer);
+      for (const desk of desks.values()) {
+        if (desk.timer != null) {
+          clearTimeout(desk.timer);
+          desk.timer = null;
+          desk.remaining = Math.max(0, desk.deadline - performance.now());
+        }
+        desk.motion?.pause();
+        clearTimeout(desk.flashTimer);
+        desk.element.removeAttribute("data-log-flash");
+      }
+    } else {
+      for (const desk of desks.values()) {
+        if (desk.action) armTimer(desk);
+        desk.motion?.play();
+      }
+      tick();
+    }
+  }
+
+  window.addEventListener("resize", positionAvatars);
+  stationary.addEventListener("change", positionAvatars);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  onVisibilityChange();
 </script>
 </body>
 </html>

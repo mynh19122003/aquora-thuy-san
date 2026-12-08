@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import os from "node:os";
+import crypto from "node:crypto";
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -59,6 +61,32 @@ async function processes() {
     research: find(/\bagy --print \[TIM-TAI-LIEU\]/, /zsh -c|perl -e/),
   };
 }
+
+/** Việc chính của một AI, do Claude ghi khi giao việc: .phoi-hop/viec-<id>.json {"viec": "...", "at": ms}. */
+const job = (id) => trySync(() => JSON.parse(fs.readFileSync(path.join(DIR, `viec-${id}.json`), "utf8")), null);
+
+/** Đoán bước đang làm từ đuôi nhật ký, nói bằng lời thường (không hiện lệnh, mã, đường dẫn). */
+const PHASES = [
+  [/web[ _]search|search_query|https?:\/\/|commons\.wikimedia|mendeley/i, "đang tìm trên mạng"],
+  [/apply_patch|\*\*\* (Begin|Update|Add) |write_file|replace_file/i, "đang sửa mã"],
+  [/flutter (test|analyze)|npm test|node --test|dart analyze/i, "đang chạy kiểm thử"],
+  [/screenshot|kieu_h_test|chup-man-hinh|view_image/i, "đang chụp và xem màn hình"],
+  [/simctl|emulator-|adb |may-ao/i, "đang chạy máy ảo"],
+  [/sed -n|rg -n|cat |read_file|git diff|git status/i, "đang đọc mã"],
+];
+function phase(file) {
+  const tail = trySync(() => fs.readFileSync(file, "utf8").slice(-12000), "");
+  let best = null;
+  for (const [re, label] of PHASES) {
+    const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+    let m, last = -1;
+    while ((m = g.exec(tail))) last = m.index;
+    if (last > (best?.at ?? -1)) best = { at: last, label };
+  }
+  return best?.label || "đang làm";
+}
+const sayBusy = (j, file, fallback) => `${j?.viec || fallback} · ${file ? phase(file) : "đang làm"}`;
+const sayIdle = (j, fallback) => (j?.viec ? `Vừa xong: ${j.viec}. Đang nghỉ.` : fallback);
 
 const elapsed = (ps) => (ps[0] ? ps[0].trim().split(/\s+/)[1] : "");
 
@@ -121,9 +149,7 @@ async function state() {
         busy: codexBusy,
         runFor: elapsed(ps.codexExec.length ? ps.codexExec : ps.codexTui),
         mode: ps.codexExec.length ? "tự chạy" : ps.codexTui.length ? "bạn đang mở" : "",
-        say: codexBusy
-          ? lastLineSync(codexLog?.file || "") || "Đang làm…"
-          : codexSummary?.line || "Rảnh, chờ Claude giao việc.",
+        say: codexBusy ? sayBusy(job("codex"), codexLog?.file, "Đang làm việc Claude giao") : sayIdle(job("codex"), "Rảnh, chờ Claude giao việc."),
         since: ago(codexBusy ? codexLog?.mtime : codexSummary?.mtime),
       },
       {
@@ -132,7 +158,7 @@ async function state() {
         role: "Kiểm thử · iOS · Android · báo lỗi",
         busy: agyBusy,
         runFor: elapsed(ps.agy),
-        say: agyBusy ? lastLineSync(agyLog?.file || "") || "Đang chạy kiểm thử…" : lastLineSync(agyLog?.file || "") || "Rảnh, chờ có bản để kiểm.",
+        say: agyBusy ? sayBusy(job("agy"), agyLog?.file, "Đang kiểm thử") : sayIdle(job("agy"), "Rảnh, chờ có bản để kiểm."),
         report: report?.name || null,
         since: ago(agyBusy ? agyLog?.mtime : report?.mtime ?? agyLog?.mtime),
       },
@@ -142,7 +168,7 @@ async function state() {
         role: "Tìm tài liệu · ảnh · giấy phép",
         busy: resBusy,
         runFor: elapsed(ps.research),
-        say: lastLineSync((resBusy ? resLog : resReport ?? resLog)?.file || "") || (resBusy ? "Đang tra cứu…" : "Rảnh, chờ việc tìm tài liệu."),
+        say: resBusy ? sayBusy(job("agy2"), resLog?.file, "Đang tìm tài liệu") : sayIdle(job("agy2"), "Rảnh, chờ việc tìm tài liệu."),
         report: resReport?.name || null,
         since: ago((resBusy ? resLog : resReport ?? resLog)?.mtime),
       },
@@ -152,17 +178,60 @@ async function state() {
 
 const PAGE = fs.readFileSync(path.join(ROOT, "scripts", "van-phong.html"), "utf8");
 
+// Xem qua mạng nội bộ: VAN_PHONG_LAN=1 node scripts/van-phong.js. Cần mã khoá (lưu .phoi-hop/van-phong-key, đã gitignore),
+// chỉ nhận máy trong mạng riêng (192.168.x, 10.x, 172.16–31.x). Mặc định chỉ nghe trên chính máy này.
+const LAN = process.env.VAN_PHONG_LAN === "1";
+const KEY_FILE = path.join(DIR, "van-phong-key");
+const KEY = LAN
+  ? trySync(() => fs.readFileSync(KEY_FILE, "utf8").trim(), "") ||
+    (() => {
+      const k = crypto.randomBytes(12).toString("hex");
+      fs.mkdirSync(DIR, { recursive: true });
+      fs.writeFileSync(KEY_FILE, k, { mode: 0o600 });
+      return k;
+    })()
+  : "";
+const privateIp = (ip) => {
+  const v = String(ip || "").replace(/^::ffff:/, "");
+  return v === "::1" || /^127\./.test(v) || /^10\./.test(v) || /^192\.168\./.test(v) || /^172\.(1[6-9]|2\d|3[01])\./.test(v) || /^f[cd]/i.test(v) || /^fe80:/i.test(v);
+};
+const sameKey = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+function allowed(req, res, url) {
+  if (!LAN) return true;
+  if (!privateIp(req.socket.remoteAddress)) {
+    res.writeHead(403).end();
+    return false;
+  }
+  const cookie = /(?:^|;\s*)vp=([0-9a-f]+)/.exec(req.headers.cookie || "")?.[1] || "";
+  if (cookie && sameKey(cookie, KEY)) return true;
+  const q = url.searchParams.get("key") || "";
+  if (q && sameKey(q, KEY)) {
+    res.writeHead(302, { "set-cookie": `vp=${KEY}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`, location: "/" });
+    res.end();
+    return false;
+  }
+  res.writeHead(401, { "content-type": "text/plain; charset=utf-8" }).end("Cần mở bằng đường link có mã khoá (in ra khi bật văn phòng).");
+  return false;
+}
+
 http
   .createServer(async (req, res) => {
-    if (req.url === "/api/state") {
+    const url = new URL(req.url, "http://x");
+    if (!allowed(req, res, url)) return;
+    if (url.pathname === "/api/state") {
       const s = await state();
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return res.end(JSON.stringify(s));
     }
-    if (req.url === "/" || req.url === "/index.html") {
+    if (url.pathname === "/" || url.pathname === "/index.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return res.end(PAGE);
     }
     res.writeHead(404).end();
   })
-  .listen(PORT, "127.0.0.1", () => console.log(`Văn phòng AI: http://127.0.0.1:${PORT}`));
+  .listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+    console.log(`Văn phòng AI: http://127.0.0.1:${PORT}`);
+    if (!LAN) return;
+    const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal);
+    for (const i of ips) console.log(`Trong mạng nhà (mở một lần trên điện thoại): http://${i.address}:${PORT}/?key=${KEY}`);
+  });

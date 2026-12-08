@@ -96,6 +96,13 @@ thời điểm. Antigravity 2 chạy song song thoải mái; Antigravity 1 chỉ
 `node scripts/van-phong.js` (hoặc preview "van-phong" trong `.claude/launch.json`), rồi mở http://127.0.0.1:3300.
 Trang đọc tiến trình `codex exec` / Codex đang mở / `agy --print`, và câu cuối trong nhật ký `.phoi-hop/`.
 
+**Mỗi lần giao việc**, Claude ghi việc chính của AI đó bằng câu đời thường (không lệnh, không đường dẫn) vào
+`.phoi-hop/viec-<codex|agy|agy2>.json`: `{"viec": "Tìm ảnh tôm bệnh màu có giấy phép", "at": <Date.now()>}`. Trang tự
+thêm bước đang làm đoán từ nhật ký (đang tìm trên mạng / sửa mã / chạy kiểm thử / chụp màn hình / chạy máy ảo).
+
+Xem qua mạng nhà (điện thoại cùng Wi-Fi): **người dùng tự chạy** `VAN_PHONG_LAN=1 node scripts/van-phong.js`. Lệnh in
+link có mã khoá (`.phoi-hop/van-phong-key`), chỉ nhận máy trong mạng riêng. Claude không tự bật chế độ này.
+
 Claude **ghi trạng thái của mình** vào `.phoi-hop/claude.json` mỗi khi đổi việc:
 `{"busy": true, "at": <Date.now()>, "say": "<đang làm gì, 1–2 câu>"}`. Khi xong việc và chờ người dùng, ghi `"busy": false`.
 Đặt tên nhật ký đúng mẫu `codex-<viec>.log`, `agy-<viec>.log`, `kiem-thu-<viec>.md` để trang đọc được.
