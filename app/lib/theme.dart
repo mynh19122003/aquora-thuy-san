@@ -99,6 +99,10 @@ class AppPhotos {
   static const farmerFeeding = 'assets/photos/cho-an.webp';
   static const sickShrimp = 'assets/photos/tom-benh.webp';
   static const pondWater = 'assets/photos/nuoc-ao.webp';
+  static const hemorrhagicFish = 'assets/photos/benh-xuat-huyet.webp';
+  static const pondWaterColors = 'assets/photos/mau-nuoc-ao.webp';
+  static const scatteringFeed = 'assets/photos/rai-cam.webp';
+  static const weighingFeed = 'assets/photos/can-cam.webp';
   static const pondLabel = 'Nhìn từ trên cao xuống các ao nuôi';
   static const fishLabel = 'Cá rô phi đang bơi';
   static const waterLabel = 'Gợn sóng trên mặt nước';
@@ -107,6 +111,10 @@ class AppPhotos {
   static const farmerFeedingLabel = 'Người nuôi rải cám cho cá trong lồng bè';
   static const sickShrimpLabel = 'Tôm trên nền xanh, có vùng đỏ gần mang và các đốm nhạt trên vỏ';
   static const pondWaterLabel = 'Mặt nước ao nuôi tôm có màu xanh xám';
+  static const hemorrhagicFishLabel = 'Cá rô phi nằm trong vợt, có đốm xuất huyết đỏ trên thân và vây';
+  static const pondWaterColorsLabel = 'Mặt nước ao xanh đọt chuối với một vùng bọt do quạt nước tạo ra';
+  static const scatteringFeedLabel = 'Người nuôi ghi chép bên ao tôm có dàn quạt nước';
+  static const weighingFeedLabel = 'Hai bàn tay vốc cám viên bên ao nuôi';
 }
 
 class Breakpoints {

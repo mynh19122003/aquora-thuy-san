@@ -27,3 +27,7 @@ app/build/symbols/
 
 # Báo cáo trung gian giữa Claude, Codex, Antigravity
 .phoi-hop/
+
+# Ảnh ứng viên tải về để chọn ảnh trang chủ
+/app/tool/phuong_an/photos/tai-ve/
+/app/tool/phuong_an/photos/khach-gui/
