@@ -1,6 +1,6 @@
 ---
 name: phoi-hop-ai
-description: Phân công 3 AI trong dự án Tôm Cá Khoẻ — Codex viết mã và tìm tài liệu, Claude Code giao việc và điều phối, Antigravity (agy) kiểm thử và báo lỗi về Claude; Claude phân tích, báo người dùng rồi giao tiếp. Dùng khi người dùng bảo "giao cho Codex", "để Codex làm", "nhờ agy/antigravity kiểm thử", "cho 3 AI làm việc với nhau", hoặc có việc mới cần làm theo quy trình này.
+description: Phân công các AI trong dự án Tôm Cá Khoẻ — Codex viết mã, Antigravity 2 nghiên cứu tối ưu app và giữ sẵn tài liệu, Claude Code giao việc và điều phối, Antigravity (agy) kiểm thử và báo lỗi về Claude; Claude phân tích, báo người dùng rồi giao tiếp. Dùng khi người dùng bảo "giao cho Codex", "để Codex làm", "nhờ agy/antigravity kiểm thử", "cho 3 AI làm việc với nhau", hoặc có việc mới cần làm theo quy trình này.
 ---
 
 # Phân công Claude Code + Codex + Antigravity
@@ -12,7 +12,7 @@ Người dùng chốt phân công ngày 08/12/2026 (thêm Antigravity 2 tìm tà
 | **Codex** (`codex exec`, hoặc Codex người dùng đang mở) | Thợ code | Viết/sửa mã theo file yêu cầu, dùng tài liệu Antigravity 2 đã tìm (tự tra cứu thêm khi cần gấp) | Không commit, không push, không tự đổi phạm vi |
 | **Claude Code** (phiên này) | Giao việc + điều phối | Viết yêu cầu (`docs/YEU-CAU-CODEX-*.md`), giao cho Codex, giao kiểm thử cho agy, phân tích lỗi, báo người dùng, commit/push khi đạt | Không tự viết phần việc lớn đã giao cho Codex |
 | **Antigravity 1** (`agy --print [KIEM-THU] …`) | Kiểm thử | Chạy analyze/test, chụp màn hình, thử theo tiêu chí trong file yêu cầu, rà diff; **test toàn app trên máy ảo iOS rồi Android** (hoặc điện thoại thật) theo `docs/YEU-CAU-KIEM-THU-THIET-BI.md`; **báo lỗi về Claude** | Không sửa mã; không bật iOS và Android cùng lúc; không chạy với máy chủ thật |
-| **Antigravity 2** (`agy --print [TIM-TAI-LIEU] …`) | Tìm tài liệu | Tra cứu tài liệu kỹ thuật, ảnh có giấy phép, kiểm tra giấy phép, so sánh phương án; ghi `.phoi-hop/tim-<viec>.md` (ảnh mẫu tải về để trong `.phoi-hop/tim-<viec>/`) | Không sửa mã, không chép gì vào `app/` hay `src/` |
+| **Antigravity 2** (`agy --print [TIM-TAI-LIEU] …`) | Nghiên cứu tối ưu app | Không chỉ tìm tài liệu theo việc được giao: chủ động rà app tìm cách tối ưu luồng người dùng, giao diện, tốc độ, khả năng dùng ngoài ao (nắng, tay ướt, mạng yếu), so sánh với app/chuẩn tốt; tra tài liệu kỹ thuật, ảnh có giấy phép. Luôn giữ sẵn kho đề xuất trong `docs/nghien-cuu/` để Codex có việc làm ngay | Không sửa mã, chỉ ghi vào `docs/nghien-cuu/` và `.phoi-hop/` |
 
 Cả hai đã đăng nhập sẵn (Codex bằng ChatGPT, agy bằng tài khoản Google). Máy không có `timeout`, dùng
 `perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian. Báo cáo trung gian để ở `.phoi-hop/` (đã gitignore).
@@ -86,6 +86,21 @@ cd /Users/mac/development/aquora && mkdir -p .phoi-hop/tim-<viec> && perl -e 'al
 ```
 
 Claude đọc báo cáo, kiểm lại giấy phép của nguồn được chọn, rồi đưa đường dẫn báo cáo vào file yêu cầu cho Codex.
+
+**Ghi dần, không đợi cuối:** `agy --print` chỉ in kết quả khi xong, nên lời nhắn phải bảo agy tự ghi file sau mỗi
+phát hiện, và giới hạn phạm vi đủ hẹp để xong trong 20 phút.
+
+### Kho nghiên cứu tối ưu (`docs/nghien-cuu/`)
+
+Antigravity 2 luôn giữ kho này đầy, kể cả khi không có việc giao:
+- `docs/nghien-cuu/DANH-SACH.md`: bảng đề xuất xếp theo ưu tiên. Mỗi dòng: tên, màn/luồng, lợi ích cho người nuôi,
+  công sức (S/M/L), trạng thái (`chờ duyệt` / `đã duyệt` / `đang làm` / `xong`), link file chi tiết.
+- `docs/nghien-cuu/<chu-de>.md`: mỗi đề xuất một file, gồm hiện trạng (file:dòng, ảnh chụp nếu có), vấn đề, đề xuất
+  cụ thể đủ để Codex làm, nguồn tham khảo, tiêu chí kiểm tra.
+- Chủ đề cần rà xoay vòng: luồng chính (chẩn đoán, tính lượng ăn, nước ao, cẩm nang, đăng nhập), số bước/chạm, chữ và
+  nút cho người lớn tuổi, ngoài nắng, mạng yếu/offline, tốc độ mở app và dung lượng ảnh, trợ năng, lỗi và trạng thái rỗng.
+- Khi Codex rảnh, Claude lấy đề xuất `đã duyệt` ưu tiên cao nhất, viết `docs/YEU-CAU-CODEX-<VIEC>.md` và giao.
+- Đề xuất đổi thiết kế lớn hoặc đổi phạm vi: Claude hỏi người dùng duyệt trước, rồi mới đổi sang `đã duyệt`.
 Lời nhắn kiểm thử cho Antigravity 1 bắt đầu bằng `[KIEM-THU]`.
 
 **Giới hạn số AI chạy cùng lúc (Mac Intel 8 GB):** tối đa 4 AI. Khi Antigravity 1 test trên máy ảo thì chạy **một mình** (các AI khác nghỉ hoặc chỉ tìm tài liệu). Chỉ **1** AI được chạy `flutter test` / build tại một
