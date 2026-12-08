@@ -2,7 +2,8 @@
 //
 //   app/tool/test-android.sh   # dùng máy chủ thử cổng 3200, AI demo, OTP cố định; xem hướng dẫn đầu script
 //   flutter test integration_test -d <thiết bị> \
-//     --dart-define=API_BASE=http://localhost:3000 --dart-define=ADMIN_KEY=<mật-khẩu-thử> --dart-define=OTP_CODE=246810
+//     --dart-define=API_BASE=http://localhost:3000 --dart-define=OTP_CODE=246810 \
+//     --dart-define=E2E_ADMIN_PHONE=<số-thử> --dart-define=E2E_ADMIN_PASSWORD=<mật-khẩu-thử>
 //
 // Các test chạy THEO THỨ TỰ và dùng chung dữ liệu lưu trên máy như người dùng thật.
 // KHÔNG chạy với máy chủ thật: có gửi chẩn đoán, yêu cầu chuyên gia, tạo tài khoản, nhập kết quả xét nghiệm.
@@ -14,6 +15,7 @@ import 'package:aquora_app/data/api_client.dart';
 import 'package:aquora_app/main.dart';
 import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
+import 'package:aquora_app/ui/expert.dart';
 import 'package:aquora_app/ui/history_screen.dart';
 import 'package:aquora_app/ui/home_screen.dart';
 import 'package:aquora_app/ui/nutrition_screen.dart';
@@ -27,7 +29,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const adminKey = String.fromEnvironment('ADMIN_KEY');
+const e2eAdminPhone = String.fromEnvironment('E2E_ADMIN_PHONE');
+const e2eAdminPassword = String.fromEnvironment('E2E_ADMIN_PASSWORD');
 // Mã OTP cố định máy chủ thử dùng (OTP_FIXED_CODE).
 const otpCode = String.fromEnvironment('OTP_CODE', defaultValue: '246810');
 
@@ -155,7 +158,13 @@ final diagnosePhone = find.widgetWithText(TextFormField, 'Số điện thoại *
 Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678', bool verifyDecline = false}) async {
   await goTab(t, 'Chẩn đoán');
   await toTop(t);
-  await tap(t, find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
+  final shrimp = find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng');
+  await reveal(t, shrimp);
+  await Scrollable.ensureVisible(t.element(shrimp), alignment: 0.5);
+  await settle(t);
+  expect(shrimp.hitTestable(), findsOneWidget);
+  await t.tap(shrimp);
+  await settle(t);
   await enter(t, find.widgetWithText(TextFormField, 'Mô tả tình trạng'),
       'Tôm thẻ 35 ngày tuổi, bỏ ăn, gan tuỵ nhạt màu, ruột rỗng, chết rải rác ở đáy ao sau hai ngày mưa lớn');
   await enter(t, diagnosePhone, phone);
@@ -318,8 +327,9 @@ void main() {
   });
 
   testWidgets('07 Chẩn đoán bằng mô tả (chưa đăng nhập), Liên hệ chuyên gia gửi được', (t) async {
+    const callbackPhone = '0912345678';
     await launchToHome(t);
-    await diagnoseByText(t, verifyDecline: true);
+    await diagnoseByText(t, phone: callbackPhone, verifyDecline: true);
     expect(find.descendant(of: diagnosisResult, matching: find.textContaining('Độ tin cậy:')), findsOneWidget);
     final catalog = read<CatalogModel>(t).catalog!;
     expect(find.text('Thuốc theo phác đồ'), findsNothing, reason: 'cửa hàng tắt thì không hiện thuốc kèm giá');
@@ -337,14 +347,34 @@ void main() {
     if (!catalog.aiEnabled) await reveal(t, demoNotice);
     expect(demoNotice, catalog.aiEnabled ? findsNothing : findsOneWidget);
 
-    await t.tap(find.descendant(of: find.byType(BottomActionBar), matching: find.text('Liên hệ chuyên gia')));
+    final contact = find.descendant(of: find.byType(BottomActionBar), matching: find.text('Liên hệ chuyên gia'));
+    expect(contact.hitTestable(), findsOneWidget);
+    await t.tap(contact);
     await settle(t);
-    expect(find.textContaining('Mã ca: ${res['id']}'), findsOneWidget, reason: 'yêu cầu gắn đúng mã ca');
-    await tap(t, find.widgetWithText(FilledButton, 'Gửi yêu cầu'));
-    await pumpUntil(t, find.textContaining('Đã gửi yêu cầu'), seconds: 20);
-    await t.binding.handlePopRoute();
+    final sheet = find.byType(ContactExpertSheet);
+    Finder inSheet(Finder matching) => find.descendant(of: sheet, matching: matching);
+    expect(inSheet(find.text('Mã ca: ${res['id']}')), findsOneWidget, reason: 'yêu cầu gắn đúng mã ca');
+    final phone = inSheet(find.descendant(of: find.byType(PhoneField), matching: find.byType(EditableText)));
+    expect(normalizePhone(t.widget<EditableText>(phone).controller.text), callbackPhone,
+        reason: 'số gọi lại phải được điền sẵn từ chẩn đoán');
+    final submit = inSheet(find.widgetWithText(FilledButton, 'Gửi yêu cầu'));
+    await Scrollable.ensureVisible(t.element(submit), alignment: 0.5);
     await settle(t);
-    await back(t);
+    expect(submit.hitTestable(), findsOneWidget, reason: 'nút gửi phải bấm được sau khi cuộn trong bảng liên hệ');
+    await t.tap(submit);
+    final outcome = inSheet(find.byWidgetPredicate(
+      (widget) => widget is Text &&
+          (widget.key == const Key('contact-send-error') || (widget.data?.startsWith('Đã gửi yêu cầu') ?? false)),
+      description: 'xác nhận hoặc lỗi gửi yêu cầu',
+    ));
+    await pumpUntil(t, outcome, seconds: 40);
+    expect(t.widget<Text>(outcome).data, startsWith('Đã gửi yêu cầu'));
+    Navigator.of(t.element(sheet)).pop();
+    await settle(t);
+    expect(sheet, findsNothing);
+    Navigator.of(t.element(diagnosisResult)).pop();
+    await settle(t);
+    expect(diagnosisResult, findsNothing);
   });
 
   testWidgets('08 Lịch sử: hiện lần chẩn đoán vừa rồi, mở lại và xoá', (t) async {
@@ -426,18 +456,29 @@ void main() {
   });
 
   testWidgets('12 Chuyên gia nhập kết quả xét nghiệm → người dùng thấy trong Ảnh của tôi', (t) async {
-    if (adminKey.isEmpty) {
-      markTestSkipped('Cần --dart-define=ADMIN_KEY để thay vai chuyên gia nhập kết quả.');
+    if (e2eAdminPhone.trim().isEmpty || e2eAdminPassword.isEmpty) {
+      markTestSkipped(
+        'Cần E2E_ADMIN_PHONE và E2E_ADMIN_PASSWORD của tài khoản quản trị trên máy chủ thử để nhập kết quả xét nghiệm.',
+      );
       return;
     }
+    const jsonHeaders = {'content-type': 'application/json'};
+    final login = await http.post(
+      Uri.parse('$apiBase/api/admin/login'),
+      headers: jsonHeaders,
+      body: jsonEncode({'phone': e2eAdminPhone, 'password': e2eAdminPassword}),
+    );
+    expect(login.statusCode, 200, reason: 'API đăng nhập cần tài khoản quản trị đã được cấp quyền trên máy chủ thử');
+    final token = (jsonDecode(login.body) as Map<String, dynamic>)['token'];
+    expect(token, allOf(isA<String>(), isNotEmpty), reason: 'API đăng nhập phải trả về mã phiên');
+
     await launchToHome(t);
     final cases = await read<ApiClient>(t).myCases();
     expect(cases, hasLength(1));
     final res = await http.post(
       Uri.parse('$apiBase/api/admin/leads/${cases.first.id}/lab'),
-      headers: {'content-type': 'application/json', 'x-admin-key': adminKey},
-      body:
-          jsonEncode({'label': 'dom-trang', 'method': 'PCR', 'note': 'Ca thử nghiệm tự động', 'actor': 'Test tự động'}),
+      headers: {...jsonHeaders, 'authorization': 'Bearer $token'},
+      body: jsonEncode({'label': 'dom-trang', 'method': 'PCR', 'note': 'Ca thử nghiệm tự động'}),
     );
     expect(res.statusCode, 200, reason: res.body);
 

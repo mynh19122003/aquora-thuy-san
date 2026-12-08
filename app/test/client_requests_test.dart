@@ -13,6 +13,7 @@ import 'package:aquora_app/ui/account_screens.dart';
 import 'package:aquora_app/ui/diagnose_screen.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
 import 'package:aquora_app/ui/disease_screen.dart';
+import 'package:aquora_app/ui/expert.dart';
 import 'package:aquora_app/ui/library_screen.dart';
 import 'package:aquora_app/ui/media.dart';
 import 'package:aquora_app/ui/shell.dart';
@@ -22,6 +23,8 @@ import 'package:aquora_app/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -128,11 +131,14 @@ Future<void> _pump(
   bool shop = false,
   String labAddress = '',
   List<Map<String, String>> diagnoseGallery = const [],
+  ApiClient? apiClient,
+  String profilePhone = '',
+  Size screenSize = const Size(390, 2600),
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({if (profilePhone.isNotEmpty) 'profile.phone': profilePhone});
   final prefs = await SharedPreferences.getInstance();
-  final api = ApiClient();
-  tester.view.physicalSize = const Size(390, 2600);
+  final api = apiClient ?? ApiClient();
+  tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MultiProvider(
@@ -241,14 +247,57 @@ void main() {
   });
 
   group('nút Liên hệ chuyên gia', () {
-    testWidgets('có ở kết quả chẩn đoán và mở bảng liên hệ có yêu cầu gọi lại', (tester) async {
-      await _pump(tester, DiagnosisResultScreen(_diagnosis(90)));
-      final button = find.widgetWithText(FilledButton, 'Liên hệ chuyên gia');
-      expect(button, findsOneWidget);
-      await tester.tap(button);
-      await tester.pump(const Duration(milliseconds: 500));
+    testWidgets('khách thấy lỗi rồi gửi lại yêu cầu gọi từ kết quả chẩn đoán', (tester) async {
+      const error = 'Chưa thể nhận yêu cầu. Vui lòng thử lại.';
+      final requests = <http.Request>[];
+      final api = ApiClient(client: MockClient((request) async {
+        requests.add(request);
+        if (requests.length == 1) {
+          return http.Response.bytes(utf8.encode(jsonEncode({'error': error})), 503);
+        }
+        return http.Response('{"ok":true}', 200);
+      }));
+      await _pump(
+        tester,
+        DiagnosisResultScreen(_diagnosis(90)),
+        apiClient: api,
+        profilePhone: '0912345678',
+        screenSize: const Size(390, 844),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Liên hệ chuyên gia').hitTestable());
+      await tester.pumpAndSettle();
       expect(find.text('Yêu cầu chuyên gia gọi lại'), findsOneWidget);
       expect(find.text('Mã ca: ca12345'), findsOneWidget);
+
+      final sheet = find.byType(ContactExpertSheet);
+      final scrollable = find.descendant(of: sheet, matching: find.byType(SingleChildScrollView));
+      final submit = find.widgetWithText(FilledButton, 'Gửi yêu cầu');
+      await tester.drag(scrollable, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(submit.hitTestable());
+      await tester.pumpAndSettle();
+
+      expect(requests, hasLength(1));
+      final feedback = find.text(error);
+      expect(feedback, findsOneWidget);
+      expect(feedback.hitTestable(), findsOneWidget);
+
+      await tester.drag(scrollable, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      await tester.tap(submit.hitTestable());
+      await tester.pumpAndSettle();
+
+      expect(requests, hasLength(2));
+      for (final request in requests) {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/contact');
+        expect(request.headers['authorization'], isNull);
+        final body = jsonDecode(request.body);
+        expect(body, containsPair('phone', '0912345678'));
+        expect(body, containsPair('caseId', 'ca12345'));
+      }
+      expect(feedback, findsNothing);
+      expect(find.textContaining('Đã gửi yêu cầu').hitTestable(), findsOneWidget);
     });
 
     testWidgets('có ở kết quả nước ao (kể cả ảnh không phải nước ao)', (tester) async {

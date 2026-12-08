@@ -55,6 +55,7 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _phone, _message;
   bool _sending = false, _sent = false;
+  String? _sendError;
 
   @override
   void initState() {
@@ -72,7 +73,10 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
 
   Future<void> _send() async {
     if (!_form.currentState!.validate()) return;
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
     final phone = normalizePhone(_phone.text);
     try {
       await context.read<ApiClient>().contactExpert(
@@ -86,7 +90,7 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
       context.read<ProfileModel>().save(phone: phone);
       setState(() => _sent = true);
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message);
+      if (mounted) setState(() => _sendError = e.message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -179,6 +183,17 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                                 const InputDecoration(labelText: 'Nội dung tư vấn', helperText: 'Không bắt buộc'),
                           ),
                           const SizedBox(height: 14),
+                          if (_sendError case final error?) ...[
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                error,
+                                key: const Key('contact-send-error'),
+                                style: const TextStyle(color: AppColors.bad),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           PrimaryButton(
                             onPressed: _sending ? null : _send,
                             child: Text(_sending ? 'Đang gửi…' : 'Gửi yêu cầu'),
