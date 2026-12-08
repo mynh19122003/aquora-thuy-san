@@ -15,6 +15,10 @@ dùng `perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian.
 
 ## Giao việc cho Codex
 
+**Trước khi giao:** kiểm tra người dùng có đang mở Codex tương tác không
+(`pgrep -fl codex | grep -v "app-server\|code-mode-host\|exec"`). Nếu có, và `git status` đang có thay đổi chưa commit, thì
+**không** chạy thêm `codex exec` trên cùng repo (hai bên sẽ ghi đè file). Hỏi người dùng hoặc dùng worktree riêng.
+
 Chạy nền (Bash `run_in_background: true`), không đợi tay:
 
 ```bash
