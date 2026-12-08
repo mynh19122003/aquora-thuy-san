@@ -8,8 +8,7 @@ Giữ nguyên giao diện 5 phòng của bản 2. Chỉ thêm phần mới và l
   - tiêu đề (bắt buộc, tối đa 120 ký tự),
   - mô tả (tối đa 2000 ký tự),
   - mức ưu tiên (gấp / bình thường / để sau),
-  - gợi ý người làm (Claude tự chọn / Codex / Antigravity 1 / Antigravity 2).
-- Gửi bằng `POST /api/viec`. Server ghi thêm một mục vào `.phoi-hop/hop-thu.json`. Đó là một mảng `{id, at, tieuDe, moTa, uuTien, nguoiLam, trangThai:"mới"}`.
+- Gửi bằng `POST /api/viec`. Server ghi thêm một mục vào `.phoi-hop/hop-thu.json`. Đó là một mảng `{id, at, tieuDe, moTa, uuTien, trangThai:"mới"}`.
 - Ghi file theo kiểu nguyên tử: ghi ra file tạm rồi đổi tên.
 - Bảng "Hộp thư việc" liệt kê các việc và trạng thái của chúng:
   - mới: Claude chưa nhận;
@@ -57,3 +56,7 @@ Giữ nguyên giao diện 5 phòng của bản 2. Chỉ thêm phần mới và l
 - Sau khi thử, trả lại `DANH-SACH.md` đúng như cũ (`git diff` của file này phải rỗng) và xoá việc thử khỏi `hop-thu.json`.
 - Chụp ảnh ở 1440px và 390px, lưu vào `.phoi-hop/van-phong-3-*.png`.
 - Không commit. Báo ngắn gọn đã làm gì và kết quả các lần thử curl.
+
+## Sửa theo ý người dùng (08/12/2026)
+- Người dùng chỉ giao việc cho **Claude**; Claude tự chia cho các AI. Bỏ ô "gợi ý người làm" trong hộp giao việc. Hộp thư hiển thị thêm cột "Ai làm" do Claude điền (trường `nguoiLam` trong `hop-thu.json`, chỉ đọc trên web).
+- Bảng đề xuất đổi tên thành **"Ý tưởng chờ duyệt"**. Chỉ hiện các dòng `chờ duyệt`; dòng đã duyệt/bỏ thu gọn vào mục "Đã xử lý". Không có gì chờ thì hiện "Chưa có ý tưởng nào cần duyệt".
