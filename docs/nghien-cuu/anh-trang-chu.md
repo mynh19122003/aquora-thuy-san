@@ -219,3 +219,189 @@
 | 2. **Màu nước ao** | **`File:Louisiana Catfish Ponds k4724-7.jpg`** *(hoặc `File:Fish Farming Ponds.jpg` nếu muốn CC0 tuyệt đối)* | **CC BY 2.0** / USDA ARS *(Fish Farming Ponds: CC0 1.0)* | **Nên ghi 1 dòng ngắn** *(Không, nếu chọn Fish Farming Ponds)* |
 | 3. **Hướng dẫn cho ăn** | **`File:Fishery employee feeds fish.jpg`** *(đối chiếu thêm `Quilcene NFH feeding fish 13 September 2021.png` và `Feeding fish (51250565367).jpg`)* | **Public Domain** (USFWS) | **Không** |
 | 4. **Tính lượng ăn** | **`File:Weighing fish food (39584560330).jpg`** *(nếu thu nhỏ chưa rõ, nên tự chụp cám viên + ca đong + cân)* | **CC BY 2.0** (Sam Stukel / USFWS) | **Có** (1 dòng ngắn ở trang Giấy phép) |
+
+---
+
+## 6. Vòng 2 — theo ảnh mẫu của khách
+
+**Ngày bổ sung:** 08/12/2026  
+**Yêu cầu vòng 2:** Tìm ảnh chụp **thật**, gần gũi bối cảnh ao nuôi **Việt Nam / châu Á** (cá hay tôm đều được), bám sát **4 ảnh mẫu** khách gửi (các ảnh mẫu gốc thuộc Tạp chí Thuỷ sản, Tép Bạc, Báo Hải Dương có logo chìm nên không dùng được).  
+**Ràng buộc bản quyền nghiêm ngặt:** Ưu tiên **Pexels / Unsplash / Pixabay / CC0 / Public Domain** (không bắt buộc ghi công), chấp nhận **CC BY** (2.0 / 3.0 / 4.0); **loại tuyệt đối** `CC BY-SA`, `CC BY-NC`, `CC BY-ND`, ảnh AI, ảnh có logo/chữ/watermark.
+
+> **Ghi chú xác minh nguồn trước khi chọn lọc:**
+> - **Nguồn FAO (`fao.org`):** Đã kiểm tra điều khoản bản quyền chính thức của FAO — dù tài liệu văn bản của FAO áp dụng giấy phép mở, **toàn bộ ảnh chụp và video của FAO bị loại trừ riêng và CHỈ cho dùng phi thương mại (non-commercial only)**. Muốn dùng thương mại bắt buộc phải xin phép bằng văn bản qua `copyright@fao.org` / [FAO Licence Request Form](https://www.fao.org/contact-us/licence-request) → **không dùng ảnh FAO** ở vòng này.
+> - **Ảnh rất giống mẫu trên Wikimedia Commons nhưng BẮT BUỘC LOẠI vì `CC BY-SA`:**
+>   - Ô 1 (cá/tôm bệnh): `File:Hemorrhagic Septicemia.jpg` (CC BY-SA 4.0), `File:Litopenaeus vannamei specimen.jpg` (CC BY-SA 3.0).
+>   - Ô 2 (ao tôm có quạt nước): `File:Shrimp pond with aerator.jpg` (Indonesia, CC BY-SA 3.0), `File:Paddlewheel aerator.jpg` & `File:Paddlewheel aerator 2hp.jpg` (CC BY-SA 3.0), `File:Paddle Wheel Aerator working.jpg` (CC BY-SA 4.0), `File:Nuôi tôm thẻ công nghiệp tại Đông Hải, Phan Rang.jpg` (Việt Nam, CC BY-SA 4.0).
+>   - Ô 3 (người cho ăn ở ao châu Á): `File:Fish Pond Canoe.jpg` (Indonesia, CC BY-SA 4.0), `File:Bangkok Thailand Feeding Fish at Boat Stop on Chao Praya.JPG` (Thái Lan, CC BY-SA 4.0), `File:Fish farm in Vietnam.jpg` (Việt Nam, CC BY-SA 3.0).
+>   - Ô 4 (tay cầm cám viên): `File:Bush-based animal feed.jpg` (GIZ — hai tay vốc cám viên rất giống mẫu nhưng **CC BY-SA 4.0**).
+> - **Ảnh Pexels:** Chỉ đưa vào báo cáo các ảnh đã xác minh chắc chắn đúng mã ID, tiêu đề và tác giả trên Pexels (`12250553`, `7781984`).
+
+---
+
+### 6.1. Ô "Chẩn đoán bệnh" (Vòng 2)
+
+**Ảnh mẫu của khách:** Tay người cầm con **cá chép** bị xuất huyết đỏ loang trên vảy, vây đỏ.  
+**Mục tiêu:** Cá (chép, trắm, rô phi, tra) hoặc **tôm bệnh** (đỏ thân, đốm trắng, gan tụy nhạt) cầm trên tay hoặc đặt trên nền sạch, thấy rõ dấu hiệu bệnh.
+
+#### Ứng viên 1 (Khuyên dùng số 1 — Đúng cá nuôi ao châu Á xuất huyết đỏ rực như mẫu)
+- **Tên nguồn:** Bộ dữ liệu ***MatsyaDx-BD*** — thư mục **`Bacterial Red Disease`** (653 ảnh) & `Epizootic Ulcerative Syndrome (EUS)`
+- **Link trang ảnh:** <https://data.mendeley.com/datasets/sxkynv9t7n/1> (DOI: `10.17632/sxkynv9t7n.1`)
+- **Link tải trực tiếp:** Tải gói bộ dữ liệu từ nút Download trên trang Mendeley Data ở trên (ảnh nằm trong gói lưu trữ, không có URL từng file ảnh lẻ công khai); lọc chọn 1 ảnh đơn chụp cận cá trắm/trôi có mảng xuất huyết đỏ loang trên vảy và gốc vây rõ nhất trong thư mục `Bacterial Red Disease`.
+- **Tác giả:** Md Abdus Salam, Rahat Khan, F M Javed Mehedi Shamrat, Farhana Akter và MD. Asraf Ali
+- **Giấy phép:** **CC BY 4.0** ([creativecommons.org/licenses/by/4.0](https://creativecommons.org/licenses/by/4.0/)) — dùng thương mại hợp lệ, đặt ghi công ngắn ở trang **Giấy phép**.
+- **Mô tả:** 2.137 ảnh màu RGB chụp thật ngay tại ao nuôi cá nước ngọt (Bangladesh) trên **cá trắm cỏ (*Grass Carp*), cá trôi (*Rohu*) và cá mè (*Silver Carp*)**; riêng nhóm *Bacterial Red Disease* có 653 ảnh chụp cận cá bị xuất huyết đỏ loang trên thân, vảy, bụng và vây (nhiều ảnh đặt nền sạch hoặc cầm tay ngay bờ ao).
+- **Độ giống ảnh mẫu:** **Rất cao (~85–90%)** — đúng họ cá chép/trắm nuôi ao quen thuộc ở Việt Nam, đúng dấu hiệu xuất huyết đỏ loang trên vảy và vây như ảnh mẫu, ảnh ngoài ao thật không mang cảm giác phòng thí nghiệm phương Tây.
+
+#### Ứng viên 2 (Khuyên dùng thay thế nếu chọn TÔM bệnh — đúng trại tôm châu Á thật)
+- **Tên nguồn:** Bộ dữ liệu ***TigerShrimpBD: A Tiger Shrimp Image Dataset*** — thư mục **`WSSV` (đốm trắng, 978 ảnh)** & `Yellow Head` (đầu vàng, 896 ảnh)
+- **Link trang ảnh:** <https://data.mendeley.com/datasets/9dj4sk5d55/1> (DOI: `10.17632/9dj4sk5d55.1`)
+- **Link tải trực tiếp:** Tải gói `.jpg` từ trang Mendeley Data ở trên; lọc trong nhóm **1.001 ảnh chụp gốc** (*original images*, bỏ qua ảnh tăng cường/augmented) để chọn 1 tấm tôm sú bị đốm trắng/đỏ thân rõ nét nhất.
+- **Tác giả:** Sarder Iftekhar Ahmed và Dewan Md. Farid
+- **Giấy phép:** **CC BY 4.0** ([creativecommons.org/licenses/by/4.0](https://creativecommons.org/licenses/by/4.0/)) — dùng thương mại hợp lệ, ghi công ở trang **Giấy phép**.
+- **Mô tả:** Ảnh màu `.jpg` chụp bằng điện thoại trực tiếp tại các trại tôm ở Bangladesh (Satkhira và Bagerhat) trên **tôm sú (*Penaeus monodon*)** mắc đốm trắng (WSSV), đầu vàng và đen mang.
+- **Độ giống ảnh mẫu:** **Khá cao (~75%)** — gần gũi bối cảnh ao tôm châu Á (đáp ứng yêu cầu "tôm bệnh cũng được"); cần mở chọn tấm có nền sáng và đốm trắng/đỏ thân tương phản cao để khắc phục nhược điểm tối màu của `tom-benh.webp` (từ *ShrimpDiseaseImageBD*, DOI `10.17632/jhrtdj9txm`).
+
+#### Ứng viên 3 (Đúng loài CÁ CHÉP *Cyprinus carpio* xuất huyết, nhưng cần cắt cẩn thận vì là hình ghép nghiên cứu)
+- **Tên nguồn:** *Mixed Infection in Common Carp (Cyprinus carpio) Caused by Aeromonas veronii, Aeromonas hydrophila, Plesiomonas shigelloides, and Citrobacter freundii* — **Figure 1A** (cá chép nhiễm tự nhiên) và **Figure 3 (C1, D1, E1)** (cá chép xuất huyết vây & thân)
+- **Link trang ảnh:** <https://www.mdpi.com/2076-2615/15/6/805> (bản PMC: <https://pmc.ncbi.nlm.nih.gov/articles/PMC11939569/>)
+- **Link tải trực tiếp:** Tải trực tiếp ảnh gốc từ mục **Figure 1** / **Figure 3** ngay trên trang bài báo MDPI (`doi:10.3390/ani15060805`).
+- **Tác giả:** Jinghang Zhang và cộng sự (*Animals* 2025, 15(6), 805)
+- **Giấy phép:** **CC BY 4.0** ([creativecommons.org/licenses/by/4.0](https://creativecommons.org/licenses/by/4.0/)) — thương mại hợp lệ, ghi công ở trang **Giấy phép**.
+- **Mô tả:** Ảnh chụp **đúng con cá chép (*Cyprinus carpio*)** bị xuất huyết đỏ trên thân, gốc vây và vùng bụng do vi khuẩn *Aeromonas* / nhiễm ghép.
+- **Độ giống ảnh mẫu:** **Trung bình–Khá (~65–70%)** — đúng 100% loài cá chép và vết xuất huyết đỏ, nhưng nằm trong bảng hình ghép nhiều ô của bài báo khoa học (Figure 1A có mũi tên đen chỉ vết xuất huyết; Figure 3 gồm nhiều ô A1–E1), bắt buộc cắt sạch chữ/mũi tên và kiểm tra độ nét sau khi cắt.
+
+- **Khuyên dùng cho Ô 1 (Vòng 2):** Chọn **Ứng viên 1 (*MatsyaDx-BD* — thư mục `Bacterial Red Disease`, CC BY 4.0)** nếu ưu tiên cá giống mẫu nhất; hoặc **Ứng viên 2 (*TigerShrimpBD* — ảnh gốc `WSSV`, CC BY 4.0)** nếu muốn dùng ảnh tôm bệnh. *(Nếu khách vẫn muốn đúng 1 tấm tay người cầm cá chép/tôm bệnh Việt Nam không cần ghi công: xin phép tác giả ảnh mẫu bản gốc không logo, hoặc tự chụp ngay khi có mẫu cá/tôm bệnh ở ao).*
+
+---
+
+### 6.2. Ô "Màu nước ao" (Vòng 2)
+
+**Ảnh mẫu của khách:** Mặt **ao tôm** nước xanh rêu/xanh đọt chuối, có **quạt nước sục khí tạo bọt trắng**.  
+**Mục tiêu:** Ao tôm/ao nuôi có quạt nước, màu nước nhìn rõ ở cỡ nhỏ.
+
+#### Ứng viên 1 (Khuyên dùng số 1 — CC0 1.0, không cần ghi công, đúng quạt nước đánh bọt trắng trên mặt ao)
+- **Tên ảnh:** `File:Paddlewheel Aerator at a Catfish Farm- Boligee, AL (Greene County).jpg`
+- **Link trang ảnh:** <https://commons.wikimedia.org/wiki/File:Paddlewheel_Aerator_at_a_Catfish_Farm-_Boligee,_AL_(Greene_County).jpg>
+- **Link tải trực tiếp:** <https://commons.wikimedia.org/wiki/Special:FilePath/Paddlewheel_Aerator_at_a_Catfish_Farm-_Boligee,_AL_(Greene_County).jpg>
+- **Tác giả:** Alabama Extension (ACES / Mary Beck Knott)
+- **Giấy phép:** **CC0 1.0 Universal** ([creativecommons.org/publicdomain/zero/1.0](https://creativecommons.org/publicdomain/zero/1.0/)) — dùng thương mại tự do, **không bắt buộc ghi công**.
+- **Kích thước:** **4.272 × 2.848 px** (~2,92 MB, khung ngang 3:2 rất dễ cắt 16:10).
+- **Mô tả:** Quạt nước guồng cánh (*paddlewheel aerator*) đang chạy sục khí tạo bọt trắng trên mặt ao nuôi thuỷ sản tại Boligee, Alabama. Không chữ, không logo, không mặt người.
+- **Độ giống ảnh mẫu:** **Cao (~80–85%)** — đúng bố cục chủ đạo của mẫu (mặt ao nuôi rộng + quạt nước đang quay tung bọt trắng); khác biệt nhỏ là ao cá Mỹ thay vì ao tôm lót bạt Việt Nam, nhưng ở kích thước thẻ `160×100 dp` nhận diện ngay là ao nuôi đang chạy quạt. *(Cần mở xem trực tiếp kiểm tra sắc xanh của nước ao).*
+
+#### Ứng viên 2 (Đúng AO TÔM VIỆT NAM thật từ người dùng Việt Nam trên Commons — CC BY 3.0)
+- **Tên ảnh:** `File:Nuôi tôm công nghiệp.jpg` *(kèm phương án dự phòng cùng tác giả/nguồn Việt Nam: `File:Vùng nuôi tôm trên cát xã Tam Tiến - Núi Thành - Quảng Nam - panoramio.jpg`)*
+- **Link trang ảnh:** <https://commons.wikimedia.org/wiki/File:Nu%C3%B4i_t%C3%B4m_c%C3%B4ng_nghi%E1%BB%87p.jpg> *(Tam Tiến: <https://commons.wikimedia.org/wiki/File:V%C3%B9ng_nu%C3%B4i_t%C3%B4m_tr%C3%AAn_c%C3%A1t_x%C3%A3_Tam_Ti%E1%BA%BFn_-_N%C3%BAi_Th%C3%A0nh_-_Qu%E1%BA%A3ng_Nam_-_panoramio.jpg>)*
+- **Link tải trực tiếp:** <https://commons.wikimedia.org/wiki/Special:FilePath/Nu%C3%B4i_t%C3%B4m_c%C3%B4ng_nghi%E1%BB%87p.jpg> *(Tam Tiến: <https://commons.wikimedia.org/wiki/Special:FilePath/V%C3%B9ng_nu%C3%B4i_t%C3%B4m_tr%C3%AAn_c%C3%A1t_x%C3%A3_Tam_Ti%E1%BA%BFn_-_N%C3%BAi_Th%C3%A0nh_-_Qu%E1%BA%A3ng_Nam_-_panoramio.jpg>)*
+- **Tác giả:** `vi:User:Goodmorninghpvn` *(Tam Tiến: Nghiem DangVi, nguồn Panoramio)*
+- **Giấy phép:** **CC BY 3.0** ([creativecommons.org/licenses/by/3.0](https://creativecommons.org/licenses/by/3.0/)) — dùng thương mại hợp lệ, ghi công ngắn tại trang **Giấy phép**.
+- **Kích thước:** **1.920 × 1.001 px** (~1,44 MB) *(Tam Tiến: **5.184 × 3.456 px**, ~6,18 MB)*.
+- **Mô tả:** Ảnh thực tế **mô hình nuôi tôm thẻ chân trắng thâm canh công nghiệp tại Việt Nam** *(bản Tam Tiến chụp cụm ao nuôi tôm trên cát tại Quảng Nam)*.
+- **Độ giống ảnh mẫu:** **Khá cao (~75–80%) về bối cảnh Việt Nam** — đúng ao tôm Việt Nam thật, gần gũi; cần mở ảnh kiểm tra trực quan xem dàn quạt nước đang chạy và sắc nước xanh rêu/đọt chuối có đủ gần và nổi bật khi thu nhỏ `160×100 dp` hay không.
+
+#### Ứng viên 3 (Public Domain — không cần ghi công, đúng quạt nước chạy trên mặt ao nuôi)
+- **Tên ảnh:** USDA ARS **`D3918-1`** — *Paddlewheel aerators in a catfish production pond*
+- **Link trang ảnh:** Bài *"Advancing Aquaculture To Meet Growing Demand"* trên *AgResearch Magazine* (tháng 1/2018, <https://agresearchmag.ars.usda.gov/>)
+- **Link tải trực tiếp:** <https://agresearchmag.ars.usda.gov/media/10360/d3918-1.jpg>
+- **Tác giả:** Dr. Les Torrans / USDA Agricultural Research Service (ARS)
+- **Giấy phép:** **Public Domain** ([USDA ARS Copyright](https://www.ars.usda.gov/oc/images/copyright/)) — thương mại tự do, **không bắt buộc ghi công**.
+- **Mô tả:** Hệ thống quạt nước sục khí đang vận hành tạo vệt bọt trắng trên mặt ao nuôi cá da trơn tại Mississippi.
+- **Độ giống ảnh mẫu:** **Cao (~75–80%)** — đúng quạt nước + bọt trắng + mặt ao nuôi, không cần ghi công; ít chất ao lót bạt Việt Nam hơn Ứng viên 2.
+
+- **Khuyên dùng cho Ô 2 (Vòng 2):** Mở xem trực quan song song **Ứng viên 1 (`File:Paddlewheel Aerator at a Catfish Farm- Boligee, AL (Greene County).jpg`, CC0)** và **Ứng viên 2 (`File:Nuôi tôm công nghiệp.jpg`, CC BY 3.0)** — **ưu tiên Ứng viên 1** nếu sắc nước xanh và bọt quạt nổi rõ (vì CC0 không cần ghi công), hoặc **Ứng viên 2** nếu ảnh ao tôm VN này có sẵn quạt nước chạy rõ. *(Gợi ý bổ sung: nếu muốn chuẩn 100% ao tôm lót bạt nước xanh đọt chuối + dàn quạt nước Việt Nam mà không dính bản quyền, đây là cảnh **dễ tự chụp bằng điện thoại nhất** khi ghé bất kỳ ao tôm nào).*
+
+---
+
+### 6.3. Ô "Hướng dẫn cho ăn" (Vòng 2)
+
+**Ảnh mẫu của khách:** Người nông dân đứng bờ ao (lót bạt) thả/rải thức ăn xuống nước.  
+**Mục tiêu:** Người rải cám ở ao tôm/ao cá Việt Nam hoặc châu Á, mặt người không cần rõ.
+
+> **Cảnh báo trung thực về khoảng trống nguồn mở cho Ô 3:** **Chưa tìm được ảnh hợp lệ nào (không `CC BY-SA`, không logo/chữ, không lộ mặt) khớp sát ảnh mẫu "nông dân Việt Nam/châu Á đứng bờ ao lót bạt rải cám".** Các ảnh đúng bối cảnh trên Wikimedia Commons đều là `CC BY-SA` (như `Fish Pond Canoe.jpg`, `Fish farm in Vietnam.jpg`, `Bangkok Thailand Feeding Fish...`); ảnh `cho-an.webp` sẵn có (HONG SON / Pexels) thì là lồng bè sông và dính mặt người ngồi rõ + chữ *"ỐC NHỒI 80K/KG"*; còn đa số ảnh nông dân rải cám bờ ao tôm/ao cá châu Á nằm trên kho trả phí (Shutterstock/Alamy/Dreamstime) hoặc báo Việt Nam.
+
+#### Ứng viên 1 (Khuyên dùng tạm từ kho miễn phí — Pexels License, không cần ghi công, không lộ mặt)
+- **Tên ảnh:** *A Person Feeding a Fish* (Pexels ID `12250553`)
+- **Link trang ảnh:** <https://www.pexels.com/photo/a-person-feeding-a-fish-12250553/>
+- **Link tải trực tiếp:** <https://images.pexels.com/photos/12250553/pexels-photo-12250553.jpeg>
+- **Tác giả:** WIERZBA PH (Pexels)
+- **Giấy phép:** **Pexels License** (dùng thương mại tự do, **không bắt buộc ghi công**).
+- **Mô tả:** Cận cảnh bàn tay người giữ/thả thức ăn ngay sát mặt ao tĩnh khi cá trồi lên đớp mồi; không lộ mặt người, không logo, không chữ.
+- **Độ giống ảnh mẫu:** **Thấp–Trung bình (~45–50%)** — thể hiện đúng thao tác cho cá ăn và rất sạch mặt/chữ, nhưng là góc cận tay bên mặt nước, **không có dáng người nông dân đứng bờ ao lót bạt vung rải cám** như mẫu.
+
+#### Ứng viên 2 (Đúng bối cảnh bờ ao tôm châu Á, Public Domain — nhưng độ phân giải nhỏ)
+- **Tên ảnh:** `File:Shrimp postlarvae stocking.jpg`
+- **Link trang ảnh:** <https://commons.wikimedia.org/wiki/File:Shrimp_postlarvae_stocking.jpg>
+- **Link tải trực tiếp:** <https://commons.wikimedia.org/wiki/Special:FilePath/Shrimp_postlarvae_stocking.jpg>
+- **Tác giả:** U.S. National Oceanic and Atmospheric Administration (NOAA)
+- **Giấy phép:** **Public Domain** (tác phẩm công vụ Hoa Kỳ, thương mại tự do, **không bắt buộc ghi công**).
+- **Kích thước:** **410 × 290 px** (48 KB — **thấp**, hơi thiếu nét cho màn hình 3x ~480×300 px).
+- **Mô tả:** Người nuôi đứng bên bờ ao tôm thương phẩm tại Hàn Quốc thao tác thả giống xuống mặt nước.
+- **Độ giống ảnh mẫu:** **Trung bình (~55–60%)** — gần về khung cảnh bờ ao tôm châu Á và động tác thả xuống nước, nhưng là thả tôm giống (không thấy vệt cám rải) và độ phân giải 410×290 px hơi nhỏ.
+
+#### Ứng viên 3 (Dự phòng từ vòng 1 — Public Domain, độ phân giải rất cao nhưng bối cảnh Mỹ)
+- **Tên ảnh:** `File:Fishery employee feeds fish.jpg`
+- **Link trang ảnh:** <https://commons.wikimedia.org/wiki/File:Fishery_employee_feeds_fish.jpg>
+- **Link tải trực tiếp:** <https://commons.wikimedia.org/wiki/Special:FilePath/Fishery_employee_feeds_fish.jpg>
+- **Tác giả:** U.S. Fish and Wildlife Service (USFWS)
+- **Giấy phép:** **Public Domain** (không bắt buộc ghi công).
+- **Kích thước:** **5.760 × 3.840 px** (3,87 MB).
+- **Mô tả:** Nhân viên trại giống thuỷ sản rải thức ăn cho cá ngoài trời; cần cắt sâu vào vùng tay/xô rải cám và mặt nước để tránh lộ mặt.
+- **Độ giống ảnh mẫu:** **Trung bình (~50–55%)** — đúng hành động rải thức ăn xuống ao nhưng là trại giống Mỹ, chưa gần gũi ao nuôi Việt Nam như khách muốn.
+
+- **Khuyên dùng & Gợi ý xử lý cho Ô 3 (Vòng 2):**
+  - **Không có ảnh kho mở nào đạt chuẩn giống mẫu Việt Nam.** Nếu cần ảnh sạch dùng tạm ngay: dùng **Ứng viên 1 (Pexels `12250553`)** (hoặc mở trình duyệt vào Pexels tìm trực tiếp ảnh *"Man Feeding Fish in Pond"* của tác giả **Ferdous Hasan** — ảnh nông dân Bangladesh cho cá ăn ngoài ao đất quê, nhưng cần mở trang Pexels trực tiếp để lấy đúng URL/ID và kiểm tra xem có lộ mặt không).
+  - **Phương án khuyên dùng nhất cho bản chính thức:** **Tự chụp tại ao tôm/ao cá Việt Nam** (chụp từ sau lưng hoặc góc nghiêng 3/4 người nuôi đứng trên bờ ao lót bạt vung tay/gáo rải cám xuống mặt nước, không lộ mặt) **hoặc liên hệ xin phép tác giả/toà soạn ảnh mẫu** để lấy file gốc không logo chìm.
+
+---
+
+### 6.4. Ô "Tính lượng ăn" (Vòng 2)
+
+**Ảnh mẫu của khách:** **Hai bàn tay** vốc đầy viên thức ăn (cám viên) trên bao cám.  
+**Mục tiêu:** Tay vốc/cầm cám viên.
+
+> **Lưu ý:** Ảnh trên Commons giống mẫu nhất (`File:Bush-based animal feed.jpg` của GIZ) mang giấy phép **`CC BY-SA 4.0`** nên đã bị loại. Trong các nguồn hợp lệ, hiện chưa tìm được ảnh miễn phí chụp đúng "hai tay vốc cám cá/tôm trên bao cám" mà không vướng bản quyền/trả phí; dưới đây là 3 ứng viên gần nhất đã xác minh:
+
+#### Ứng viên 1 (Khuyên dùng số 1 nếu bám sát bố cục tay cầm tô đong viên cám — Pexels License, không cần ghi công)
+- **Tên ảnh:** *A Person Holding Stainless Bowl* (Pexels ID `7781984`)
+- **Link trang ảnh:** <https://www.pexels.com/photo/a-person-holding-stainless-bowl-7781984/>
+- **Link tải trực tiếp:** <https://images.pexels.com/photos/7781984/pexels-photo-7781984.jpeg>
+- **Tác giả:** RDNE Stock project (Pexels)
+- **Giấy phép:** **Pexels License** (dùng thương mại tự do, **không bắt buộc ghi công**).
+- **Mô tả:** Hai bàn tay cầm chiếc tô inox đầy hạt viên thức ăn màu nâu sẫm ngoài trời, hậu cảnh mờ sạch; không lộ mặt, không chữ/logo.
+- **Độ giống ảnh mẫu:** **Khá (~70%)** — hạt viên màu nâu tròn gần với cám cá nổi, lại có tô inox gợi ý hành động đong/tính khẩu phần ăn; khác mẫu ở chỗ hai tay bưng tô thay vì hai bàn tay trần vốc cám trên miệng bao.
+
+#### Ứng viên 2 (Giống bố cục "hai tay vốc đầy viên nén" nhất — Public Domain, nhưng gốc là viên nén gỗ)
+- **Tên ảnh:** `File:Pellets hand.jpg`
+- **Link trang ảnh:** <https://commons.wikimedia.org/wiki/File:Pellets_hand.jpg>
+- **Link tải trực tiếp:** <https://commons.wikimedia.org/wiki/Special:FilePath/Pellets_hand.jpg>
+- **Tác giả:** Tom Bruton
+- **Giấy phép:** **Public Domain** (tác giả phát hành vào phạm vi công cộng toàn cầu, thương mại tự do, **không bắt buộc ghi công**).
+- **Kích thước:** **1.051 × 972 px** (169 KB — đủ nét để cắt 16:10 cho thẻ 160×100 dp).
+- **Mô tả:** Bàn tay/hai bàn tay vốc đầy viên nén hình trụ màu nâu. **Lưu ý trung thực:** nguyên bản là **viên nén gỗ (*wood pellets*)**, không phải cám thuỷ sản thật; ở kích thước nhỏ 160×100 dp nhìn rất giống cám viên ép đùn, nhưng người nuôi nhìn kỹ có thể nhận ra thanh viên hơi dài và bóng hơn cám tôm/cá.
+- **Độ giống ảnh mẫu:** **Cao về bố cục (~80%)**, **Trung bình–Khá về độ chân thực (~65%)** do chất liệu là viên nén gỗ.
+
+#### Ứng viên 3 (Dự phòng đúng 100% cám cá thật + cân đo — CC BY 2.0, từ vòng 1)
+- **Tên ảnh:** `File:Weighing fish food (39584560330).jpg`
+- **Link trang ảnh:** <https://commons.wikimedia.org/wiki/File:Weighing_fish_food_(39584560330).jpg>
+- **Link tải trực tiếp:** <https://commons.wikimedia.org/wiki/Special:FilePath/Weighing_fish_food_(39584560330).jpg>
+- **Tác giả:** Sam Stukel / USFWS Mountain-Prairie
+- **Giấy phép:** **CC BY 2.0** (ghi công ngắn tại trang **Giấy phép**).
+- **Kích thước:** **3.456 × 5.184 px** (3,35 MB).
+- **Mô tả:** Các thùng/xô đựng cám viên cho cá đang được đặt lên cân để cân khẩu phần.
+- **Độ giống ảnh mẫu:** **Thấp–Trung bình (~45%)** — đúng 100% cám cá thật và hành động cân đo, nhưng không có bố cục hai bàn tay vốc cám viên như mẫu khách thích.
+
+- **Khuyên dùng & Gợi ý xử lý cho Ô 4 (Vòng 2):**
+  - Nếu chọn ngay trong kho mở không cần ghi công: chọn **Ứng viên 1 (Pexels `7781984` — hai tay cầm tô inox đầy hạt viên)** vì hạt gần giống cám cá nổi hơn và không sợ bị soi là viên nén gỗ như `Pellets hand.jpg` (Ứng viên 2).
+  - **Phương án khuyên dùng tốt nhất (rất dễ thực hiện, giống mẫu 100%):** **Tự chụp 1 ảnh hai bàn tay vốc đầy cám viên cá/tôm thật** ngay trên miệng bao cám (gấp mép che nhãn hiệu bao) — chỉ mất vài phút, chi phí gần như bằng 0, 100% bản quyền của dự án và đúng hệt cảm giác gần gũi khách muốn.
+
+---
+
+### 6.5. Tóm tắt Vòng 2 — So sánh độ giống mẫu & khuyến nghị chốt ảnh
+
+| Ô chức năng | Ứng viên khuyên dùng từ kho mở | Giấy phép | Ghi công ở trang Giấy phép? | Mức khớp ảnh mẫu của khách | Gợi ý thực tế nếu muốn giống mẫu 100% |
+| --- | --- | --- | --- | --- | --- |
+| 1. **Chẩn đoán bệnh** | ***MatsyaDx-BD*** (`Bacterial Red Disease`) *(hoặc **TigerShrimpBD** `WSSV` bản gốc nếu chọn tôm)* | **CC BY 4.0** | **Có** (1 dòng ngắn) | **Rất cao (~85–90%)** | Khả thi dùng luôn từ bộ *MatsyaDx-BD* / *TigerShrimpBD*; hoặc xin phép tác giả ảnh mẫu / tự chụp cá-tôm bệnh tại ao |
+| 2. **Màu nước ao** | **`File:Paddlewheel Aerator at a Catfish Farm- Boligee, AL (Greene County).jpg`** *(đối chiếu `File:Nuôi tôm công nghiệp.jpg` của `vi:User:Goodmorninghpvn`)* | **CC0 1.0** *(Nuôi tôm công nghiệp: CC BY 3.0)* | **Không** *(Có, nếu chọn ảnh VN)* | **Cao (~80–85%)** | Đủ dùng ngay nếu kiểm tra trực quan thấy nước xanh rõ; hoặc **tự chụp 1 tấm tại ao tôm VN đang chạy quạt** (rất nhanh) |
+| 3. **Hướng dẫn cho ăn** | **Chưa có ảnh mở khớp sát mẫu** *(dùng tạm: Pexels `12250553` — WIERZBA PH)* | **Pexels License** | **Không** | **Thấp–Trung bình (~45–50%)** | **Nên tự chụp tại ao lót bạt VN** (góc sau lưng/nghiêng rải cám, không lộ mặt) hoặc **xin phép tác giả ảnh mẫu** |
+| 4. **Tính lượng ăn** | **Pexels `7781984`** *(RDNE Stock project — hai tay cầm tô đầy viên thức ăn; dự phòng `File:Pellets hand.jpg` PD nhưng gốc là viên nén gỗ)* | **Pexels License** *(Pellets hand: PD)* | **Không** | **Khá (~70%)** | **Rất nên tự chụp** (hai tay vốc đầy cám viên cá/tôm thật trên miệng bao che logo — mất 2 phút, giống mẫu 100%) |
