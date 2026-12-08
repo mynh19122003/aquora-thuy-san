@@ -52,3 +52,4 @@
 
 ## Đã kiểm thử
 - 08/12/2026: máy ảo Android TomCa_API28 chạy 14 kịch bản tự động, tất cả đạt (gồm đăng ký bằng ô "Mã OTP của bạn"). Kịch bản 12 (chuyên gia nhập kết quả xét nghiệm) chưa chạy thật vì thiếu tài khoản quản trị test.
+- 08/12/2026 tối: thêm kho 54 bệnh (có Cua), bỏ dòng nguồn ảnh. Máy ảo iOS iPhone 16e: 13 đạt + 1 bỏ qua (kịch bản 12). APK mới build lúc 19:5x. **Cần deploy lại Render** để máy chủ có 54 bệnh.
