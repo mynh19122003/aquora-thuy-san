@@ -18,7 +18,7 @@ class Subgroup {
       Subgroup(id: _str(j['id']), name: _str(j['name']), species: _strings(j['species']));
 }
 
-/// Nhóm lớn: Cá (nước ngọt, nước mặn), Tôm, Ốc, Ếch.
+/// Nhóm lớn: Cá (nước ngọt, nước mặn), Tôm, Ốc, Ếch, Cua.
 class SpeciesGroup {
   const SpeciesGroup({required this.id, required this.name, required this.subgroups});
 
@@ -216,6 +216,10 @@ class Catalog {
         ]),
         const SpeciesGroup(id: 'oc', name: 'Ốc', subgroups: [Subgroup(id: 'oc', name: 'Ốc', species: [])]),
         const SpeciesGroup(id: 'ech', name: 'Ếch', subgroups: [Subgroup(id: 'ech', name: 'Ếch', species: [])]),
+        if (ids.contains('cua-bien'))
+          const SpeciesGroup(id: 'cua', name: 'Cua', subgroups: [
+            Subgroup(id: 'cua', name: 'Cua', species: ['cua-bien']),
+          ]),
       ];
 }
 

@@ -285,8 +285,23 @@ void main() {
     await t.enterText(find.byType(TextField).hitTestable().first, '');
     await settle(t);
     await tap(t, find.widgetWithText(ChoiceChip, 'Ốc'));
-    await reveal(t, find.textContaining('đang được kỹ sư biên soạn'));
-    expect(find.textContaining('đang được kỹ sư biên soạn'), findsOneWidget, reason: 'nhóm Ốc chưa có bài bệnh');
+    final snailDisease = find.text('Bệnh sưng vòi ở ốc bươu, ốc nhồi');
+    final draftingNotice = find.textContaining('đang được kỹ sư biên soạn');
+    await reveal(t, snailDisease);
+    expect(snailDisease, findsOneWidget);
+    expect(draftingNotice, findsNothing);
+
+    await toTop(t);
+    final crabChip = find.widgetWithText(ChoiceChip, 'Cua');
+    if (crabChip.evaluate().isNotEmpty) {
+      await tap(t, crabChip);
+      final crabDisease = find.text('Bệnh đốm trắng ở cua biển');
+      await reveal(t, crabDisease);
+      expect(crabDisease, findsOneWidget);
+      expect(draftingNotice, findsNothing);
+    }
+
+    await toTop(t);
     await tap(t, find.widgetWithText(ChoiceChip, 'Tất cả'));
 
     await tap(t, find.text('Bệnh đốm trắng'));

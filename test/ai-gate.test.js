@@ -1,8 +1,8 @@
-// Cổng gọi AI: giới hạn đồng thời, giới hạn mỗi phút, tạm ngưng khi hết lượt; lời nhắc chỉ gồm bệnh của loài đã chọn.
+// Cổng gọi AI, danh mục bệnh gửi trong lời nhắc và chẩn đoán demo.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGate } from "../src/ai-gate.js";
-import { diseasesForPrompt, requestOf } from "../src/ai.js";
+import { diagnoseDemo, diseasesForPrompt, requestOf } from "../src/ai.js";
 import { diseases } from "../src/catalog.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,14 +59,53 @@ test("lỗi khác không làm tạm ngưng", async () => {
   assert.equal(gate.status().pausedUntil, null);
 });
 
-test("lời nhắc chẩn đoán chỉ gồm bệnh của loài đã chọn; không rõ loài thì gửi cả thư viện", () => {
-  const tom = diseasesForPrompt(diseases, "tom-the");
-  assert.ok(tom.length > 0 && tom.length < diseases.length);
-  assert.ok(tom.every((d) => d.species.includes("tom-the")));
-  assert.equal(diseasesForPrompt(diseases, "").length, diseases.length);
-  assert.equal(diseasesForPrompt(diseases, "loai-chua-co").length, diseases.length);
-  const req = requestOf({ species: "tom-the", description: "x", diseases });
-  const ids = req.schema.properties.disease_id.enum;
-  assert.deepEqual(ids, [...tom.map((d) => d.id), "healthy", "unknown"]);
-  assert.ok(req.system.length < requestOf({ species: "", description: "x", diseases }).system.length, "lời nhắc ngắn hơn");
+test("lời nhắc ưu tiên bệnh đúng loài, sau đó là ứng viên cùng nhóm lớn", () => {
+  const selected = diseases.find((d) => d.id === "lien-cau-khuan");
+  const sibling = diseases.find((d) => d.species.includes("ca-mu") && !d.species.includes("ca-ro-phi"));
+  const other = diseases.find((d) => d.species.includes("tom-the"));
+  const library = [sibling, selected, other];
+
+  assert.deepEqual(diseasesForPrompt(library, "ca-ro-phi"), [selected, sibling]);
+  const req = requestOf({ species: "ca-ro-phi", diseases: library });
+  const main = req.system.indexOf(`- id: ${selected.id} |`);
+  const secondary = req.system.indexOf("Ứng viên phụ từ các loài cùng nhóm lớn:");
+  assert.ok(main >= 0 && main < secondary);
+  assert.ok(secondary < req.system.indexOf(`- id: ${sibling.id} |`));
+  assert.ok(!req.system.includes(`- id: ${other.id} |`));
+  assert.deepEqual(req.schema.properties.disease_id.enum, [selected.id, sibling.id, "healthy", "unknown"]);
+});
+
+test("lời nhắc Cua biển và cả hai enum chỉ dùng các bệnh trong nhóm Cua", () => {
+  const req = requestOf({ species: "cua-bien", diseases });
+  const crabDiseases = diseases.filter((d) => d.species.includes("cua-bien"));
+  assert.equal(crabDiseases.length, 5);
+  const ids = crabDiseases.map((d) => d.id);
+  assert.deepEqual([...req.system.matchAll(/^- id: (\S+) \|/gm)].map(([, id]) => id), ids);
+  assert.deepEqual(req.schema.properties.disease_id.enum, [...ids, "healthy", "unknown"]);
+  assert.deepEqual(req.schema.properties.differentials.items.properties.disease_id.enum, ids);
+  const disease = crabDiseases.find((d) => d.causes.length >= 3);
+  assert.ok(req.system.includes(`Nhóm tác nhân: ${disease.group} | Mức độ nguy hiểm: ${disease.severity}`));
+  assert.ok(req.system.includes(`Nguyên nhân chính: ${disease.causes.slice(0, 2).join("; ")}\n`));
+  assert.ok(req.system.includes('dùng "unknown" và điền photo_tips'));
+  assert.ok(req.system.includes("nhiệt độ nước, pH, mật độ thả và số ngày nuôi"));
+  assert.ok(req.system.length < requestOf({ diseases }).system.length);
+});
+
+test("không rõ loài thì gửi cả thư viện, nhóm đã biết nhưng trống không lấy bệnh nhóm khác", () => {
+  assert.deepEqual(diseasesForPrompt(diseases, ""), diseases);
+  assert.deepEqual(diseasesForPrompt(diseases, "loai-chua-co"), diseases);
+  const req = requestOf({ species: "cua-bien", diseases: diseases.filter((d) => !d.species.includes("cua-bien")) });
+  assert.deepEqual(req.schema.properties.disease_id.enum, ["healthy", "unknown"]);
+  assert.doesNotMatch(req.system, /^- id: /m);
+});
+
+test("chẩn đoán demo vẫn nhận từ khoá cũ và trả unknown cho Cua biển", () => {
+  const description = "Vật nuôi có đốm trắng trên vỏ";
+  const shrimp = diagnoseDemo({ species: "tom-the", description });
+  assert.equal(shrimp.demo, true);
+  assert.equal(shrimp.disease_id, "dom-trang");
+  const crab = diagnoseDemo({ species: "cua-bien", description });
+  assert.equal(crab.demo, true);
+  assert.equal(crab.species, "Cua biển");
+  assert.equal(crab.disease_id, "unknown");
 });

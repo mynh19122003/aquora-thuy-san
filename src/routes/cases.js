@@ -150,7 +150,7 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
           pondInfo,
           region,
           speciesOther,
-          // Chỉ kinh nghiệm của các bệnh đưa vào lời nhắc (cùng loài), cho lời nhắc ngắn gọn.
+          // Chỉ gửi kinh nghiệm của các bệnh có trong danh mục đưa vào lời nhắc.
           notesText: promptSection(
             new Map([...notes].filter(([id]) => diseasesForPrompt(lib.diseases, species).some((d) => d.id === id)))
           ),

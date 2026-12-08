@@ -8,7 +8,7 @@ import 'disease_screen.dart';
 import 'media.dart';
 import 'widgets.dart';
 
-/// Thư viện bệnh chia theo nhóm lớn: Cá (nước ngọt, nước mặn), Tôm, Ốc, Ếch.
+/// Thư viện bệnh chia theo nhóm lớn và nhóm con của danh mục.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
 
@@ -75,7 +75,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         const SizedBox(height: 16),
         if (list.isEmpty)
           Notice(
-            // Nhóm đã có loài nhưng chưa có bài bệnh nào (ví dụ ốc, ếch): nói rõ đang biên soạn, không báo "không tìm thấy".
+            // Nhóm có loài nhưng chưa có bài bệnh nào: báo đang biên soạn.
             speciesIds != null && q.isEmpty
                 ? 'Nội dung bệnh cho nhóm "${sub?.name ?? group?.name}" đang được kỹ sư biên soạn. Bạn vẫn có thể gửi ảnh để được tư vấn trực tiếp.'
                 : 'Không tìm thấy bệnh phù hợp.',

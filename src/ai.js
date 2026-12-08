@@ -1,12 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
-import { diseases as baseDiseases, products, SPECIES } from "./catalog.js";
+import { diseases as baseDiseases, products, GROUPS, SPECIES } from "./catalog.js";
 import { aiGate } from "./ai-gate.js";
 
 const MODEL = "claude-opus-5-5";
 
 // Phiên bản lời nhắc: đổi khi sửa SYSTEM_PROMPT / WATER_PROMPT, để nhật ký biết mỗi kết quả do bản nào tạo ra.
-export const PROMPT_VERSION = { diagnose: "chan-doan-2026-11-20", water: "nuoc-ao-2026-11-20", nutrition: "dinh-duong-2026-11-25", chat: "tro-chuyen-2026-12-04" };
+export const PROMPT_VERSION = { diagnose: "chan-doan-2026-12-08", water: "nuoc-ao-2026-11-20", nutrition: "dinh-duong-2026-11-25", chat: "tro-chuyen-2026-12-04" };
 
 // Nhà cung cấp và model THỰC SỰ trả lời (Gemini có thể chuyển sang model dự phòng khi quá tải).
 const META = new WeakMap();
@@ -43,29 +43,45 @@ const gemini = process.env.GEMINI_API_KEY
 // Danh mục bệnh lấy từ thư viện hiện hành (gồm bệnh chuyên gia thêm / sửa trong trang quản trị).
 const catalogTextOf = (diseases) =>
   diseases
-    .map(
-      (d) =>
-        `- id: ${d.id} | ${d.name} | Tác nhân: ${d.agent || "chưa rõ"} | Loài: ${d.species.map((x) => SPECIES[x] || x).join(", ")}\n  Dấu hiệu: ${d.symptoms.join("; ")}`
-    )
-    .join("\n");
+    .map((d) => {
+      const causes = d.causes?.slice(0, 2).join("; ");
+      return [
+        `- id: ${d.id} | ${d.name} | Loài: ${d.species.map((x) => SPECIES[x] || x).join(", ")}`,
+        `  Tác nhân: ${d.agent || "chưa rõ"} | Nhóm tác nhân: ${d.group || "chưa rõ"} | Mức độ nguy hiểm: ${d.severity || "chưa rõ"}`,
+        `  Dấu hiệu: ${d.symptoms.join("; ")}`,
+        causes ? `  Nguyên nhân chính: ${causes}` : null,
+      ].filter(Boolean).join("\n");
+    })
+    .join("\n") || "(Không có bệnh trong danh mục này.)";
 
-const systemPromptOf = (diseases) => `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tôm, cá, ốc, ếch tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả.
+function systemPromptOf(diseases, species) {
+  const knownSpecies = Object.hasOwn(SPECIES, species);
+  const primary = knownSpecies ? diseases.filter((d) => d.species.includes(species)) : diseases;
+  const secondary = knownSpecies ? diseases.filter((d) => !d.species.includes(species)) : [];
+  const catalog = [
+    knownSpecies ? "Bệnh của loài đã chọn:" : "Danh mục bệnh mà hệ thống có phác đồ:",
+    catalogTextOf(primary),
+    ...(secondary.length ? ["\nỨng viên phụ từ các loài cùng nhóm lớn:", catalogTextOf(secondary)] : []),
+  ].join("\n");
 
-Danh mục bệnh mà hệ thống có phác đồ:
-${catalogTextOf(diseases)}
+  return `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tôm, cá, ốc, ếch, cua tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả.
+
+${catalog}
 
 Nhiệm vụ:
 1. Quan sát kỹ ảnh (nếu có) và mô tả của người nuôi. Xác định loài nuôi và các dấu hiệu bệnh lý nhìn thấy được.
-2. Chọn bệnh khớp nhất trong danh mục (disease_id). Nếu vật nuôi trông khoẻ mạnh, dùng "healthy". Nếu không đủ dữ kiện hoặc bệnh không có trong danh mục, dùng "unknown".
+2. Chỉ chọn mã bệnh (disease_id) khi dấu hiệu quan sát được phù hợp. Xét bệnh của loài đã chọn trước. Chỉ cân nhắc ứng viên phụ khi dấu hiệu phù hợp với bệnh và có căn cứ về loài nhận diện. Nếu có đủ dữ kiện cho thấy vật nuôi khoẻ mạnh, dùng "healthy". Nếu ảnh mờ, thiếu dữ kiện hoặc không có bệnh phù hợp trong danh mục, dùng "unknown" và điền photo_tips với mẹo chụp lại, chẳng hạn chụp cận vùng tổn thương, đủ sáng và lấy nét.
 3. Đánh giá độ tin cậy (confidence, 0–100) một cách trung thực và có hiệu chỉnh:
    - 85–95: dấu hiệu đặc trưng rõ ràng trên ảnh chất lượng tốt, khớp mô tả.
    - 60–84: dấu hiệu phù hợp nhưng có thể nhầm với bệnh khác.
    - dưới 60: ảnh mờ, thiếu góc chụp, dấu hiệu không đặc trưng, hoặc chỉ có mô tả.
+   Khi độ tin cậy thấp, ưu tiên hỏi ngắn gọn trong summary về thông tin ao còn thiếu: nhiệt độ nước, pH, mật độ thả và số ngày nuôi.
    Bệnh do virus (đốm trắng, đầu vàng) không thể khẳng định chỉ qua ảnh — luôn đặt needs_lab_test = true.
-4. Liệt kê tối đa 3 bệnh có thể nhầm lẫn (differentials) kèm xác suất ước lượng.
+4. Liệt kê tối đa 3 bệnh trong danh mục có thể nhầm lẫn (differentials) kèm xác suất ước lượng. Khi không có ứng viên phù hợp, trả về mảng rỗng.
 5. Viết toàn bộ nội dung bằng tiếng Việt, ngắn gọn, dễ hiểu với người nuôi. Không tự kê thêm tên thuốc thương mại — hệ thống sẽ gắn phác đồ và sản phẩm theo disease_id.
 6. Nếu ảnh không liên quan đến thuỷ sản, đặt disease_id = "unknown", confidence = 0 và giải thích trong summary.
 7. Vùng nuôi (nếu có) chỉ để tham khảo mùa vụ, khí hậu, dịch bệnh thường gặp ở địa phương; không thay cho dấu hiệu quan sát được.`;
+}
 
 const schemaOf = (diseases) => ({
   type: "object",
@@ -95,7 +111,7 @@ const schemaOf = (diseases) => ({
         additionalProperties: false,
         required: ["disease_id", "probability"],
         properties: {
-          disease_id: { type: "string", enum: diseases.map((d) => d.id) },
+          disease_id: { type: "string", ...(diseases.length ? { enum: diseases.map((d) => d.id) } : {}) },
           probability: { type: "integer" },
         },
       },
@@ -131,12 +147,18 @@ export function diagnose(input) {
 }
 
 /**
- * Bệnh đưa vào lời nhắc: chỉ các bệnh của loài người nuôi chọn (lời nhắc ngắn hơn nhiều, tốn ít hạn mức hơn,
- * AI ít chọn nhầm bệnh của loài khác). Chọn "Đối tượng khác" hoặc loài chưa có bệnh nào thì gửi cả thư viện.
+ * Đưa bệnh của loài đã chọn lên trước, sau đó là bệnh của các loài khác trong cùng nhóm lớn.
+ * Gửi cả thư viện nếu người nuôi chọn "Đối tượng khác" hoặc mã loài không xác định.
  */
 export function diseasesForPrompt(diseases, species) {
   const own = species ? diseases.filter((d) => d.species.includes(species)) : [];
-  return own.length ? own : diseases;
+  const group = GROUPS.find((g) => g.subgroups.some((s) => s.species.includes(species)));
+  if (!group) return own.length ? own : diseases;
+  const groupSpecies = new Set(group.subgroups.flatMap((s) => s.species));
+  const secondary = diseases.filter((d) =>
+    !d.species.includes(species) && d.species.some((id) => groupSpecies.has(id))
+  );
+  return [...own, ...secondary];
 }
 
 function userText({ images = [], description, species, speciesOther, pondInfo, region }) {
@@ -158,7 +180,7 @@ function userText({ images = [], description, species, speciesOther, pondInfo, r
 // Lời nhắc theo thư viện hiện hành; kiến thức kỹ thuật viên đã xuất bản được nối thêm phía sau.
 export function requestOf(input) {
   const diseases = diseasesForPrompt(input.diseases || baseDiseases, input.species);
-  const base = systemPromptOf(diseases);
+  const base = systemPromptOf(diseases, input.species);
   return {
     system: input.notesText ? `${base}\n\n${input.notesText}` : base,
     schema: schemaOf(diseases),

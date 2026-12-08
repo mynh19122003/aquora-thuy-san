@@ -9,9 +9,26 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aquora-lib-"));
 process.env.AQUORA_DATA_DIR = dir;
 delete process.env.MONGODB_URI;
 const { getLibrary, saveDisease, saveGallery, validateDisease, isMediaFile } = await import("../src/library.js");
+const { diseases, products, SPECIES, GROUPS } = await import("../src/catalog.js");
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const base = { name: "Bệnh mới của ốc", severity: "Trung bình", species: ["oc-buou"], symptoms: "Ốc bỏ ăn\nVỏ mỏng" };
+
+test("danh mục 54 bệnh có mã riêng, loài và sản phẩm hợp lệ", () => {
+  const ids = new Set(diseases.map((d) => d.id));
+  const productIds = new Set(products.map((p) => p.id));
+  assert.equal(diseases.length, 54);
+  assert.equal(ids.size, diseases.length);
+  for (const disease of diseases) {
+    assert.ok(disease.species.length > 0, disease.id);
+    for (const id of disease.species) assert.ok(Object.hasOwn(SPECIES, id), `${disease.id}: ${id}`);
+    for (const id of disease.productIds) assert.ok(productIds.has(id), `${disease.id}: ${id}`);
+  }
+  assert.equal(SPECIES["cua-bien"], "Cua biển");
+  assert.deepEqual(GROUPS.find((g) => g.id === "cua"), {
+    id: "cua", name: "Cua", subgroups: [{ id: "cua", name: "Cua", species: ["cua-bien"] }],
+  });
+});
 
 test("danh mục có cá chép, trắm cỏ trong bệnh xuất huyết (theo góp ý của khách)", async () => {
   const { diseaseById } = await getLibrary();
@@ -41,6 +58,18 @@ test("sửa bệnh gốc, ẩn bệnh: bệnh ẩn không còn trong danh sách 
   assert.equal((await getLibrary()).diseaseById["xuat-huyet"], undefined);
   const all = await getLibrary({ includeHidden: true });
   assert.equal(all.diseaseById["xuat-huyet"].updatedBy, "KS Lan");
+});
+
+test("bản sửa admin của bệnh cua ghi đè nội dung và giữ liên kết sản phẩm", async () => {
+  const id = "dom-trang-cua-bien";
+  const original = (await getLibrary()).diseaseById[id];
+  const name = "Bệnh đốm trắng trên cua biển";
+  assert.deepEqual(await saveDisease(id, { ...original, name }, "KS Lan"), { id });
+  const updated = (await getLibrary()).diseaseById[id];
+  assert.equal(updated.name, name);
+  assert.deepEqual(updated.species, ["cua-bien"]);
+  assert.deepEqual(updated.productIds, original.productIds);
+  assert.equal(updated.builtIn, true);
 });
 
 test("ảnh: chỉ nhận tên file ảnh minh hoạ hợp lệ, chặn đường dẫn lạ", async () => {
