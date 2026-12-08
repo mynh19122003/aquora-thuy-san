@@ -53,6 +53,24 @@ Người dùng có thể gọi bằng tên này ("giao cho Bin", "Su test xong c
      - lỗi buộc phải đổi phạm vi hoặc thiết kế;
      - sau 3 vòng sửa mà vẫn chưa đạt.
 
+## Bàn giao khi hết quota (người dùng chốt 08/12/2026)
+
+AI không tự biết lúc nào hết quota, nên **mọi lời giao việc** (Bin, Su, Mây) phải kèm câu:
+
+> Sau mỗi bước xong, cập nhật `.phoi-hop/ban-giao-<id>.md` (id: codex / agy / agy2): việc gì, đã xong bước nào, file đã sửa,
+> bước tiếp theo cụ thể, lệnh kiểm tra cần chạy lại, điều còn nghi ngờ. Ghi đè file, giữ ngắn gọn (≤ 60 dòng).
+
+- **Trước khi giao:** đọc quota (trang văn phòng `/api/quota`, hoặc `rate_limits` trong phiên Codex mới nhất).
+  - Từ 90% trở lên: giao việc nhỏ, hoặc chờ đến lúc hồi phục.
+- **Khi log báo hết lượt dùng** (rate limit, quota, 429, "usage limit"):
+  - Claude ghi `.phoi-hop/het-quota-<id>.json` `{"at":ms,"hoiPhuc":ms|null,"lyDo":"…"}`. Văn phòng chuyển sang "tăng ca".
+  - Claude báo người dùng giờ hồi phục.
+  - Việc gấp thì chuyển sang AI còn quota, kèm file bàn giao.
+- **Khi hồi phục:**
+  - Xoá `het-quota-<id>.json`.
+  - Giao lại bằng câu: "Đọc .phoi-hop/ban-giao-<id>.md rồi làm tiếp từ bước tiếp theo." Với Codex thì dùng `codex exec resume --last` nếu cùng phiên.
+- Việc xong hẳn thì ghi dòng đầu file bàn giao là `XONG`.
+
 ## Giao việc cho Codex
 
 **Trước khi giao:**
