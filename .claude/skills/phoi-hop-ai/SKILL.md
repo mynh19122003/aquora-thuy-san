@@ -73,6 +73,15 @@ cd /Users/mac/development/aquora && git diff > .phoi-hop/diff-<viec>.patch && pe
 - Nếu agy hỏi xin quyền chạy lệnh mà không có người bấm, Claude tự chạy analyze/test và chỉ giao agy phần rà diff và
   ảnh chụp.
 
+## Văn phòng AI (xem ai đang làm gì)
+
+`node scripts/van-phong.js` (hoặc preview "van-phong" trong `.claude/launch.json`), rồi mở http://127.0.0.1:3300.
+Trang đọc tiến trình `codex exec` / Codex đang mở / `agy --print`, và câu cuối trong nhật ký `.phoi-hop/`.
+
+Claude **ghi trạng thái của mình** vào `.phoi-hop/claude.json` mỗi khi đổi việc:
+`{"busy": true, "at": <Date.now()>, "say": "<đang làm gì, 1–2 câu>"}`. Khi xong việc và chờ người dùng, ghi `"busy": false`.
+Đặt tên nhật ký đúng mẫu `codex-<viec>.log`, `agy-<viec>.log`, `kiem-thu-<viec>.md` để trang đọc được.
+
 ## Làm song song
 
 Hai AI cùng sửa mã thì mỗi bên một worktree (`git worktree add ../aquora-<viec> -b <viec>`). Không bao giờ để hai bên

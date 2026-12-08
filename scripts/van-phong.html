@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Văn phòng AI — Tôm Cá Khoẻ</title>
+<style>
+  :root { --ink:#0F2E3D; --muted:#5B717B; --brand:#0B6E6B; --line:#E3ECEE; --floor:#EAF2F1; --wall:#D8ECEA; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink);
+    background: linear-gradient(180deg, #E4F3F6, #F2F8F9); min-height:100vh; }
+  header { display:flex; align-items:center; gap:14px; padding:18px 24px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.35rem; }
+  header .task { flex:1; min-width:240px; color:var(--muted); font-size:.9rem; }
+  header .task b { color:var(--ink); }
+  .pill { font-size:.78rem; font-weight:600; padding:4px 10px; border-radius:999px; background:#fff; border:1px solid var(--line); }
+
+  .room { position:relative; margin:0 24px 24px; border-radius:24px; overflow:hidden;
+    background: linear-gradient(180deg, var(--wall) 0 38%, #C7E3DF 38% 39%, var(--floor) 39%);
+    box-shadow: 0 8px 24px rgba(14,80,90,.10); padding: 28px 24px 30px; }
+  .window { position:absolute; top:18px; width:120px; height:70px; border-radius:10px; background:linear-gradient(180deg,#bfe6f5,#e8f7fb);
+    border:5px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+  .window::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent 48%,#fff 48% 52%,transparent 52%); }
+  .w1 { left:6%; } .w2 { right:6%; }
+  .plant { position:absolute; bottom:22px; width:34px; height:54px; }
+  .plant::before { content:""; position:absolute; bottom:0; left:5px; width:24px; height:20px; background:#b9785a; border-radius:4px 4px 8px 8px; }
+  .plant::after { content:""; position:absolute; bottom:16px; left:0; width:34px; height:40px; background:radial-gradient(circle at 30% 60%,#2f9e6b 30%,transparent 31%),radial-gradient(circle at 70% 50%,#3bb37b 30%,transparent 31%),radial-gradient(circle at 50% 25%,#279160 32%,transparent 33%); }
+  .p1 { left:12px; } .p2 { right:12px; }
+  .sign { text-align:center; position:relative; z-index:1; margin:0 auto 18px; width:max-content; background:#fff; padding:6px 16px; border-radius:10px;
+    font-weight:700; color:var(--brand); box-shadow:0 2px 6px rgba(0,0,0,.06); font-size:.95rem; }
+
+  .desks { position:relative; z-index:1; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:22px; margin-top:70px; align-items:end; }
+  .desk { position:relative; display:flex; flex-direction:column; align-items:center; }
+
+  .bubble { position:relative; width:100%; min-height:86px; background:#fff; border-radius:16px; padding:10px 12px; font-size:.85rem;
+    box-shadow:0 4px 14px rgba(14,80,90,.10); margin-bottom:16px; color:var(--ink); word-break:break-word; }
+  .bubble .text { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+  .bubble::after { content:""; position:absolute; bottom:-9px; left:50%; transform:translateX(-50%); border:9px solid transparent; border-top-color:#fff; border-bottom:0; }
+  .bubble .meta { display:block; color:var(--muted); font-size:.72rem; margin-top:4px; }
+
+  .scene { position:relative; width:190px; height:150px; }
+  /* người */
+  .person { position:absolute; left:50%; bottom:58px; transform:translateX(-50%); width:70px; height:86px; }
+  .head { position:absolute; left:15px; top:0; width:40px; height:40px; border-radius:50%; background:#F3C9A5; }
+  .hair { position:absolute; left:13px; top:-3px; width:44px; height:22px; border-radius:22px 22px 6px 6px; }
+  .body { position:absolute; left:5px; top:36px; width:60px; height:50px; border-radius:22px 22px 8px 8px; }
+  .eye { position:absolute; top:18px; width:5px; height:5px; border-radius:50%; background:#2b2b2b; }
+  .eye.l { left:26px; } .eye.r { left:39px; }
+  .busy .eye { animation: blink 3.5s infinite; }
+  .idle .eye { height:2px; top:21px; border-radius:2px; }
+  .zz { position:absolute; right:-6px; top:-14px; font-weight:800; color:var(--muted); opacity:0; }
+  .idle .zz { animation: zz 2.4s infinite; }
+  /* bàn + máy tính */
+  .table { position:absolute; bottom:28px; left:0; right:0; height:16px; background:#A9785A; border-radius:6px; box-shadow:0 4px 0 #8c6047; }
+  .leg { position:absolute; bottom:0; width:10px; height:30px; background:#8c6047; border-radius:3px; }
+  .leg.l { left:18px; } .leg.r { right:18px; }
+  .monitor { position:absolute; bottom:44px; left:50%; transform:translateX(-50%); width:86px; height:56px; background:#23313a; border-radius:8px; padding:5px; z-index:2; }
+  .monitor::after { content:""; position:absolute; bottom:-10px; left:37px; width:12px; height:10px; background:#23313a; }
+  .screen { width:100%; height:100%; border-radius:4px; background:#0d1b22; overflow:hidden; position:relative; }
+  .busy .screen { background:#0f2a2a; }
+  .code { position:absolute; left:6px; right:6px; height:3px; border-radius:2px; background:#2fd3b5; opacity:.8; }
+  .busy .code { animation: type 1.2s infinite; }
+  .idle .code { opacity:.15; }
+  .code:nth-child(1){top:6px;width:60%} .code:nth-child(2){top:13px;width:80%;animation-delay:.2s}
+  .code:nth-child(3){top:20px;width:45%;animation-delay:.4s} .code:nth-child(4){top:27px;width:70%;animation-delay:.6s}
+  .code:nth-child(5){top:34px;width:55%;animation-delay:.8s}
+  .person { z-index:1; } .person.front { bottom:58px; }
+  .busy .person { animation: bob .6s infinite alternate; }
+
+  .nameplate { margin-top:10px; text-align:center; }
+  .nameplate b { display:block; font-size:1.05rem; }
+  .nameplate span { color:var(--muted); font-size:.8rem; }
+  .status { display:inline-flex; align-items:center; gap:6px; margin-top:6px; font-size:.78rem; font-weight:700; padding:3px 10px; border-radius:999px; }
+  .status i { width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .on .status { background:#E3F5E8; color:#157F3D; } .on .status i { animation: pulse 1.2s infinite; }
+  .off .status { background:#EEF2F3; color:#5B717B; }
+
+  /* màu từng bạn */
+  .claude .hair { background:#C15F3C; } .claude .body { background:#D97757; }
+  .codex .hair { background:#1f1f1f; } .codex .body { background:#2a2a2a; }
+  .agy .hair { background:#3b6fd8; } .agy .body { background:linear-gradient(135deg,#4285F4,#9B72CB,#D96570); }
+
+  footer { margin:0 24px 24px; color:var(--muted); font-size:.8rem; display:flex; gap:16px; flex-wrap:wrap; }
+
+  @keyframes type { 0%{transform:scaleX(.3);transform-origin:left} 100%{transform:scaleX(1);transform-origin:left} }
+  @keyframes bob { from{transform:translate(-50%,0)} to{transform:translate(-50%,-3px)} }
+  @keyframes blink { 0%,92%,100%{transform:scaleY(1)} 95%{transform:scaleY(.1)} }
+  @keyframes zz { 0%{opacity:0;transform:translate(0,0)} 40%{opacity:1} 100%{opacity:0;transform:translate(10px,-16px)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; } }
+  @media (max-width: 760px) { .desks { grid-template-columns:1fr; } .room { margin:0 10px 16px; } header { padding:14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Văn phòng AI</h1>
+  <div class="task" id="task">Đang tải…</div>
+  <span class="pill" id="changed"></span>
+  <span class="pill" id="clock"></span>
+</header>
+<div class="room">
+  <div class="window w1"></div><div class="window w2"></div>
+  <div class="plant p1"></div><div class="plant p2"></div>
+  <div class="sign">Dự án Tôm Cá Khoẻ</div>
+  <div class="desks" id="desks"></div>
+</div>
+<footer>
+  <span>Trạng thái thật lấy từ tiến trình đang chạy và nhật ký trong <code>.phoi-hop/</code>, tự cập nhật 3 giây một lần.</span>
+</footer>
+<script>
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ago = (s) => s == null ? "" : s < 60 ? `${s} giây trước` : s < 3600 ? `${Math.round(s / 60)} phút trước` : `${Math.round(s / 3600)} giờ trước`;
+  function desk(d) {
+    const live = d.busy ? "on busy" : "off idle";
+    const extra = [d.mode, d.runFor && `chạy ${d.runFor}`, ago(d.since)].filter(Boolean).join(" · ");
+    return `<div class="desk ${d.id} ${live}">
+      <div class="bubble"><span class="text">${esc(d.say)}</span><span class="meta">${esc(extra)}${d.report ? ` · báo cáo: ${esc(d.report)}` : ""}</span></div>
+      <div class="scene">
+        <div class="person"><div class="hair"></div><div class="head"></div><i class="eye l"></i><i class="eye r"></i><div class="body"></div><span class="zz">z z</span></div>
+        <div class="monitor"><div class="screen"><i class="code"></i><i class="code"></i><i class="code"></i><i class="code"></i><i class="code"></i></div></div>
+        <div class="table"></div><div class="leg l"></div><div class="leg r"></div>
+      </div>
+      <div class="nameplate"><b>${esc(d.name)}</b><span>${esc(d.role)}</span><br>
+        <span class="status"><i></i>${d.busy ? "Đang làm việc" : "Đang rảnh"}</span></div>
+    </div>`;
+  }
+  async function tick() {
+    try {
+      const s = await fetch("/api/state", { cache: "no-store" }).then((r) => r.json());
+      document.getElementById("desks").innerHTML = s.desks.map(desk).join("");
+      document.getElementById("task").innerHTML = s.task ? `Việc gần nhất: <b>${esc(s.task.title)}</b>` : "Chưa có việc nào.";
+      document.getElementById("changed").textContent = s.changed ? `${s.changed} tệp đang sửa, chưa commit` : "Không có tệp chưa commit";
+      document.getElementById("clock").textContent = new Date(s.now).toLocaleTimeString("vi-VN");
+    } catch {
+      document.getElementById("task").textContent = "Mất kết nối với máy chủ văn phòng.";
+    }
+  }
+  tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

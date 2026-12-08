@@ -35,6 +35,14 @@
         "server.js"
       ],
       "port": 3200
+    },
+    {
+      "name": "van-phong",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/van-phong.js"
+      ],
+      "port": 3300
     }
   ]
 }
