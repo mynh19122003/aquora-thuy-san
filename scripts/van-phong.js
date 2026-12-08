@@ -22,6 +22,13 @@ const BODY_LIMIT = 16 * 1024;
 const REPORT_LIMIT = 1024 * 1024;
 const PORT = Number(process.env.VAN_PHONG_PORT || 3300);
 
+const NGUOI = {
+  claude: { name: "Claude", fullName: "Claude Code", role: "Điều phối" },
+  codex: { name: "Bin", fullName: "Codex", role: "Code" },
+  agy: { name: "Su", fullName: "Antigravity 1", role: "Kiểm thử" },
+  agy2: { name: "Mây", fullName: "Antigravity 2", role: "Tìm tài liệu" },
+};
+
 const safe = async (fn, fallback) => { try { return await fn(); } catch { return fallback; } };
 const trySync = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
 
@@ -45,7 +52,7 @@ async function processes() {
   return {
     codexExec: find(/codex(-darwin[^ ]*)?\/[^ ]*codex exec|\bcodex exec\b/, /zsh -c|perl -e/),
     codexTui: find(/\/codex\s*$/),
-    agy: find(/\bagy --print\b/, /zsh -c|perl -e|\[TIM-TAI-LIEU\]/),
+    agy: find(/\bagy --print\b/, /zsh -c|perl -e|\[TIM-TAI-LIEU\]|\bagy --print \/quota\s*$/),
     research: find(/\bagy --print \[TIM-TAI-LIEU\]/, /zsh -c|perl -e/),
   };
 }
@@ -79,6 +86,8 @@ const sayIdle = (j, fallback) => (j?.viec ? `Vừa xong: ${j.viec}. Đang nghỉ
 const elapsed = (ps) => (ps[0] ? ps[0].trim().split(/\s+/)[1] : "");
 
 async function state() {
+  // Làm mới ngầm để lệnh /quota không chặn nhịp cập nhật mặt bằng.
+  void quota();
   const ps = await processes();
   const ago = (t) => (t ? Math.round((Date.now() - t) / 1000) : null);
 
@@ -105,36 +114,33 @@ async function state() {
     return report ? { file: path.basename(report.duongDan), title: report.ten } : null;
   })();
 
+  const now = Date.now();
   return {
-    now: Date.now(),
+    now,
     task,
     changed,
     desks: [
       {
         id: "claude",
-        name: "Claude",
         model: typeof claudeState?.model === "string" ? claudeState.model : null,
-        role: "Giao việc · điều phối",
         busy: claudeState ? claudeState.busy !== false && ago(claudeState.at) < 900 : false,
         say: claudeState?.say || "Đang chờ việc mới từ chủ dự án.",
         since: claudeState ? ago(claudeState.at) : null,
       },
       {
         id: "codex",
-        name: "Codex",
         model: models.codex?.model || null,
-        role: "Viết mã",
         busy: codexBusy,
         runFor: elapsed(ps.codexExec.length ? ps.codexExec : ps.codexTui),
         mode: ps.codexExec.length ? "tự chạy" : ps.codexTui.length ? "bạn đang mở" : "",
-        say: codexBusy ? sayBusy(job("codex"), codexLog?.file, "Đang làm việc Claude giao") : sayIdle(job("codex"), "Rảnh, chờ Claude giao việc."),
+        say: codexBusy
+          ? sayBusy(job("codex"), codexLog?.file, `Đang làm việc ${NGUOI.claude.name} giao`)
+          : sayIdle(job("codex"), `Rảnh, chờ ${NGUOI.claude.name} giao việc.`),
         since: ago(codexBusy ? codexLog?.mtime : codexSummary?.mtime),
       },
       {
         id: "agy",
-        name: "Antigravity 1",
         model: models.agy?.model || null,
-        role: "Kiểm thử · iOS · Android · báo lỗi",
         busy: agyBusy,
         runFor: elapsed(ps.agy),
         say: agyBusy ? sayBusy(job("agy"), agyLog?.file, "Đang kiểm thử") : sayIdle(job("agy"), "Rảnh, chờ có bản để kiểm."),
@@ -143,16 +149,17 @@ async function state() {
       },
       {
         id: "agy2",
-        name: "Antigravity 2",
         model: models.agy2?.model || null,
-        role: "Tìm tài liệu · ảnh · giấy phép",
         busy: resBusy,
         runFor: elapsed(ps.research),
         say: resBusy ? sayBusy(job("agy2"), resLog?.file, "Đang tìm tài liệu") : sayIdle(job("agy2"), "Rảnh, chờ việc tìm tài liệu."),
         report: resReport?.name || null,
         since: ago((resBusy ? resLog : resReport ?? resLog)?.mtime),
       },
-    ],
+    ].map((desk) => {
+      const shift = shiftStatus(desk.id, now);
+      return { ...desk, ...NGUOI[desk.id], ...shift, busy: desk.busy && !shift.offShift };
+    }),
   };
 }
 
@@ -456,6 +463,31 @@ function quota() {
   return quotaPending;
 }
 
+function shiftStatus(id, now) {
+  const data = quotaCache?.data[id];
+  const windows = (data?.windows ?? [data?.primary, data?.secondary]).filter((window) =>
+    window && (window.resetAt === null || window.resetAt > now));
+  const percent = windows.length ? Math.max(...windows.map((window) => window.usedPercent)) : null;
+  const blockers = windows.filter((window) => window.usedPercent >= 100).map((window) => window.resetAt);
+  const marker = trySync(() => {
+    checkDirectory(DIR);
+    const file = path.join(DIR, `het-quota-${id}.json`);
+    return withFile(file, (fd, stat) => {
+      if (stat.size > BODY_LIMIT) return null;
+      return JSON.parse(readBytes(fd, stat.size));
+    });
+  }, null);
+  if (Number.isFinite(marker?.at) && marker.at <= now &&
+      (marker.hoiPhuc === null || (Number.isFinite(marker.hoiPhuc) && marker.hoiPhuc > now))) {
+    blockers.push(marker.hoiPhuc);
+  }
+  return {
+    quotaPercent: percent,
+    offShift: blockers.length > 0,
+    resumesAt: blockers.length && blockers.every(Number.isFinite) ? Math.max(...blockers) : null,
+  };
+}
+
 const MODEL_SOURCES = {
   codex: ["codex", ["debug", "models"]],
   agy: ["agy", ["models"]],
@@ -547,6 +579,7 @@ async function saveModels(body) {
 }
 
 const REPORT_SOURCES = [
+  ...Object.keys(NGUOI).map((id) => [DIR, new RegExp(`^ban-giao-${id}\\.md$`), id, "Bàn giao"]),
   [DIR, /^codex-.*\.md$/, "codex", "Báo cáo"],
   [DIR, /^kiem-thu-.*\.md$/, "agy", "Kiểm thử"],
   [DIR, /^tim-.*\.md$/, "agy2", "Tìm tài liệu"],
@@ -567,7 +600,7 @@ function reportFiles(onlyDirectory) {
       const id = createHash("sha256").update(duongDan).digest("hex").slice(0, 32);
       const report = trySync(() => withFile(file, (fd, stat) => {
         const first = readBytes(fd, Math.min(stat.size, 4096));
-        const fallback = name.slice(0, -3).replace(/[-_]+/g, " ");
+        const fallback = loai === "Bàn giao" ? `Bàn giao của ${NGUOI[ai].name}` : name.slice(0, -3).replace(/[-_]+/g, " ");
         const ten = /^#\s+([^\r\n]+)/m.exec(first)?.[1].trim() || fallback;
         return { id, ten, ai, loai, viec: fallback, at: stat.mtimeMs, bytes: stat.size, duongDan };
       }), null);
@@ -639,7 +672,8 @@ http
         return json(res, 200, updateProposal(proposals, row, body.trangThai));
       }
       if (get && (pathname === "/" || pathname === "/index.html")) {
-        const page = fs.readFileSync(PAGE_FILE, "utf8");
+        const people = JSON.stringify(NGUOI).replace(/</g, "\\u003c");
+        const page = fs.readFileSync(PAGE_FILE, "utf8").replace("<!-- NGUOI -->", () => people);
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
         return res.end(page);
       }

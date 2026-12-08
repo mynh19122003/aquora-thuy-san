@@ -12,6 +12,11 @@
     --lilac:#e6dcff; --peach:#ffded8; --mint:#d9f2e6; --butter:#f9e9b3; --blue:#dce8fb;
     --hall:#eee7e9; --outline:#716184; --plaster:#faf3ff; --floor-shadow:#b4a5bf;
     --glass:#e9f8ff; --sky:#a9d9fa; --horizon:#f2f9ff; --sun:#fff5b8;
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
+    --space-5:20px; --space-6:24px; --space-7:28px;
+    --text-small:12px; --text-body:16px; --text-title:22px;
+    --weight-normal:400; --weight-strong:700;
+    --quota-warning:#bb8425; --off-shift-dot:#6f6f75;
     --active:#216047; --active-bg:#dff4e7; --accent:#7850bf;
   }
   body[data-period="afternoon"] { --sky:#f5b2a0; --horizon:#fff0b6; }
@@ -21,41 +26,39 @@
     --lilac:#433458; --peach:#563747; --mint:#274940; --butter:#4f403d; --blue:#293b55;
     --hall:#362b41; --outline:#af9bc7; --plaster:#615173; --floor-shadow:#100d19;
     --glass:#43617d; --sky:#292454; --horizon:#4d3670; --sun:#fff0cc;
+    --off-shift-dot:#a4a4ad;
     --active:#abf3c8; --active-bg:#263f37; --accent:#d6b4ff;
   }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.45 system-ui,sans-serif; }
-  .shell { max-width:1184px; margin:auto; padding:28px 24px 24px; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:var(--weight-normal) var(--text-body)/1.45 system-ui,sans-serif; }
+  .shell { max-width:1184px; margin:auto; padding:var(--space-7) var(--space-6) var(--space-6); }
   .masthead,.floor-heading,.status-bar,.pill,.profile-head { display:flex; align-items:center; }
-  .masthead { justify-content:space-between; gap:16px; margin-bottom:20px; }
-  .brand { display:flex; align-items:center; gap:13px; }
-  .brand-icon { flex:none; width:48px; height:48px; border-radius:16px; background:var(--lilac); color:var(--accent); padding:10px; }
+  .masthead { justify-content:space-between; gap:var(--space-4); margin-bottom:var(--space-5); }
+  .brand { display:flex; align-items:center; gap:var(--space-3); }
+  .brand-icon { flex:none; width:48px; height:48px; border-radius:16px; background:var(--lilac); color:var(--accent); padding:var(--space-2); }
   h1,h2,h3,p { margin:0; }
-  h1 { font-size:clamp(1.55rem,4vw,2.25rem); line-height:1.04; letter-spacing:-.055em; }
-  .project { margin-top:4px; color:var(--muted); font-size:.83rem; font-weight:650; }
-  .status-bar { gap:8px; flex-wrap:wrap; }
-  .pill { gap:7px; min-height:31px; padding:4px 11px; border-radius:999px; border:1px solid var(--line); background:var(--surface); white-space:nowrap; font-size:.79rem; font-weight:680; }
+  h1 { font-size:var(--text-title); line-height:1.15; letter-spacing:-.03em; }
+  .project { margin-top:var(--space-1); color:var(--muted); font-size:var(--text-small); font-weight:var(--weight-strong); }
+  .status-bar { gap:var(--space-2); flex-wrap:wrap; }
+  .pill { gap:var(--space-2); min-height:31px; padding:var(--space-1) var(--space-3); border-radius:999px; border:1px solid var(--line); background:var(--surface); white-space:nowrap; font-size:var(--text-small); font-weight:var(--weight-strong); }
   .pill i,.profile-status::before { width:8px; height:8px; border-radius:50%; background:currentColor; }
   #busy-count { color:var(--active); background:var(--active-bg); }
   #clock { font-variant-numeric:tabular-nums; }
-  .office { border:1px solid var(--line); border-radius:26px; padding:7px; background:var(--surface); box-shadow:0 10px 28px #39264312; }
-  .floor-heading { justify-content:space-between; gap:12px; padding:7px 12px 8px; }
-  .floor-heading h2 { font-size:.94rem; }
-  #connection,.scroll-hint { color:var(--muted); font-size:.78rem; }
-  .scroll-hint { display:none; }
-  .map-scroll { overflow-x:auto; border-radius:19px; scrollbar-color:var(--accent) var(--paper); }
-  .map-scroll:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-  .map { width:1120px; height:560px; position:relative; isolation:isolate; background:var(--hall); }
+  .office { border:1px solid var(--line); border-radius:26px; padding:var(--space-2); background:var(--surface); box-shadow:0 10px 28px #39264312; }
+  .floor-heading { justify-content:space-between; gap:var(--space-3); padding:var(--space-2) var(--space-3) var(--space-2); }
+  .floor-heading h2 { font-size:var(--text-body); }
+  #connection { color:var(--muted); font-size:var(--text-small); }
+  .map-frame { position:relative; aspect-ratio:2; overflow:hidden; border-radius:16px; }
+  .map { position:absolute; inset:0 auto auto 0; transform-origin:top left; transform:scale(var(--map-scale, 1)); width:1120px; height:560px; isolation:isolate; background:var(--hall); }
   .art { width:100%; height:100%; display:block; }
   .art text { fill:var(--ink); font-family:system-ui,sans-serif; }
-  .room-tag { font-size:15px; font-weight:800; }
-  .desk-label { font-size:12px; font-weight:750; text-anchor:middle; }
+  .room-tag { font-size:var(--text-body); font-weight:var(--weight-strong); }
+  .desk-label { font-size:var(--text-body); font-weight:var(--weight-strong); text-anchor:middle; }
+  .art .desk-full-name { fill:var(--muted); font-size:var(--text-small); text-anchor:middle; }
   .wall { fill:none; stroke:var(--outline); stroke-width:9; stroke-linecap:round; stroke-linejoin:round; }
   .cap { stroke:var(--plaster); stroke-width:4; }
   .threshold { fill:var(--plaster); stroke:var(--outline); stroke-width:1; }
   .glass { fill:var(--glass); fill-opacity:.65; stroke:var(--outline); stroke-width:3; }
-  .art .neon { fill:#9b346b; font-size:15px; font-style:italic; font-weight:850; }
-  .led { fill:none; stroke:#b172db; stroke-width:3; stroke-linecap:round; }
   .stars,.moon { display:none; }
   [data-period="night"] .stars,[data-period="night"] .moon { display:inline; }
   [data-period="night"] .sun { display:none; }
@@ -65,20 +68,20 @@
   [data-period="night"] .furniture { filter:brightness(.82) saturate(.85); }
   .screen { fill:#3d3858; }
   .screen-lines { fill:none; stroke:#8c83a6; stroke-width:2; stroke-linecap:round; }
+  .station[data-off-shift] .screen { fill:#252432; }
+  .station[data-off-shift] .screen-lines { visibility:hidden; }
+  .station[data-off-shift] .chair { transform:translateY(12px); }
+  .station[data-off-shift] .desk-model { visibility:hidden; }
   .station[data-typing] .screen { fill:#234d49; filter:drop-shadow(0 0 5px #68efb694); }
   .station[data-typing] .screen-lines { stroke:#9ff9c4; animation:screen-pulse 1.6s ease-in-out infinite alternate; }
   .desk-progress rect { fill:var(--active-bg); }
   .desk-progress path { stroke:var(--active); stroke-width:3; stroke-linecap:round; animation:desk-progress 1.8s ease-in-out infinite alternate; }
-  .art .desk-progress text { fill:var(--active); font-size:10px; font-weight:750; text-anchor:middle; }
-  .art .desk-model { fill:var(--muted); font-size:10px; font-weight:720; text-anchor:middle; }
+  .art .desk-progress text { fill:var(--active); font-size:var(--text-small); font-weight:var(--weight-strong); text-anchor:middle; }
+  .art .desk-model { fill:var(--muted); font-size:var(--text-small); font-weight:var(--weight-strong); text-anchor:middle; }
   @keyframes desk-progress { to { transform:translateX(46px); } }
-  .kanban { position:absolute; left:731px; top:79px; width:147px; border:2px solid var(--outline); border-radius:10px; padding:6px; background:var(--surface); box-shadow:0 4px var(--floor-shadow); }
-  .kanban h3 { font-size:.76rem; margin-bottom:3px; }
-  #task { font-size:.67rem; line-height:1.23; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
-  .kanban-lanes { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:5px; }
-  .lane { background:var(--lilac); border-radius:5px; padding:3px 4px; min-width:0; font-size:.64rem; font-weight:720; }
-  .lane:nth-child(2) { background:var(--mint); }
-  .lane span { display:block; font-weight:550; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .kanban { position:absolute; left:731px; top:79px; width:147px; border:2px solid var(--outline); border-radius:10px; padding:var(--space-2); background:var(--surface); box-shadow:0 4px var(--floor-shadow); }
+  .kanban h3 { font-size:var(--text-small); margin-bottom:var(--space-1); }
+  #task { font-size:var(--text-small); line-height:1.23; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
   .actor { position:absolute; top:0; left:0; width:0; height:0; pointer-events:none; }
   .sprite { display:block; position:absolute; width:60px; height:67px; left:-30px; bottom:-3px; overflow:visible; }
   .character { transform-origin:30px 59px; }
@@ -92,37 +95,44 @@
   .actor[data-pose="coffee"] .coffee,.actor[data-pose="water"] .water,
   .actor[data-pose="phone"] .phone,.actor[data-pose="game"] .game { display:inline; }
   .actor[data-pose="coffee"] .steam,.actor[data-pose="water"] .drops { animation:drift 1.1s ease-out infinite; }
-  .speech { position:absolute; bottom:66px; left:0; transform:translateX(-50%); width:max-content; max-width:172px; padding:5px 8px; background:var(--surface); border:1px solid var(--line); border-radius:11px; box-shadow:0 3px 0 #38264c21; font-size:.73rem; font-weight:700; line-height:1.27; overflow-wrap:anywhere; }
+  .speech { position:absolute; bottom:66px; left:0; transform:translateX(-50%); width:max-content; max-width:172px; padding:var(--space-1) var(--space-2); background:var(--surface); border:1px solid var(--line); border-radius:11px; box-shadow:0 3px 0 #38264c21; font-size:var(--text-small); font-weight:var(--weight-strong); line-height:1.27; overflow-wrap:anywhere; }
   .speech::after { content:""; position:absolute; width:7px; height:7px; background:inherit; border:solid var(--line); border-width:0 1px 1px 0; transform:rotate(45deg); bottom:-5px; left:calc(50% - 4px); }
   .speech span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
   .actor[data-pose="work"] .speech span { -webkit-line-clamp:2; }
   .actor.claude[data-pose="work"] .speech { max-width:150px; }
   .actor[data-pose="handoff"] .speech { background:var(--butter); max-width:220px; }
-  .people { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:13px; }
-  .profile { border:1px solid var(--line); border-top:4px solid var(--identity); border-radius:15px; background:var(--surface); padding:9px 11px; min-width:0; }
+  .people { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); margin-top:var(--space-3); }
+  .profile { border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:var(--space-2) var(--space-3); min-width:0; }
   .claude { --identity:#e99a87; --shirt:#ab5e68; --hair:#724039; --skin:#f5ba97; }
   .codex { --identity:#b79ae8; --shirt:#6b56ac; --hair:#3c2f58; --skin:#d99b75; }
   .agy { --identity:#80cfb4; --shirt:#4b9e8c; --hair:#28324c; --skin:#f5c49c; }
   .agy2 { --identity:#e9bb64; --shirt:#bc813e; --hair:#593451; --skin:#bc805e; }
-  .profile-head { justify-content:space-between; gap:5px; flex-wrap:wrap; }
-  .profile h3 { font-size:.93rem; letter-spacing:-.015em; }
-  .profile-status { display:inline-flex; align-items:center; gap:5px; color:var(--muted); font-size:.7rem; font-weight:750; }
-  .profile-status::before { content:""; width:6px; height:6px; }
+  .profile-head { gap:var(--space-2); }
+  .profile-avatar { flex:none; width:32px; height:32px; padding:var(--space-1); border-radius:50%; background:var(--identity); }
+  .profile-name { min-width:0; flex:1; }
+  .profile h3 { font-size:var(--text-body); letter-spacing:-.015em; }
+  .profile-status { display:inline-flex; align-items:center; gap:var(--space-1); color:var(--muted); font-size:var(--text-small); font-weight:var(--weight-strong); }
+  .profile-status::before { content:""; width:8px; height:8px; flex:none; }
   .profile[data-busy] .profile-status { color:var(--active); }
-  .role,.meta { color:var(--muted); font-size:.72rem; }
-  .say { margin:5px 0 2px; font-size:.78rem; overflow-wrap:anywhere; }
-  .work-panel { margin-top:16px; padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:16px; }
-  .work-panel h2,.work-dialog h2 { font-size:1.12rem; letter-spacing:-.02em; }
-  .proposal-list { display:grid; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
-  .proposal-card { min-width:0; padding:12px; border:1px solid var(--line); border-radius:11px; overflow-wrap:anywhere; }
-  .proposal-card h3 { font-size:.95rem; }
-  .proposal-card p { margin-top:5px; }
-  .work-meta,.panel-message { color:var(--muted); font-size:.85rem; }
-  .panel-message { margin-top:8px; }
+  .role { color:var(--muted); font-size:var(--text-small); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .say { margin:var(--space-1) 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mini-quota { width:100%; height:4px; display:block; }
+  .work-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-1); margin-top:var(--space-4); padding:var(--space-1); border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+  .work-tabs button { min-height:44px; padding:var(--space-1) var(--space-2); border:0; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-weight:var(--weight-strong); cursor:pointer; }
+  .work-tabs button[aria-selected="true"] { color:var(--ink); background:var(--lilac); }
+  .work-tabs button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .work-panel { margin-top:var(--space-2); padding:var(--space-4); background:var(--surface); border:1px solid var(--line); border-radius:16px; }
+  .work-panel h2,.work-dialog h2 { font-size:var(--text-title); letter-spacing:-.02em; }
+  .proposal-list { display:grid; gap:var(--space-2); margin:var(--space-3) 0 0; padding:0; list-style:none; }
+  .proposal-card { min-width:0; padding:var(--space-3); border:1px solid var(--line); border-radius:11px; overflow-wrap:anywhere; }
+  .proposal-card h3 { font-size:var(--text-body); }
+  .proposal-card p { margin-top:var(--space-1); }
+  .work-meta,.panel-message { color:var(--muted); font-size:var(--text-small); }
+  .panel-message { margin-top:var(--space-2); }
   .work-panel ul:empty { display:none; }
-  .work-row,.dialog-head,.work-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .work-row,.dialog-head,.work-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); }
   .work-row { align-items:flex-start; }
-  .work-status { flex:none; border-radius:999px; padding:3px 9px; background:var(--lilac); font-size:.77rem; font-weight:750; }
+  .work-status { flex:none; border-radius:999px; padding:var(--space-1) var(--space-2); background:var(--lilac); font-size:var(--text-small); font-weight:var(--weight-strong); }
   .work-status[data-status="đã duyệt"],.work-status[data-status="xong"] { color:var(--active); background:var(--active-bg); }
   .work-status[data-status="chờ duyệt"] { background:var(--butter); }
   .proposal-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -131,102 +141,119 @@
   .proposal-open { padding:0; border:0; background:none; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
   .proposal-open::after { content:""; position:absolute; inset:0; border-radius:11px; }
   .proposal-open:hover { text-decoration:underline; }
-  .proposal-card .work-actions { position:relative; justify-content:flex-start; align-self:flex-start; margin-top:auto; padding-top:10px; }
-  .work-button { min-height:44px; padding:8px 14px; border:1px solid var(--outline); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+  .proposal-card .work-actions { position:relative; justify-content:flex-start; align-self:flex-start; margin-top:auto; padding-top:var(--space-2); }
+  .work-button { min-height:44px; padding:var(--space-2) var(--space-4); border:1px solid var(--outline); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; font-weight:var(--weight-strong); cursor:pointer; }
   .work-button:disabled { opacity:.6; cursor:wait; }
   .work-button.primary { background:var(--active-bg); color:var(--active); border-color:var(--active); }
-  .work-button:focus-visible,.proposal-open:focus-visible,.work-dialog :is(input,textarea,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  #new-job { position:fixed; z-index:5; right:max(16px,env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); box-shadow:0 5px 14px #39264330; }
-  .work-dialog { width:min(560px,calc(100% - 24px)); max-height:90vh; max-height:90dvh; padding:18px; color:var(--ink); background:var(--surface); border:1px solid var(--outline); border-radius:18px; box-shadow:0 14px 56px #1c122552; }
+  .work-button:focus-visible,.profile-handoff:focus-visible,.proposal-open:focus-visible,.work-dialog :is(input,textarea,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .work-dialog { width:min(560px,calc(100% - 24px)); max-height:90vh; max-height:90dvh; padding:var(--space-4); color:var(--ink); background:var(--surface); border:1px solid var(--outline); border-radius:18px; box-shadow:0 14px 56px #1c122552; }
   .work-dialog::backdrop { background:#21163091; }
-  .job-form { display:grid; gap:12px; margin-top:12px; }
-  .job-form label { display:grid; gap:4px; font-weight:680; min-width:0; }
-  .job-form :is(input,textarea,select) { width:100%; min-height:44px; padding:8px 10px; border:1px solid var(--outline); border-radius:8px; background:var(--paper); color:var(--ink); font:inherit; font-size:1rem; }
+  .job-form { display:grid; gap:var(--space-3); margin-top:var(--space-3); }
+  .job-form label { display:grid; gap:var(--space-1); font-weight:var(--weight-strong); min-width:0; }
+  .job-form :is(input,textarea,select) { width:100%; min-height:44px; padding:var(--space-2) var(--space-2); border:1px solid var(--outline); border-radius:8px; background:var(--paper); color:var(--ink); font:inherit; font-size:var(--text-body); }
   .job-form textarea { resize:vertical; }
   .job-form .work-button { justify-self:end; }
-  .form-error { color:var(--ink); border-inline-start:3px solid #bb5467; padding-inline-start:8px; }
+  .form-error { color:var(--ink); border-inline-start:3px solid #bb5467; padding-inline-start:var(--space-2); }
   .form-error:empty { display:none; }
   .proposal-detail { width:min(760px,calc(100% - 24px)); }
-  .proposal-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:12px 0 0; }
-  .inbox-table { width:100%; margin-top:10px; border-collapse:collapse; table-layout:fixed; }
-  .inbox-table :is(th,td) { padding:9px 6px; text-align:start; vertical-align:top; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-  .inbox-table th { color:var(--muted); font-size:.85rem; }
+  .proposal-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:var(--space-3) 0 0; }
+  .inbox-table { width:100%; margin-top:var(--space-2); border-collapse:collapse; table-layout:fixed; }
+  .inbox-table :is(th,td) { padding:var(--space-2) var(--space-2); text-align:start; vertical-align:top; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  .inbox-table th { color:var(--muted); font-size:var(--text-small); }
   .inbox-table th:first-child { width:54%; }
-  .inbox-table td:first-child { padding-inline-start:9px; border-inline-start:3px solid var(--line); }
+  .inbox-table td:first-child { padding-inline-start:var(--space-2); border-inline-start:3px solid var(--line); }
   .inbox-table [data-urgent] td:first-child { border-inline-start-color:#bb5467; }
   .inbox-table td p { white-space:pre-wrap; }
-  #processed-proposals { margin-top:12px; }
-  #processed-proposals summary { width:fit-content; padding:10px 0; font-weight:700; cursor:pointer; }
-  .floor-links { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
-  .floor-links .work-button { min-height:44px; padding-inline:10px; font-size:.78rem; }
+  #processed-proposals { margin-top:var(--space-3); }
+  #processed-proposals summary { width:fit-content; padding:var(--space-2) 0; font-weight:var(--weight-strong); cursor:pointer; }
   .library-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
   .pantry-menu,.shelf-button { position:absolute; z-index:580; }
-  .pantry-menu { top:325px; left:201px; width:119px; padding:3px 7px 5px; border:2px solid #89775d; border-radius:7px; background:#332d2a; color:#fff3d6; box-shadow:0 3px var(--floor-shadow); }
-  .pantry-menu h3 { text-align:center; font:italic 700 14px Georgia,serif; }
-  .pantry-menu button { display:block; width:100%; padding:2px 0; border:0; border-top:1px dashed #fff3d666; background:none; color:inherit; font:650 11px/1.3 system-ui,sans-serif; text-align:start; cursor:pointer; }
+  .pantry-menu { top:325px; left:201px; width:119px; padding:var(--space-1) var(--space-2) var(--space-1); border:2px solid #89775d; border-radius:7px; background:#332d2a; color:#fff3d6; box-shadow:0 3px var(--floor-shadow); }
+  .pantry-menu h3 { text-align:center; font:var(--weight-strong) var(--text-small)/1.3 system-ui,sans-serif; }
+  .pantry-menu button { display:block; width:100%; padding:var(--space-1) 0; border:0; border-top:1px dashed #fff3d666; background:none; color:inherit; font:var(--weight-strong) var(--text-small)/1.3 system-ui,sans-serif; text-align:start; cursor:pointer; }
   .pantry-menu button:hover { color:#fff; text-decoration:underline; }
-  .shelf-button { top:422px; left:781px; min-width:79px; min-height:44px; padding:4px; background:var(--blue); }
+  .shelf-button { top:422px; left:781px; min-width:79px; min-height:44px; padding:var(--space-1); background:var(--blue); }
   .shelf-book { opacity:0; }
   .shelf-book[data-shelved] { opacity:1; animation:shelve .48s ease-out both; }
-  .actor[data-pose="shelve"] .book { display:inline; }
+  .actor[data-pose="shelve"] .book,.actor[data-pose="read"] .book { display:inline; }
+  .actor[data-pose="read"] .character { transform:translateY(5px); }
+  .actor[data-shift="leaving"] .backpack,.actor[data-pose="wave"] .wave-hand { display:inline; }
+  .wave-hand { transform-origin:46px 39px; animation:wave .32s ease-in-out infinite alternate; }
+  @keyframes wave { to { transform:rotate(22deg); } }
+  .desk-notice { position:absolute; top:84px; transform:translateX(-50%); width:92px; z-index:75; }
+  .desk-notice,.shift-label { padding:var(--space-1) var(--space-2); border-radius:8px; color:var(--ink); background:var(--surface); border:1px solid var(--line); text-align:center; font-size:var(--text-small); font-weight:var(--weight-strong); }
+  .desk-notice[data-warning] { background:var(--butter); border-color:var(--quota-warning); }
+  .shift-paper { position:absolute; top:168px; z-index:180; min-height:24px; border:1px solid #9e7c3e; border-radius:4px; padding:var(--space-1); background:#fff2cf; color:#4e3820; box-shadow:2px 3px #d6bd8e; font:var(--weight-strong) var(--text-small)/1.25 system-ui,sans-serif; cursor:pointer; }
+  .profile[data-off-shift] .profile-status::before { background:var(--off-shift-dot); }
+  .profile .shift-label { color:var(--muted); padding:0; text-align:start; border:0; font-weight:var(--weight-normal); overflow-wrap:anywhere; }
+  .profile[data-warning] .shift-label { color:var(--ink); background:var(--butter); }
+  .profile-handoff { width:100%; min-height:44px; margin-top:var(--space-1); border:0; border-radius:4px; background:var(--butter); color:var(--ink); font:inherit; font-size:var(--text-small); cursor:pointer; }
   @keyframes shelve { from { transform:translate(16px, -14px); opacity:0; } }
   .office :is(button,a):focus-visible,.work-panel :is(summary,button,input,select):focus-visible,.report-reader a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .pantry-tabs { display:flex; flex-wrap:wrap; gap:5px; margin:14px 0; }
+  .pantry-tabs { display:flex; flex-wrap:wrap; gap:var(--space-1); margin:var(--space-4) 0; }
+  .pantry-tabs small { display:block; font-size:var(--text-small); font-weight:var(--weight-normal); }
   .pantry-tabs button[aria-pressed="true"] { color:var(--active); background:var(--active-bg); border-color:var(--active); }
-  #quota-panel { display:grid; gap:11px; margin-top:8px; }
-  .quota-window { display:grid; gap:4px; }
-  .quota-window progress { appearance:none; display:block; width:100%; height:8px; border:0; border-radius:10px; background:var(--line); color:var(--quota-color); }
-  .quota-window progress::-webkit-progress-bar { background:var(--line); border-radius:10px; }
-  .quota-window progress::-webkit-progress-value { background:var(--quota-color); border-radius:10px; }
-  .quota-window progress::-moz-progress-bar { background:var(--quota-color); border-radius:10px; }
-  #model-form { padding-top:14px; margin-top:14px; border-top:1px solid var(--line); }
+  #quota-panel { display:grid; gap:var(--space-3); margin-top:var(--space-2); }
+  .quota-window { display:grid; gap:var(--space-1); }
+  progress { appearance:none; display:block; width:100%; height:8px; border:0; border-radius:10px; background:var(--line); color:var(--quota-color); }
+  .mini-quota { height:4px; }
+  progress::-webkit-progress-bar { background:var(--line); border-radius:10px; }
+  progress::-webkit-progress-value { background:var(--quota-color); border-radius:10px; }
+  progress::-moz-progress-bar { background:var(--quota-color); border-radius:10px; }
+  #model-form { padding-top:var(--space-4); margin-top:var(--space-4); border-top:1px solid var(--line); }
   #model-form[hidden] { display:none; }
   #model-form .work-actions { flex-wrap:wrap; }
   .report-filters { grid-template-columns:2fr 1fr 1fr; align-items:end; }
   .report-row { width:100%; text-align:start; overflow-wrap:anywhere; }
-  .report-row small { display:block; color:var(--muted); font-weight:500; }
-  .report-new { display:inline-flex; align-items:center; gap:5px; margin-inline-start:8px; font-size:.75rem; color:var(--active); }
+  .report-row small { display:block; color:var(--muted); font-weight:var(--weight-normal); }
+  .report-row[data-pinned] { border-color:var(--accent); background:var(--lilac); }
+  .report-new { display:inline-flex; align-items:center; gap:var(--space-1); margin-inline-start:var(--space-2); font-size:var(--text-small); color:var(--active); }
   .report-new::before { content:""; width:7px; height:7px; border-radius:100%; background:currentColor; }
   .report-reader { width:min(900px,calc(100% - 24px)); padding:0; }
-  .report-reader .dialog-head { position:sticky; top:0; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--surface); z-index:1; }
+  .report-reader .dialog-head { position:sticky; top:0; padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--line); background:var(--surface); z-index:1; }
   .report-reader .dialog-head h2 { overflow-wrap:anywhere; }
-  .report-reader > :is(.panel-message,.report-content) { margin-inline:18px; }
-  .report-content { padding:4px 0 28px; overflow-wrap:anywhere; line-height:1.65; }
-  .report-content > * { margin:12px 0 0; }
+  .report-reader > :is(.panel-message,.report-content) { margin-inline:var(--space-4); }
+  .report-content { padding:var(--space-1) 0 var(--space-7); overflow-wrap:anywhere; line-height:1.65; }
+  .report-content > * { margin:var(--space-3) 0 0; }
   .report-content :is(h1,h2,h3,h4,h5,h6) { letter-spacing:normal; line-height:1.25; }
   .report-content :is(ol,ul) { padding-inline-start:1.6em; }
   .report-content pre,.report-content .table-scroll { overflow-x:auto; }
-  .report-content pre { padding:12px; border-radius:8px; background:var(--paper); }
+  .report-content pre { padding:var(--space-3); border-radius:8px; background:var(--paper); }
   .report-content table { border-collapse:collapse; min-width:100%; }
-  .report-content :is(th,td) { padding:6px 8px; border:1px solid var(--line); text-align:start; }
+  .report-content :is(th,td) { padding:var(--space-2) var(--space-2); border:1px solid var(--line); text-align:start; }
   .report-content th { background:var(--paper); }
   .report-content a { color:var(--accent); text-decoration:underline; }
-  .toast { position:fixed; z-index:6; right:max(16px,env(safe-area-inset-right)); bottom:calc(70px + env(safe-area-inset-bottom)); max-width:calc(100% - 32px); padding:9px 13px; background:var(--surface); border:1px solid var(--active); border-radius:10px; color:var(--active); font-weight:700; box-shadow:0 4px 16px #39264330; }
+  .toast { position:fixed; z-index:6; right:max(16px,env(safe-area-inset-right)); bottom:calc(70px + env(safe-area-inset-bottom)); max-width:calc(100% - 32px); padding:var(--space-2) var(--space-3); background:var(--surface); border:1px solid var(--active); border-radius:10px; color:var(--active); font-weight:var(--weight-strong); box-shadow:0 4px 16px #39264330; }
   .toast:empty { display:none; }
-  footer { display:flex; flex-wrap:wrap; gap:4px 15px; margin:12px 2px 0; color:var(--muted); font-size:.72rem; }
+  footer { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-4); margin:var(--space-3) var(--space-1) 0; color:var(--muted); font-size:var(--text-small); }
   .shell { padding-bottom:72px; }
   @keyframes screen-pulse { from { opacity:.55; } to { opacity:1; } }
   @keyframes step { to { transform:translateY(-3px) rotate(-2deg); } }
   @keyframes stride { to { transform:translateY(-5px); } }
   @keyframes drift { to { opacity:0; transform:translateY(-6px); } }
   [data-paused] *,[data-paused] *::before,[data-paused] *::after { animation-play-state:paused !important; }
-  @media (max-width:1186px) { .scroll-hint { display:inline; } }
   @media (max-width:700px) {
-    .shell { padding:16px 10px 72px; }
-    .masthead { align-items:flex-start; flex-direction:column; gap:11px; margin-bottom:12px; }
-    .office { padding:5px; border-radius:20px; }
-    .floor-heading { padding-inline:8px; }
-    .people { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .shell { padding:var(--space-4) var(--space-2) calc(72px + env(safe-area-inset-bottom)); }
+    .masthead { align-items:flex-start; flex-direction:column; gap:var(--space-3); margin-bottom:var(--space-3); }
+    .office { padding:var(--space-1); border-radius:20px; }
+    .floor-heading { padding-inline:var(--space-2); }
+    .people { gap:var(--space-1); }
+    .profile { padding:var(--space-1); }
+    .profile-head { display:grid; gap:var(--space-1); }
+    .profile-avatar { width:24px; height:24px; }
+    .profile-status { gap:var(--space-1); }
+    .work-tabs { position:fixed; z-index:5; inset:auto 0 0; margin:0; border-radius:0; padding:var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom)); }
+    .work-tabs button { font-size:var(--text-small); }
+    .toast { bottom:calc(60px + env(safe-area-inset-bottom)); }
     .proposal-list { grid-template-columns:1fr; }
-    .work-panel { padding:12px; }
-    .floor-heading { flex-wrap:wrap; justify-content:space-between; gap:4px; }
-    .floor-links { order:1; }
+    .work-panel { padding:var(--space-3); }
+    .floor-heading { flex-wrap:wrap; justify-content:space-between; gap:var(--space-1); }
     .report-filters { grid-template-columns:1fr 1fr; }
     .report-filters label:first-child { grid-column:1/-1; }
     .report-reader { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; }
-    .report-reader .dialog-head { padding-top:max(12px,env(safe-area-inset-top)); }
+    .report-reader .dialog-head { padding-top:max(var(--space-3),env(safe-area-inset-top)); }
     .inbox-table th:first-child { width:46%; }
-    #job-dialog { position:fixed; inset:auto 0 0; margin:0; width:100%; max-width:none; border-radius:20px 20px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); }
+    #job-dialog { position:fixed; inset:auto 0 0; margin:0; width:100%; max-width:none; border-radius:20px 20px 0 0; padding:var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); }
     #job-dialog[open] { animation:sheet-up .22s ease-out; }
     .job-form .work-button { width:100%; }
   }
@@ -254,13 +281,8 @@
       <div class="floor-heading">
         <h2 id="floor-title">Mặt bằng văn phòng</h2>
         <span id="connection" role="status"></span>
-        <span class="scroll-hint" id="scroll-hint">Vuốt ngang để xem hết →</span>
-        <div class="floor-links">
-          <button class="work-button" type="button" data-pantry="codex" aria-haspopup="dialog">Pantry</button>
-          <a class="work-button library-link" href="#library">Thư viện</a>
-        </div>
       </div>
-      <div class="map-scroll" id="map-scroll" role="region" tabindex="0" aria-labelledby="floor-title" aria-describedby="scroll-hint">
+      <div class="map-frame">
         <div class="map">
           <svg class="art" viewBox="0 0 1120 560" role="img" aria-labelledby="map-title">
             <title id="map-title">Phòng làm việc, phòng điều phối, pantry, góc chill và phòng họp kính nối với nhau qua hành lang</title>
@@ -340,12 +362,13 @@
             <path d="M20 63h660v171H20zM709 63h391v171H709zM334 355h398v183H334z" fill="url(#boards)"/>
             <path d="M20 354h285v184H20zM761 354h339v184H761z" fill="url(#tiles)"/>
             <path d="M54 273h1012" stroke="var(--outline)" stroke-opacity=".38" stroke-width="2" stroke-dasharray="5 10"/>
-            <rect x="259" y="258" width="117" height="29" rx="14" fill="var(--plaster)"/>
-            <text x="317.5" y="277" text-anchor="middle" font-size="12" font-weight="750">Hành lang</text>
             <use class="wall" href="#room-walls"/>
             <use class="wall cap" href="#room-walls"/>
             <path class="glass" d="M774 312h147v6H774zM985 312h103v6H985zM754 338h6v177h-6z"/>
             <path d="m803 314 13-1m47 3 29-3m123 3 28-3M757 375v27m0 57v27" stroke="#fff" stroke-width="2"/>
+            <path d="M1108 250v18m0 28v18h-20" fill="none" stroke="var(--outline)" stroke-width="8" stroke-linecap="round"/>
+            <rect class="threshold" x="1099" y="270" width="18" height="24" rx="3"/>
+            <path d="M1102 270h-22m0 0q0 19 21 21" fill="none" stroke="var(--outline)" stroke-width="2"/>
             <rect class="threshold" x="417" y="231" width="44" height="12" rx="3"/>
             <rect class="threshold" x="929" y="231" width="44" height="12" rx="3"/>
             <rect class="threshold" x="160" y="309" width="44" height="12" rx="3"/>
@@ -378,29 +401,27 @@
               <path id="minute-hand" d="M0 1V-14" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><circle r="2" fill="var(--ink)"/>
             </g>
             <g class="furniture">
-              <use href="#plant" x="54" y="207"/><use href="#plant" x="659" y="205"/><use href="#plant" x="1059" y="205"/>
-              <path d="M595 37h60v19h-60z" fill="#9d87b8" stroke="#7a648e" stroke-width="2"/>
-              <path d="M602 38v16m9-16v16m9-16v16m23-16v16" stroke="#f7dfa4" stroke-width="4"/>
-              <use href="#chair" x="170" y="140" color="#a992da"/>
-              <use href="#chair" x="363" y="140" color="#8dcbb5"/>
-              <use href="#chair" x="573" y="140" color="#e2ba70"/>
-              <use href="#chair" x="975" y="140" color="#e3a2ac"/>
+              <use href="#plant" x="54" y="207"/>
             </g>
             <g class="station" id="station-codex" transform="translate(170 169)">
+              <use class="chair" href="#chair" y="-29" color="#a992da"/>
               <use class="furniture" href="#desk-art"/><rect class="screen" x="-19" y="-12" width="38" height="20" rx="3"/>
-              <path class="screen-lines" d="M-13-6h21m-17 5H9m-22 5h26"/><text class="desk-label" y="45">Codex</text>
+              <path class="screen-lines" d="M-13-6h21m-17 5H9m-22 5h26"/><text class="desk-label" y="38"></text><text class="desk-full-name" y="52"></text>
             </g>
             <g class="station" id="station-agy" transform="translate(363 169)">
+              <use class="chair" href="#chair" y="-29" color="#8dcbb5"/>
               <use class="furniture" href="#desk-art"/><rect class="screen" x="-19" y="-12" width="38" height="20" rx="3"/>
-              <path class="screen-lines" d="m-13-7 2 2 3-4m4 3h16m-25 6 2 2 3-4m4 3h16"/><text class="desk-label" y="45">Antigravity 1</text>
+              <path class="screen-lines" d="m-13-7 2 2 3-4m4 3h16m-25 6 2 2 3-4m4 3h16"/><text class="desk-label" y="38"></text><text class="desk-full-name" y="52"></text>
             </g>
             <g class="station" id="station-agy2" transform="translate(573 169)">
+              <use class="chair" href="#chair" y="-29" color="#e2ba70"/>
               <use class="furniture" href="#desk-art"/><rect class="screen" x="-19" y="-12" width="38" height="20" rx="3"/>
-              <path class="screen-lines" d="M-13-7h24m-24 5H8m-21 6h19"/><text class="desk-label" y="45">Antigravity 2</text>
+              <path class="screen-lines" d="M-13-7h24m-24 5H8m-21 6h19"/><text class="desk-label" y="38"></text><text class="desk-full-name" y="52"></text>
             </g>
             <g class="station" id="station-claude" transform="translate(975 169)">
+              <use class="chair" href="#chair" y="-29" color="#e3a2ac"/>
               <use class="furniture" href="#desk-art"/><rect class="screen" x="-19" y="-12" width="38" height="20" rx="3"/>
-              <path class="screen-lines" d="M-13-7h10m6 0h10m-26 5h10m6 0h10"/><text class="desk-label" y="45">Claude</text>
+              <path class="screen-lines" d="M-13-7h10m6 0h10m-26 5h10m6 0h10"/><text class="desk-label" y="38"></text><text class="desk-full-name" y="52"></text>
             </g>
 
             <!-- Pantry -->
@@ -408,9 +429,6 @@
               <rect x="40" y="422" width="66" height="94" rx="12" fill="#799888" opacity=".5"/>
               <rect x="38" y="414" width="66" height="94" rx="12" fill="#b7dfce" stroke="#587b73" stroke-width="2"/>
               <path d="M39 448h64m-10-22v13m0 19v14" stroke="#587b73" stroke-width="3" stroke-linecap="round"/>
-              <path d="M54 434q-8-8 0-10 4 0 5 4 1-4 5-4 8 2-5 13z" fill="#e58ba8"/>
-              <circle cx="61" cy="470" r="11" fill="#f7db8d"/><path d="M56 467h1m8 0h1m-9 5q4 5 8 0" fill="none" stroke="#77524a" stroke-width="1.5" stroke-linecap="round"/>
-              <path d="m58 489 3-4 4 4 5 1-4 4 1 5-6-2-5 2 1-5-4-4z" fill="#967ac8"/>
               <rect x="185" y="464" width="95" height="48" rx="9" fill="#8f8d79"/>
               <rect x="185" y="445" width="95" height="43" rx="9" fill="#fff0d8" stroke="#8f8d79" stroke-width="2"/>
               <rect x="197" y="415" width="50" height="56" rx="8" fill="#77618d" stroke="#5a4b72" stroke-width="2"/>
@@ -419,15 +437,9 @@
               <path d="M209 447h12v7q-6 6-12 0z" fill="#ffe9b7"/><path d="M221 448q8 0 0 5" fill="none" stroke="#ffe9b7" stroke-width="2"/>
               <ellipse cx="264" cy="470" rx="10" ry="5" fill="#ddb2c3"/><ellipse cx="264" cy="467" rx="10" ry="4" fill="#f9cbd7"/>
             </g>
-            <rect x="34" y="368" width="133" height="30" rx="10" fill="var(--surface)"/>
-            <text class="neon" x="48" y="388">coffee first</text>
-            <path d="m148 376 2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#df76ac"/>
 
             <!-- Góc chill -->
-            <path class="led" d="M349 367q26 19 52 0 26 19 52 0m131 0q32 19 64 0 32 19 64 0"/>
             <g class="furniture">
-              <rect x="359" y="460" width="212" height="65" rx="29" fill="#ead3f0" stroke="#ae91bf" stroke-width="2"/>
-              <path d="M378 510h174m-177-12h180m-162-13h144" stroke="#bf9acd" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>
               <rect x="357" y="388" width="116" height="63" rx="16" fill="#a677a7"/>
               <rect x="357" y="382" width="116" height="61" rx="16" fill="#d9a9d7" stroke="#a677a7" stroke-width="2"/>
               <rect x="367" y="392" width="96" height="14" rx="6" fill="#ab7fb0"/>
@@ -445,7 +457,7 @@
               <path d="m649 465 9-6 7 2 8-10 12 14z" fill="#5d9c91"/><circle cx="680" cy="450" r="3" fill="#fff0aa"/>
               <path d="M649 483h41v11h-41z" fill="#eee0fb"/><path d="M657 485v7m-3-3h6" stroke="#70558f" stroke-width="2"/>
               <circle cx="683" cy="488" r="2.5" fill="#b2648e"/>
-              <use href="#plant" x="701" y="396"/><use href="#plant" x="597" y="509"/>
+              <use href="#plant" x="701" y="396"/>
             </g>
 
             <!-- Phòng họp -->
@@ -459,45 +471,49 @@
               <rect x="926" y="427" width="44" height="48" rx="8" fill="#cadaf3"/>
               <rect x="938" y="438" width="20" height="24" rx="3" fill="#fff9ea" transform="rotate(-7 948 450)"/>
               <path d="M942 445h11m-11 4h10m-10 4h7" stroke="#9d94b7" stroke-width="1.5" stroke-linecap="round"/>
-              <circle cx="892" cy="450" r="8" fill="#e8adbd"/><circle cx="892" cy="450" r="4" fill="#996c62"/>
               <rect x="785" y="460" width="61" height="55" rx="5" fill="#ab87aa" stroke="#715883" stroke-width="2"/>
               <path d="M789 486h53m-53 23h53" stroke="#715883" stroke-width="3"/>
               <path d="M794 469v14m6-18v18m8-15v15m-12 9v14m7-12v12" stroke="#f4db97" stroke-width="4"/>
               <rect class="shelf-book" id="shelf-book" x="823" y="465" width="7" height="19" rx="2" fill="#ffe6ae"/>
-              <circle cx="1006" cy="450" r="8" fill="#a4d3bf"/><circle cx="1006" cy="450" r="4" fill="#79986d"/>
-              <use href="#plant" x="1071" y="389"/><use href="#plant" x="794" y="504"/>
+              <use href="#plant" x="1071" y="389"/>
             </g>
           </svg>
-          <aside class="kanban" aria-label="Bảng Kanban của Claude">
-            <h3>Kanban</h3>
+          <aside class="kanban" aria-labelledby="kanban-heading">
+            <h3 id="kanban-heading">Kanban</h3>
             <p id="task">Đang tải đầu việc…</p>
-            <div class="kanban-lanes">
-              <div class="lane">Đang làm<span id="doing">…</span></div>
-              <div class="lane">Sẵn sàng<span id="available">…</span></div>
-            </div>
           </aside>
+          <div id="desk-notices"></div>
           <div id="actors" aria-hidden="true"></div>
           <div class="pantry-menu" aria-label="Menu pantry">
             <h3>Menu pantry</h3>
-            <button type="button" data-pantry="claude" aria-haspopup="dialog">Claude</button>
-            <button type="button" data-pantry="codex" aria-haspopup="dialog">Codex</button>
-            <button type="button" data-pantry="agy" aria-haspopup="dialog">Antigravity 1</button>
-            <button type="button" data-pantry="agy2" aria-haspopup="dialog">Antigravity 2</button>
+            <button type="button" data-pantry="claude"></button>
+            <button type="button" data-pantry="codex"></button>
+            <button type="button" data-pantry="agy"></button>
+            <button type="button" data-pantry="agy2"></button>
           </div>
           <a class="work-button library-link shelf-button" href="#library">Thư viện</a>
         </div>
       </div>
     </section>
     <section class="people" id="people" aria-label="Tình trạng từng AI"></section>
-    <section class="work-panel" aria-labelledby="inbox-heading">
-      <h2 id="inbox-heading">Hộp thư việc</h2>
+    <div class="work-tabs" role="tablist" aria-label="Công việc văn phòng">
+      <button type="button" role="tab" id="inbox-tab" aria-controls="inbox-panel" aria-selected="true">Hộp thư</button>
+      <button type="button" role="tab" id="ideas-tab" aria-controls="ideas-panel" aria-selected="false" tabindex="-1">Ý tưởng chờ duyệt</button>
+      <button type="button" role="tab" id="reports-tab" aria-controls="library" aria-selected="false" tabindex="-1">Báo cáo</button>
+      <button type="button" role="tab" id="pantry-tab" aria-controls="pantry-panel" aria-selected="false" tabindex="-1">Quota &amp; mô hình</button>
+    </div>
+    <section class="work-panel" id="inbox-panel" role="tabpanel" aria-labelledby="inbox-tab">
+      <div class="dialog-head">
+        <h2>Hộp thư việc</h2>
+        <button class="work-button primary" id="new-job" type="button" aria-haspopup="dialog">+ Giao việc</button>
+      </div>
       <p class="panel-message" id="inbox-message" role="status">Đang tải việc…</p>
       <table class="inbox-table" hidden>
         <thead><tr><th scope="col">Công việc</th><th scope="col">Trạng thái</th><th scope="col">Ai làm</th></tr></thead>
         <tbody id="inbox"></tbody>
       </table>
     </section>
-    <section class="work-panel" aria-labelledby="proposal-heading">
+    <section class="work-panel" id="ideas-panel" role="tabpanel" aria-labelledby="ideas-tab" hidden>
       <h2 id="proposal-heading" tabindex="-1">Ý tưởng chờ duyệt</h2>
       <p class="panel-message" id="proposal-message" role="status">Đang tải đề xuất…</p>
       <ul class="proposal-list" id="proposals"></ul>
@@ -506,7 +522,7 @@
         <ul class="proposal-list" id="processed-list"></ul>
       </details>
     </section>
-    <section class="work-panel" id="library" aria-labelledby="library-heading">
+    <section class="work-panel" id="library" role="tabpanel" aria-labelledby="reports-tab" hidden>
       <h2 id="library-heading" tabindex="-1">Thư viện báo cáo</h2>
       <div class="job-form report-filters">
         <label>Tìm báo cáo<input id="report-search" type="search"></label>
@@ -516,15 +532,29 @@
       <p class="panel-message" id="report-message" role="status">Đang tải báo cáo…</p>
       <ul class="proposal-list" id="reports"></ul>
     </section>
+    <section class="work-panel" id="pantry-panel" role="tabpanel" aria-labelledby="pantry-tab" hidden>
+      <h2 id="pantry-heading" tabindex="-1">Quota &amp; mô hình</h2>
+      <div class="pantry-tabs" role="group" aria-label="Chọn AI"></div>
+      <div id="quota-panel" aria-live="polite"></div>
+      <p class="panel-message" id="current-model"></p>
+      <form class="job-form" id="model-form" hidden>
+        <label>Mô hình<select id="model-select" required></select></label>
+        <label>Mức suy nghĩ<select id="effort-select" required></select></label>
+        <p class="form-error" id="model-message" role="status"></p>
+        <div class="work-actions">
+          <button class="work-button" id="reload-models" type="button">Tải lại danh sách</button>
+          <button class="work-button primary" type="submit">Lưu mô hình</button>
+        </div>
+      </form>
+    </section>
   </main>
   <footer><span>Trạng thái cập nhật mỗi 3 giây khi tab hiển thị.</span><span id="changed"></span></footer>
 </div>
 
-<button class="work-button primary" id="new-job" type="button" aria-haspopup="dialog">+ Giao việc</button>
 <div class="toast" id="toast" role="status"></div>
 <dialog class="work-dialog" id="job-dialog" aria-labelledby="job-heading">
   <div class="dialog-head">
-    <h2 id="job-heading">Giao việc mới cho Claude</h2>
+    <h2 id="job-heading">Giao việc mới cho <span data-coordinator></span></h2>
     <button class="work-button" type="button" data-close>Đóng</button>
   </div>
   <form class="job-form" id="job-form">
@@ -545,25 +575,6 @@
     <button class="work-button primary" type="submit">Gửi việc</button>
   </form>
 </dialog>
-<dialog class="work-dialog" id="pantry-dialog" aria-labelledby="pantry-heading">
-  <div class="dialog-head">
-    <h2 id="pantry-heading">Pantry · Quota và mô hình</h2>
-    <button class="work-button" type="button" data-close autofocus>Đóng</button>
-  </div>
-  <div class="pantry-tabs" role="group" aria-label="Chọn AI"></div>
-  <h3>Quota</h3>
-  <div id="quota-panel" aria-live="polite"></div>
-  <p class="panel-message" id="current-model"></p>
-  <form class="job-form" id="model-form" hidden>
-    <label>Mô hình<select id="model-select" required></select></label>
-    <label>Mức suy nghĩ<select id="effort-select" required></select></label>
-    <p class="form-error" id="model-message" role="status"></p>
-    <div class="work-actions">
-      <button class="work-button" id="reload-models" type="button">Tải lại danh sách</button>
-      <button class="work-button primary" type="submit">Lưu mô hình</button>
-    </div>
-  </form>
-</dialog>
 <dialog class="work-dialog report-reader" id="report-dialog" aria-labelledby="reader-heading">
   <div class="dialog-head">
     <h2 id="reader-heading"></h2>
@@ -582,10 +593,10 @@
 </dialog>
 
 <template id="progress-template">
-  <svg xmlns="http://www.w3.org/2000/svg"><text class="desk-model" y="-21"><title></title><tspan></tspan></text><g class="desk-progress" display="none">
-    <rect x="-40" y="49" width="80" height="5" rx="2.5"/>
-    <path d="M-36 51.5h26"/>
-    <text y="62"></text>
+  <svg xmlns="http://www.w3.org/2000/svg"><text class="desk-model" y="65"><title></title><tspan></tspan></text><g class="desk-progress" display="none">
+    <rect x="-40" y="73" width="80" height="5" rx="2.5"/>
+    <path d="M-36 75.5h26"/>
+    <text y="86"></text>
   </g></svg>
 </template>
 
@@ -596,7 +607,10 @@
       <g class="character">
         <rect class="shoe left" x="16" y="51" width="12" height="12" rx="4" fill="#3a304c"/>
         <rect class="shoe right" x="32" y="51" width="12" height="12" rx="4" fill="#3a304c"/>
+        <path class="prop backpack" d="M41 32h6a8 8 0 0 1 8 8v12a4 4 0 0 1-4 4H38V38z" fill="#c28751" stroke="#5c3f36" stroke-width="2"/>
         <use href="#avatar-base"/><use class="accessory"/>
+        <path class="prop backpack" d="M40 35q9 3 7 15" fill="none" stroke="#f0c686" stroke-width="3" stroke-linecap="round"/>
+        <path class="prop wave-hand" d="M45 47q3-11 6-12l3-4m-3 4 4-1" fill="none" stroke="var(--skin)" stroke-width="4" stroke-linecap="round"/>
         <g class="prop coffee">
           <path d="M42 42h13v9q-6 6-13 0z" fill="#fff2cf" stroke="#775a78" stroke-width="1.5"/>
           <path d="M55 44q8-1 4 5l-4 1m-8-12q-4-4 0-7" fill="none" stroke="#775a78" stroke-width="1.4" stroke-linecap="round"/>
@@ -620,17 +634,42 @@
 </template>
 <template id="profile-template">
   <article class="profile">
-    <div class="profile-head"><h3></h3><span class="profile-status">Đang kết nối</span></div>
-    <p class="role"></p><p class="say"></p><p class="meta"></p>
+    <div class="profile-head">
+      <svg class="profile-avatar" viewBox="10 0 40 42" aria-hidden="true"><use href="#avatar-base"/><use class="accessory"/></svg>
+      <div class="profile-name"><h3></h3><p class="role"></p></div>
+      <span class="profile-status" role="status">Đang kết nối</span>
+    </div>
+    <p class="say"></p>
+    <progress class="mini-quota" max="100"></progress>
+    <p class="shift-label" hidden></p>
+    <button class="profile-handoff" type="button" aria-haspopup="dialog" hidden>Bàn giao</button>
   </article>
 </template>
+<script type="application/json" id="office-members"><!-- NGUOI --></script>
 <script>
   const $ = (selector, parent = document) => parent.querySelector(selector);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const override = new URLSearchParams(location.search).get("gio");
   const demoHour = /^(?:[01]?\d|2[0-3])$/.test(override ?? "") ? Number(override) : null;
   const desks = new Map();
-  const agentNames = { claude: "Claude", codex: "Codex", agy: "Antigravity 1", agy2: "Antigravity 2" };
+  const mapFrame = $(".map-frame");
+  new ResizeObserver(([entry]) => {
+    mapFrame.style.setProperty("--map-scale", entry.contentRect.width / 1120);
+  }).observe(mapFrame);
+  const NGUOI = JSON.parse($("#office-members").textContent);
+  const coordinator = NGUOI.claude.name;
+  for (const label of document.querySelectorAll("[data-coordinator]")) label.textContent = coordinator;
+  const identity = (id) => Object.hasOwn(NGUOI, id) ? NGUOI[id] : null;
+
+  function assigneeName(value) {
+    const text = typeof value === "string" ? value.trim() : "";
+    const key = text.toLowerCase();
+    if ([coordinator, NGUOI.claude.fullName].some((name) => key === `${name.toLowerCase()} tự chọn`)) return "";
+    for (const [id, person] of Object.entries(NGUOI)) {
+      if ([id, person.name.toLowerCase(), person.fullName.toLowerCase()].includes(key)) return person.name;
+    }
+    return text;
+  }
   const range = (min, max) => min + Math.random() * (max - min);
   const pick = (items) => items[Math.floor(Math.random() * items.length)];
 
@@ -672,6 +711,7 @@
   path("chill-center", [["bean-side", 481, 472], ["phone", 410, 486]]);
   path("chill-center", [["game-aisle", 588, 413], ["game", 611, 493]]);
   path("chill-center", [["plant-side", 614, 394], ["water", 669, 405]]);
+  path("boss-hall", [["exit-hall", 1086, 281], ["exit", 1120, 281]]);
   path("meeting-hall", [["meeting-door", 953, 315], ["meeting-center", 953, 374]]);
   path("meeting-center", [["chat-left", 896, 414]]);
   path("meeting-center", [["chat-right", 1003, 414]]);
@@ -712,8 +752,22 @@
     desk.actor.dataset.pose = pose;
     desk.actor.style.zIndex = pose === "handoff" ? 570 : Math.round(desk.y);
     desk.station.toggleAttribute("data-typing", pose === "work");
-    setText(desk.speech.firstElementChild, text);
-    desk.speech.hidden = !text;
+    if (desk.speechText === text) return;
+    desk.speechText = text;
+    desk.speechUntil = text ? Date.now() + 6000 : 0;
+    setText(desk.speech.firstElementChild, text ? `${NGUOI[desk.id].name} · ${text}` : "");
+    refreshSpeech();
+  }
+
+  let nextSpeechExpiry = Infinity;
+  function refreshSpeech() {
+    const now = Date.now();
+    const active = [...desks.values()].filter((desk) => desk.speechUntil > now);
+    const priority = (desk) => desk.shiftTransition ? 3 : desk.activity === "handoff" ? 2 : Number(desk.busy);
+    active.sort((a, b) => priority(b) - priority(a) || b.speechUntil - a.speechUntil);
+    const visible = active.slice(0, 2);
+    for (const desk of desks.values()) desk.speech.hidden = !visible.includes(desk);
+    nextSpeechExpiry = Math.min(...active.map((desk) => desk.speechUntil), Infinity);
   }
 
   function arrive(desk) {
@@ -769,6 +823,12 @@
     const elapsed = lastFrame == null ? 0 : Math.min(50, timestamp - lastFrame);
     lastFrame = timestamp;
     officeTime += elapsed;
+    const now = Date.now();
+    if (now >= nextSpeechExpiry) refreshSpeech();
+    if (now >= shiftClock) {
+      shiftClock = now + 1000;
+      for (const desk of desks.values()) updateShiftCountdown(desk, now);
+    }
     for (const desk of desks.values()) {
       if (desk.walk) advanceWalk(desk, elapsed);
       if (desk.action && officeTime >= desk.deadline) {
@@ -798,16 +858,36 @@
     actor.classList.add(id);
     profile.classList.add(id);
     $(".accessory", actor).setAttribute("href", `#look-${id}`);
+    $(".accessory", profile).setAttribute("href", `#look-${id}`);
     $("#actors").append(actor);
     $("#people").append(profile);
     const desk = {
       id, actor, profile, node: id, station: $(`#station-${id}`), speech: $(".speech", actor),
-      name: $("h3", profile), role: $(".role", profile), say: $(".say", profile),
-      status: $(".profile-status", profile), meta: $(".meta", profile),
+      name: $("h3", profile), fullName: $(".role", profile), say: $(".say", profile),
+      status: $(".profile-status", profile), miniQuota: $(".mini-quota", profile),
+      countdown: $(".shift-label", profile), profilePaper: $(".profile-handoff", profile),
     };
+    desk.notice = node("p", "desk-notice");
+    desk.notice.hidden = true;
+    desk.notice.style.left = (points.get(id).x + 84) + "px";
+    desk.paper = node("button", "shift-paper", "Bàn giao");
+    desk.paper.type = "button";
+    desk.paper.hidden = true;
+    desk.paper.style.left = (points.get(id).x + 32) + "px";
+    desk.paper.setAttribute("aria-haspopup", "dialog");
+    for (const button of [desk.paper, desk.profilePaper]) {
+      button.setAttribute("aria-label", `Bàn giao của ${NGUOI[id].name}`);
+      button.addEventListener("click", () => openHandoff(desk));
+    }
+    $("#desk-notices").append(desk.notice, desk.paper);
     desk.progress = $("#progress-template").content.querySelector("g").cloneNode(true);
     desk.modelLabel = $("#progress-template").content.querySelector(".desk-model").cloneNode(true);
     desk.station.append(desk.modelLabel, desk.progress);
+    setText($(".desk-label", desk.station), NGUOI[id].name);
+    setText($(".desk-full-name", desk.station), NGUOI[id].fullName);
+    setText(desk.name, NGUOI[id].name);
+    setText(desk.fullName, NGUOI[id].fullName);
+    desk.fullName.title = `${NGUOI[id].fullName} · ${NGUOI[id].role}`;
     const point = points.get(id);
     setPosition(desk, point.x, point.y);
     desks.set(id, desk);
@@ -819,6 +899,7 @@
   }
 
   function home(desk, wait = range(2400, 6200)) {
+    if (desk.data.offShift || desk.shiftTransition) return;
     desk.activity = null;
     desk.action = null;
     walkTo(desk, desk.id, () => {
@@ -855,11 +936,11 @@
   }
 
   function chooseActivity(desk) {
-    if (desk.busy || heldForHandoff(desk) || desk.activity === "shelve") return;
+    if (desk.data.offShift || desk.shiftTransition || desk.busy || heldForHandoff(desk) || desk.activity === "shelve") return;
     const others = [...desks.values()].filter((other) => other !== desk);
     const choices = soloActivities.filter((item) => !others.some((other) => other.activity === item));
     const partner = others.some((other) => other.pair) ? null : pick(others.filter((other) =>
-      !other.busy && !other.activity && !other.walk && !heldForHandoff(other)));
+      !other.data.offShift && !other.shiftTransition && !other.busy && !other.activity && !other.walk && !heldForHandoff(other)));
     if (partner) choices.push("chat", "chat");
     const fresh = choices.filter((choice) => choice !== desk.previous);
     const activity = pick(fresh.length ? fresh : choices);
@@ -895,7 +976,7 @@
   function beginHandoff() {
     if (handoff || inboxNotice) return;
     const claude = desks.get("claude");
-    if (!claude || claude.activity === "shelve") return;
+    if (!claude || claude.data.offShift || claude.shiftTransition || claude.activity === "shelve") return;
     if (nextInboxNotice) {
       inboxNotice = nextInboxNotice;
       nextInboxNotice = null;
@@ -914,7 +995,8 @@
       });
       return;
     }
-    const waiting = [...jobQueue].find(([recipient]) => recipient.activity !== "shelve");
+    const waiting = [...jobQueue].find(([recipient]) =>
+      !recipient.data.offShift && !recipient.shiftTransition && recipient.activity !== "shelve");
     if (!waiting) return;
     const [recipient, job] = waiting;
     jobQueue.delete(recipient);
@@ -945,15 +1027,7 @@
     if (!data.busy) return /^Vừa xong: (.+)\. Đang nghỉ\.$/s.exec(say)?.[1] ?? "";
     const split = say.lastIndexOf(" · ");
     const job = split < 0 ? say : say.slice(0, split);
-    return ["Đang làm việc Claude giao", "Đang kiểm thử", "Đang tìm tài liệu"].includes(job) ? "" : job;
-  }
-
-  function ago(seconds) {
-    if (seconds == null) return "";
-    const elapsed = Math.max(0, seconds);
-    if (elapsed < 60) return `${elapsed} giây trước`;
-    if (elapsed < 3600) return `${Math.round(elapsed / 60)} phút trước`;
-    return `${Math.round(elapsed / 3600)} giờ trước`;
+    return [`Đang làm việc ${coordinator} giao`, "Đang kiểm thử", "Đang tìm tài liệu"].includes(job) ? "" : job;
   }
 
   function workingMinutes(data, started) {
@@ -963,20 +1037,109 @@
     return Math.floor(Math.max(0, seconds) / 60);
   }
 
+  const shiftWarning = "Sắp hết ca, đang viết bàn giao";
+  let shiftClock = 0;
+
+  function updateShiftCountdown(desk, now = Date.now()) {
+    if (!desk.data.offShift) return;
+    const { resumesAt } = desk.data;
+    let message = "Tan ca · chờ hồi phục";
+    if (resumesAt !== null) {
+      const seconds = Math.max(0, Math.ceil((resumesAt - now) / 1000));
+      const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+      message = "Tan ca · vào ca lại sau " + time.map((value, i) => i ? String(value).padStart(2, "0") : value).join(":");
+    }
+    setText(desk.notice, message);
+    setText(desk.countdown, message);
+  }
+
+  function closeShift(desk, first) {
+    if (desk.pair) endChat(desk.pair, desk);
+    if (desk.activity === "shelve") shelving = false;
+    const claude = desks.get("claude");
+    if (handoff && (handoff.recipient === desk || claude === desk)) {
+      const { recipient, job } = handoff;
+      handoff = null;
+      if (!jobQueue.has(recipient)) jobQueue.set(recipient, job);
+      if (claude !== desk) home(claude);
+    }
+    if (desk.id === "claude" && inboxNotice) {
+      nextInboxNotice ||= inboxNotice;
+      inboxNotice = null;
+    }
+    updateKanbanTask();
+    desk.action = null;
+    desk.activity = null;
+    desk.shiftTransition = "leaving";
+    desk.actor.dataset.shift = "leaving";
+    const finish = () => {
+      desk.actor.hidden = true;
+      desk.shiftTransition = null;
+      delete desk.actor.dataset.shift;
+      setPose(desk, "ready");
+    };
+    if (first) {
+      desk.node = "exit";
+      setPosition(desk, points.get("exit").x, points.get("exit").y);
+      finish();
+    } else {
+      const depart = () => walkTo(desk, "exit", finish);
+      walkTo(desk, desk.id, () => {
+        if (reducedMotion.matches) return depart();
+        setPose(desk, "wave", "Tan ca nha, mai làm tiếp!");
+        later(desk, 1600, depart);
+      });
+    }
+  }
+
+  function reopenShift(desk) {
+    desk.action = null;
+    desk.shiftTransition = "returning";
+    delete desk.actor.dataset.shift;
+    desk.actor.hidden = false;
+    walkTo(desk, desk.id, () => {
+      desk.station.removeAttribute("data-off-shift");
+      desk.paper.hidden = true;
+      setPose(desk, "read", "Đọc bàn giao, làm tiếp nè");
+      later(desk, 6000, () => {
+        desk.shiftTransition = null;
+        home(desk);
+        beginHandoff();
+        beginShelving();
+      });
+    });
+  }
+
   function updateDesk(data) {
-    if (!["codex", "agy", "agy2", "claude"].includes(data.id)) return;
+    if (!identity(data.id)) return;
     const desk = desks.get(data.id) || makeDesk(data.id);
     const first = desk.data == null;
+    const shiftChanged = Boolean(desk.data?.offShift) !== data.offShift;
     const busyChanged = desk.busy !== Boolean(data.busy);
     if (busyChanged) desk.started = Date.now();
     desk.busy = Boolean(data.busy);
     desk.data = data;
-    setText(desk.name, data.name);
-    setText(desk.role, data.role);
-    setText(desk.status, desk.busy ? "Đang bận" : "Đang rảnh");
-    setText(desk.say, data.say ?? "");
+    const warning = !data.offShift && data.quotaPercent >= 90;
+    setText(desk.status, data.offShift ? "Tan ca" : desk.busy ? "Đang bận" : "Đang rảnh");
+    setText(desk.say, data.offShift ? "" : data.say ?? "");
+    desk.say.hidden = data.offShift;
     showDeskModel(desk, data.model);
-    setText(desk.meta, [data.runFor && `Đã làm ${data.runFor}`, ago(data.since)].filter(Boolean).join(" · "));
+    desk.say.title = desk.say.textContent;
+    desk.profile.toggleAttribute("data-off-shift", data.offShift);
+    desk.profile.toggleAttribute("data-warning", warning);
+    desk.notice.toggleAttribute("data-warning", warning);
+    desk.notice.hidden = !warning && !data.offShift;
+    desk.countdown.hidden = desk.notice.hidden;
+    desk.profilePaper.hidden = !data.offShift;
+    if (data.offShift) {
+      desk.paper.hidden = false;
+      desk.station.setAttribute("data-off-shift", "");
+      updateShiftCountdown(desk);
+    } else if (warning) {
+      setText(desk.notice, shiftWarning);
+      setText(desk.countdown, shiftWarning);
+    }
+    updateMiniQuota(desk, data.quotaPercent);
     desk.profile.toggleAttribute("data-busy", desk.busy);
     if (desk.busy) {
       desk.progress.removeAttribute("display");
@@ -984,6 +1147,12 @@
     } else {
       desk.progress.setAttribute("display", "none");
     }
+
+    if (shiftChanged) {
+      if (data.offShift) closeShift(desk, first);
+      else reopenShift(desk);
+    }
+    if (data.offShift || desk.shiftTransition) return;
 
     if (desk.id !== "claude") {
       const job = assignedJob(data);
@@ -997,6 +1166,20 @@
     } else if (desk.actor.dataset.pose === "work") {
       setPose(desk, "work", data.say ?? "");
     }
+  }
+
+  function quotaColor(percent) {
+    return percent >= 90 ? "#dc5b69" : percent >= 70 ? "#c38a16" : "#3ca47c";
+  }
+
+  function updateMiniQuota(desk, percent) {
+    const hasQuota = Number.isFinite(percent);
+    const label = hasQuota ? `Quota đã dùng cao nhất: ${percent}%` : "Chưa có số liệu quota";
+    if (desk.miniQuota.title === label) return;
+    desk.miniQuota.title = label;
+    desk.miniQuota.setAttribute("aria-label", label);
+    desk.miniQuota.style.setProperty("--quota-color", hasQuota ? quotaColor(percent) : "transparent");
+    desk.miniQuota.value = hasQuota ? percent : 0;
   }
 
   function showDeskModel(desk, model) {
@@ -1062,8 +1245,8 @@
       title.append(node("strong", "", job.tieuDe), node("p", "work-meta", job.uuTien));
       if (job.moTa) title.append(node("p", "", job.moTa));
       state.append(statusLabel(status));
-      const assignee = job.nguoiLam === "Claude tự chọn" ? "" : job.nguoiLam;
-      item.append(title, state, node("td", "", assignee || "Chờ Claude phân công"));
+      const assignee = assigneeName(job.nguoiLam);
+      item.append(title, state, node("td", "", assignee || `Chờ ${coordinator} phân công`));
       return item;
     }));
     beginHandoff();
@@ -1197,7 +1380,42 @@
     }
   }
 
-  const pantry = $("#pantry-dialog");
+  const workTabs = [...document.querySelectorAll(".work-tabs [role=tab]")];
+  const pantry = $("#pantry-panel");
+
+  function selectWorkTab(id, agent) {
+    const wasPantry = !pantry.hidden;
+    for (const tab of workTabs) {
+      const selected = tab.id === id;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+    }
+    if (pantry.hidden && wasPantry) {
+      pantryVersion++;
+      clearTimeout(quotaTimer);
+    } else if (!pantry.hidden && (!wasPantry || agent)) {
+      void selectPantryAgent(agent || pantryAgent || "codex");
+      if (!wasPantry) void refreshQuota();
+    }
+  }
+
+  for (const [index, tab] of workTabs.entries()) {
+    tab.addEventListener("click", () => {
+      selectWorkTab(tab.id);
+      if (matchMedia("(max-width:700px)").matches) {
+        document.getElementById(tab.getAttribute("aria-controls")).scrollIntoView({ block: "nearest" });
+      }
+    });
+    tab.addEventListener("keydown", (event) => {
+      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: workTabs.length - 1 }[event.key];
+      if (!Number.isInteger(next)) return;
+      event.preventDefault();
+      const target = workTabs[(next + workTabs.length) % workTabs.length];
+      selectWorkTab(target.id);
+      target.focus();
+    });
+  }
   const modelForm = $("#model-form");
   const modelSelect = $("#model-select");
   const effortSelect = $("#effort-select");
@@ -1212,8 +1430,9 @@
   let quotaData = {};
   let quotaTimer;
 
-  for (const [id, name] of Object.entries(agentNames)) {
+  for (const [id, { name }] of Object.entries(NGUOI)) {
     const tab = node("button", "work-button", name);
+    tab.append(node("small", "", `${NGUOI[id].fullName} · ${NGUOI[id].role}`));
     tab.type = "button";
     tab.addEventListener("click", () => selectPantryAgent(id));
     pantryTabs.set(id, tab);
@@ -1255,7 +1474,7 @@
       bar.setAttribute("aria-label", title);
       bar.max = 100;
       bar.value = percentage;
-      bar.style.setProperty("--quota-color", percentage >= 90 ? "#dc5b69" : percentage >= 70 ? "#c38a16" : "#3ca47c");
+      bar.style.setProperty("--quota-color", quotaColor(percentage));
       section.append(node("strong", "", title), bar, node("p", "work-meta", resetCountdown(value.resetAt)));
       return section;
     }));
@@ -1271,7 +1490,7 @@
         claude: { message: "Xem bằng /usage trong Claude Code" },
       };
     }
-    if (!pantry.open) return;
+    if (pantry.hidden) return;
     renderQuota();
     clearTimeout(quotaTimer);
     quotaTimer = setTimeout(refreshQuota, 60_000);
@@ -1310,7 +1529,7 @@
         api("/api/mo-hinh"),
         api(`/api/mo-hinh/danh-sach/${id}`, reload ? {} : undefined),
       ]);
-      if (version !== pantryVersion || !pantry.open) return;
+      if (version !== pantryVersion || pantry.hidden) return;
       modelChoices = choices;
       catalog = result.models;
       showCurrentModel();
@@ -1321,22 +1540,18 @@
       updateEfforts(saved?.effort);
       setText(modelMessage, result.message);
     } catch (error) {
-      if (version === pantryVersion && pantry.open) setText(modelMessage, error.message);
+      if (version === pantryVersion && !pantry.hidden) setText(modelMessage, error.message);
     } finally {
-      if (version === pantryVersion && pantry.open) reloadModels.disabled = false;
+      if (version === pantryVersion && !pantry.hidden) reloadModels.disabled = false;
     }
   }
 
   document.querySelectorAll("[data-pantry]").forEach((button) => {
+    setText(button, NGUOI[button.dataset.pantry].name);
     button.addEventListener("click", () => {
-      pantry.showModal();
-      void selectPantryAgent(button.dataset.pantry);
-      void refreshQuota();
+      selectWorkTab("pantry-tab", button.dataset.pantry);
+      $("#pantry-heading").focus();
     });
-  });
-  pantry.addEventListener("close", () => {
-    pantryVersion++;
-    clearTimeout(quotaTimer);
   });
   modelSelect.addEventListener("change", () => updateEfforts());
   effortSelect.addEventListener("change", () => { saveModel.disabled = !effortSelect.value; });
@@ -1351,14 +1566,14 @@
       const choices = await api("/api/mo-hinh", { [id]: { model: modelSelect.value, effort: effortSelect.value } });
       const desk = desks.get(id);
       if (desk) showDeskModel(desk, choices[id].model);
-      if (version !== pantryVersion || !pantry.open) return;
+      if (version !== pantryVersion || pantry.hidden) return;
       modelChoices = choices;
       showCurrentModel();
       setText(modelMessage, "Đã lưu mô hình.");
     } catch (error) {
-      if (version === pantryVersion && pantry.open) setText(modelMessage, error.message);
+      if (version === pantryVersion && !pantry.hidden) setText(modelMessage, error.message);
     } finally {
-      if (version === pantryVersion && pantry.open) {
+      if (version === pantryVersion && !pantry.hidden) {
         saveModel.disabled = reloadModels.disabled = modelSelect.disabled = effortSelect.disabled = false;
       }
     }
@@ -1378,19 +1593,26 @@
   const recentReport = (report) => report.at <= Date.now() && Date.now() - report.at <= 600_000;
   const searchable = (value) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 
-  for (const [id, name] of Object.entries(agentNames)) reportAi.append(option(id, name));
-  for (const type of ["Báo cáo", "Kiểm thử", "Tìm tài liệu", "Nghiên cứu", "Yêu cầu"]) reportType.append(option(type));
+  for (const [id, { name }] of Object.entries(NGUOI)) reportAi.append(option(id, name));
+  for (const type of ["Bàn giao", "Báo cáo", "Kiểm thử", "Tìm tài liệu", "Nghiên cứu", "Yêu cầu"]) reportType.append(option(type));
   for (const input of reportInputs) input.addEventListener("input", showReports);
   document.querySelectorAll(".library-link").forEach((link) => {
-    link.addEventListener("click", () => $("#library-heading").focus({ preventScroll: true }));
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      selectWorkTab("reports-tab");
+      $("#library-heading").focus();
+    });
   });
+
+  const pinned = (report) => report.loai === "Bàn giao" && Boolean(desks.get(report.ai)?.data.offShift);
 
   function showReports() {
     const query = searchable(reportSearch.value.trim());
     const matches = reports.filter((report) =>
       (!reportAi.value || reportAi.value === report.ai) &&
       (!reportType.value || reportType.value === report.loai) &&
-      searchable([report.ten, report.viec, report.loai, agentNames[report.ai]].join(" ")).includes(query));
+      searchable([report.ten, report.viec, report.loai, identity(report.ai)?.name].join(" ")).includes(query))
+      .sort((a, b) => Number(pinned(b)) - Number(pinned(a)));
     const focused = document.activeElement?.dataset.reportId;
     const rows = matches.map((report) => {
       const row = node("li", "");
@@ -1399,10 +1621,12 @@
       button.dataset.reportId = report.id;
       button.setAttribute("aria-haspopup", "dialog");
       button.addEventListener("click", () => openReport(report));
-      if (recentReport(report)) button.append(node("span", "report-new", "mới"));
+      button.toggleAttribute("data-pinned", pinned(report));
+      if (pinned(report)) button.append(node("span", "report-new", "Đã ghim"));
+      else if (recentReport(report)) button.append(node("span", "report-new", "mới"));
       const size = report.bytes < 1024 ? report.bytes + " B" :
         (report.bytes / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " KB";
-      button.append(node("small", "", [agentNames[report.ai], report.loai, dateFormat.format(report.at), size].join(" · ")));
+      button.append(node("small", "", [identity(report.ai)?.name, report.loai, dateFormat.format(report.at), size].join(" · ")));
       row.append(button);
       return row;
     });
@@ -1423,7 +1647,7 @@
       }
       const seen = new Map(reports.map((report) => [report.id, report.at]));
       for (const report of list.slice().reverse()) {
-        if (recentReport(report) && report.at > (seen.get(report.id) || 0)) reportQueue.set(report.ai, report);
+        if (report.loai !== "Bàn giao" && recentReport(report) && report.at > (seen.get(report.id) || 0)) reportQueue.set(report.ai, report);
       }
       reports = list;
       reportSnapshot = snapshot;
@@ -1442,7 +1666,7 @@
         continue;
       }
       const desk = desks.get(id);
-      if (!desk || desk.busy || heldForHandoff(desk) || jobQueue.has(desk)) continue;
+      if (!desk || desk.data.offShift || desk.shiftTransition || desk.busy || heldForHandoff(desk) || jobQueue.has(desk)) continue;
       reportQueue.delete(id);
       shelving = true;
       if (desk.pair) endChat(desk.pair, desk);
@@ -1578,6 +1802,15 @@
     return fragment;
   }
 
+  function openHandoff(desk) {
+    selectWorkTab("reports-tab");
+    reportSearch.value = "";
+    reportAi.value = desk.id;
+    reportType.value = "Bàn giao";
+    showReports();
+    void openReport({ ten: `Bàn giao của ${NGUOI[desk.id].name}`, ai: desk.id, loai: "Bàn giao" });
+  }
+
   reader.addEventListener("close", () => {
     readerVersion++;
     setText($("#report-content"), "");
@@ -1592,6 +1825,14 @@
     if (!reader.open) reader.showModal();
     reader.scrollTop = 0;
     try {
+      if (!report.id) {
+        reports = await api("/api/bao-cao");
+        if (version !== readerVersion || !reader.open) return;
+        showReports();
+        const match = reports.find((entry) => entry.ai === report.ai && entry.loai === report.loai);
+        if (!match) throw new Error("Chưa có tệp bàn giao.");
+        report = match;
+      }
       const detail = await api("/api/bao-cao/" + report.id);
       if (version !== readerVersion || !reader.open) return;
       content.replaceChildren(renderMarkdown(detail.noiDung, detail));
@@ -1634,18 +1875,14 @@
       const state = await response.json();
       if (document.hidden || visibilityVersion !== version) return;
       if (!Array.isArray(state.desks)) throw new Error("Trạng thái không hợp lệ");
+      const shiftChanged = state.desks.some((data) => Boolean(desks.get(data.id)?.data.offShift) !== data.offShift);
       for (const data of state.desks) updateDesk(data);
-      if (pantry.open && pantryAgent === "claude") showCurrentModel();
+      if (shiftChanged) showReports();
+      if (!pantry.hidden && pantryAgent === "claude") showCurrentModel();
       const members = [...desks.values()];
       const busy = members.filter((desk) => desk.busy);
       officeTask = state.task?.title || desks.get("claude")?.data.say || "Chưa có đầu việc mới.";
       updateKanbanTask();
-      for (const [selector, list] of [["#doing", busy], ["#available", members.filter((desk) => !desk.busy)]]) {
-        const element = $(selector);
-        const names = list.map((desk) => desk.data.name).join(", ");
-        setText(element, `${list.length} AI`);
-        element.title = names;
-      }
       setText($("#busy-count span"), `${busy.length}/${members.length} AI đang bận`);
       setText($("#changed"), state.changed ? `${state.changed} tệp chưa commit` : "");
       setText($("#connection"), "");
@@ -1683,6 +1920,7 @@
   });
   document.addEventListener("visibilitychange", syncVisibility);
   void loadProposals();
+  if (location.hash === "#library") selectWorkTab("reports-tab");
   updateClock();
   syncVisibility();
 </script>
