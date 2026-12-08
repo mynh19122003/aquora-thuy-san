@@ -217,7 +217,7 @@ void main() {
     await launch(t);
     await pumpUntil(t, start);
     for (final label in [
-      'Ao khoẻ, tôm cá lớn đều',
+      'Chụp hình xem bệnh biết ngay,\nGiữ màu nước đẹp, chắc tay trúng mùa.',
       'Chẩn đoán bệnh qua ảnh',
       'Đọc màu nước ao',
       'Nhắc giờ cho ăn, tính lượng cám',

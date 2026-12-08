@@ -36,6 +36,8 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const firstLine = 'Chụp hình xem bệnh biết ngay,';
+    const secondLine = 'Giữ màu nước đẹp, chắc tay trúng mùa.';
     const hero = WaveHero(
       asset: AppPhotos.pond,
       semanticLabel: AppPhotos.pondLabel,
@@ -47,7 +49,16 @@ class WelcomeScreen extends StatelessWidget {
     final content = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Ao khoẻ, tôm cá lớn đều', style: AppType.screenTitle.copyWith(fontSize: 30), textAlign: TextAlign.center),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '$firstLine\n$secondLine',
+            semanticsLabel: '$firstLine $secondLine',
+            style: AppType.screenTitle.copyWith(fontSize: 20),
+            textAlign: TextAlign.center,
+            softWrap: false,
+          ),
+        ),
         const SizedBox(height: 8),
         const Text('Chụp ảnh để kiểm tra dấu hiệu bệnh hoặc màu nước ao.',
             style: AppType.body, textAlign: TextAlign.center),
