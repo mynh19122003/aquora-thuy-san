@@ -63,7 +63,7 @@ AI không tự biết lúc nào hết quota, nên **mọi lời giao việc** (B
 - **Trước khi giao:** đọc quota (trang văn phòng `/api/quota`, hoặc `rate_limits` trong phiên Codex mới nhất).
   - Từ 90% trở lên: giao việc nhỏ, hoặc chờ đến lúc hồi phục.
 - **Khi log báo hết lượt dùng** (rate limit, quota, 429, "usage limit"):
-  - Claude ghi `.phoi-hop/het-quota-<id>.json` `{"at":ms,"hoiPhuc":ms|null,"lyDo":"…"}`. Văn phòng chuyển sang "tăng ca".
+  - Claude ghi `.phoi-hop/het-quota-<id>.json` `{"at":ms,"hoiPhuc":ms|null,"lyDo":"…"}`. Trên văn phòng AI đó "tan ca" (về nhà, để lại bàn giao).
   - Claude báo người dùng giờ hồi phục.
   - Việc gấp thì chuyển sang AI còn quota, kèm file bàn giao.
 - **Khi hồi phục:**

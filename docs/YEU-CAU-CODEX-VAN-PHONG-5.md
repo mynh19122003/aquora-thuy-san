@@ -1,4 +1,4 @@
-# Yêu cầu Bin (Codex): Văn phòng AI bản 5 (tên gọi, gọn gàng, tăng ca khi hết quota)
+# Yêu cầu Bin (Codex): Văn phòng AI bản 5 (tên gọi, gọn gàng, tan ca khi hết quota)
 
 Làm sau bản 4, trên đúng mã bản 4. Chỉ sửa `scripts/van-phong.html` và `scripts/van-phong.js`. Giữ mọi quy tắc an toàn của bản 3 và bản 4.
 
@@ -31,20 +31,22 @@ Người dùng thấy trang "hơi bừa". Rà lại toàn trang:
 - **Điện thoại (390px).** Mặt bằng thu vừa khung, không cuộn ngang. Tab chuyển thành thanh dưới.
 - **Chụp trước và sau** để so sánh.
 
-## 3. Hết quota → "Văn phòng tăng ca"
+## 3. Hết quota → "Tan ca" (hết ca làm, về nhà)
 - **Phát hiện.** Một AI bị coi là hết quota khi một trong hai điều sau đúng:
   - quota đọc được ở bản 4 đạt ≥ 100% ở bất kỳ cửa sổ nào;
   - file `.phoi-hop/het-quota-<id>.json` tồn tại, dạng `{"at":ms,"hoiPhuc":ms|null,"lyDo":"…"}`. Claude ghi file này khi thấy log báo giới hạn lượt dùng.
-- Sắp hết (≥ 90%) thì hiện cảnh báo vàng "Sắp hết quota, đang viết bàn giao".
-- **Khi có AI hết quota, văn phòng chuyển sang chế độ tăng ca:**
-  - Ánh sáng tối như ca đêm, có dải băng "TĂNG CA" ở đầu trang.
-  - AI hết quota ngồi gục ở bàn, có đồng hồ đếm ngược tới lúc hồi phục (nếu biết `hoiPhuc`/`resets_at`). Bên cạnh là một xấp giấy "Bàn giao". Bấm vào xấp giấy thì mở `.phoi-hop/ban-giao-<id>.md` trong phòng đọc báo cáo.
-  - Các AI còn quota vẫn làm bình thường, có thêm cốc cà phê và đèn bàn.
-  - Hết tăng ca thì AI vươn vai, cầm bản bàn giao lên đọc và hiện bong bóng "Đọc bàn giao, làm tiếp nè".
-- **Phòng đọc báo cáo.** Thêm loại báo cáo "Bàn giao" (`.phoi-hop/ban-giao-*.md`), ghim lên đầu khi đang tăng ca.
+- **Sắp hết (≥ 90%):** bàn đó hiện cảnh báo vàng "Sắp hết ca, đang viết bàn giao".
+- **Khi tan ca, AI đó:**
+  - đặt xấp giấy "Bàn giao" lên bàn, đeo balo, vẫy tay ("Tan ca nha, mai làm tiếp!") rồi đi ra cửa và biến mất khỏi văn phòng;
+  - để lại bàn trống: màn hình tắt, ghế đẩy vào, biển nhỏ "Tan ca · vào ca lại sau 2:14:05" đếm ngược tới lúc hồi phục (`hoiPhuc` hoặc `resets_at`; không biết thì ghi "chờ hồi phục");
+  - xấp giấy "Bàn giao" vẫn nằm trên bàn, bấm vào thì mở `.phoi-hop/ban-giao-<id>.md` trong phòng đọc báo cáo.
+- **Các AI khác** làm bình thường, văn phòng không đổi màu.
+- **Thẻ trạng thái** ghi "Tan ca", chấm xám.
+- **Hồi phục (vào ca lại):** AI đi từ cửa vào, ngồi xuống, cầm xấp bàn giao lên đọc, bong bóng "Đọc bàn giao, làm tiếp nè".
+- **Phòng đọc báo cáo:** thêm loại "Bàn giao" (`.phoi-hop/ban-giao-*.md`). Bản bàn giao của AI đang tan ca được ghim lên đầu.
 
 ## Kiểm tra
 - Sandbox không mở được cổng mạng, nên kiểm bằng bộ xử lý HTTP của Node như các lần trước. Claude sẽ tự chạy curl thật sau.
-- Giả lập hết quota bằng cách tạo `.phoi-hop/het-quota-codex.json`. Chụp ảnh chế độ tăng ca rồi xoá file giả lập.
-- Chụp ảnh 1440px và 390px: trước, sau, và tăng ca. Lưu vào `.phoi-hop/van-phong-5-*.png`.
+- Giả lập hết quota bằng cách tạo `.phoi-hop/het-quota-codex.json`. Chụp ảnh lúc Bin tan ca rồi xoá file giả lập.
+- Chụp ảnh 1440px và 390px: trước, sau, và lúc tan ca. Lưu vào `.phoi-hop/van-phong-5-*.png`.
 - Không commit. Báo ngắn gọn.
