@@ -36,11 +36,11 @@ function lastLineSync(file) {
 }
 
 /** Tệp mới nhất trong .phoi-hop khớp tiền tố. */
-function newest(prefix) {
+function newest(prefix, skip) {
   const files = trySync(() => fs.readdirSync(DIR), []);
   let best = null;
   for (const f of files) {
-    if (!f.startsWith(prefix)) continue;
+    if (!f.startsWith(prefix) || (skip && f.startsWith(skip))) continue;
     const st = fs.statSync(path.join(DIR, f));
     if (!best || st.mtimeMs > best.mtime) best = { file: path.join(DIR, f), name: f, mtime: st.mtimeMs };
   }
@@ -54,7 +54,8 @@ async function processes() {
   return {
     codexExec: find(/codex(-darwin[^ ]*)?\/[^ ]*codex exec|\bcodex exec\b/, /zsh -c|perl -e/),
     codexTui: find(/\/codex\s*$/),
-    agy: find(/\bagy --print\b/, /zsh -c|perl -e/),
+    agy: find(/\bagy --print\b/, /zsh -c|perl -e|\[TIM-TAI-LIEU\]/),
+    research: find(/\bagy --print \[TIM-TAI-LIEU\]/, /zsh -c|perl -e/),
   };
 }
 
@@ -73,7 +74,10 @@ async function state() {
   })();
   const codexBusy = ps.codexExec.length > 0 || ps.codexTui.length > 0;
 
-  const agyLog = newest("agy-");
+  const agyLog = newest("agy-", "agy-tim-");
+  const resLog = newest("agy-tim-");
+  const resReport = newest("tim-");
+  const resBusy = ps.research.length > 0;
   const report = newest("kiem-thu-");
   const agyBusy = ps.agy.length > 0;
 
@@ -125,6 +129,16 @@ async function state() {
         say: agyBusy ? lastLineSync(agyLog?.file || "") || "Đang chạy kiểm thử…" : lastLineSync(agyLog?.file || "") || "Rảnh, chờ có bản để kiểm.",
         report: report?.name || null,
         since: ago(agyBusy ? agyLog?.mtime : report?.mtime ?? agyLog?.mtime),
+      },
+      {
+        id: "agy2",
+        name: "Antigravity 2",
+        role: "Tìm tài liệu · ảnh · giấy phép",
+        busy: resBusy,
+        runFor: elapsed(ps.research),
+        say: lastLineSync((resBusy ? resLog : resReport ?? resLog)?.file || "") || (resBusy ? "Đang tra cứu…" : "Rảnh, chờ việc tìm tài liệu."),
+        report: resReport?.name || null,
+        since: ago((resBusy ? resLog : resReport ?? resLog)?.mtime),
       },
     ],
   };

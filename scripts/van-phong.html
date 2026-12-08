@@ -29,7 +29,7 @@
   .sign { text-align:center; position:relative; z-index:1; margin:0 auto 18px; width:max-content; background:#fff; padding:6px 16px; border-radius:10px;
     font-weight:700; color:var(--brand); box-shadow:0 2px 6px rgba(0,0,0,.06); font-size:.95rem; }
 
-  .desks { position:relative; z-index:1; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:22px; margin-top:70px; align-items:end; }
+  .desks { position:relative; z-index:1; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px; margin-top:70px; align-items:end; }
   .desk { position:relative; display:flex; flex-direction:column; align-items:center; }
 
   .bubble { position:relative; width:100%; min-height:86px; background:#fff; border-radius:16px; padding:10px 12px; font-size:.85rem;
@@ -78,7 +78,9 @@
   /* màu từng bạn */
   .claude .hair { background:#C15F3C; } .claude .body { background:#D97757; }
   .codex .hair { background:#1f1f1f; } .codex .body { background:#2a2a2a; }
-  .agy .hair { background:#3b6fd8; } .agy .body { background:linear-gradient(135deg,#4285F4,#9B72CB,#D96570); }
+  .agy .hair, .agy2 .hair { background:#3b6fd8; } .agy2 .hair { background:#1a73e8; border-radius:22px 22px 14px 6px; }
+  .agy2 .body { background:linear-gradient(135deg,#34A853,#4285F4); }
+  .agy2 .monitor::before { content:"🔎"; position:absolute; right:-18px; bottom:-6px; font-size:18px; } .agy .body { background:linear-gradient(135deg,#4285F4,#9B72CB,#D96570); }
 
   footer { margin:0 24px 24px; color:var(--muted); font-size:.8rem; display:flex; gap:16px; flex-wrap:wrap; }
 
@@ -88,7 +90,8 @@
   @keyframes zz { 0%{opacity:0;transform:translate(0,0)} 40%{opacity:1} 100%{opacity:0;transform:translate(10px,-16px)} }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; } }
-  @media (max-width: 760px) { .desks { grid-template-columns:1fr; } .room { margin:0 10px 16px; } header { padding:14px; } }
+  @media (max-width: 1000px) { .desks { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 560px) { .desks { grid-template-columns:1fr; } .room { margin:0 10px 16px; } header { padding:14px; } }
 </style>
 </head>
 <body>

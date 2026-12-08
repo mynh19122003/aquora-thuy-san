@@ -5,13 +5,14 @@ description: Phân công 3 AI trong dự án Tôm Cá Khoẻ — Codex viết m�
 
 # Phân công Claude Code + Codex + Antigravity
 
-Người dùng chốt phân công ngày 08/12/2026:
+Người dùng chốt phân công ngày 08/12/2026 (thêm Antigravity 2 tìm tài liệu cùng ngày):
 
 | AI | Vai | Làm | Không làm |
 | --- | --- | --- | --- |
-| **Codex** (`codex exec`, hoặc Codex người dùng đang mở) | Thợ code + tìm tài liệu | Viết/sửa mã, tìm tài liệu, ảnh có giấy phép, tra cứu kỹ thuật theo file yêu cầu | Không commit, không push, không tự đổi phạm vi |
+| **Codex** (`codex exec`, hoặc Codex người dùng đang mở) | Thợ code | Viết/sửa mã theo file yêu cầu, dùng tài liệu Antigravity 2 đã tìm (tự tra cứu thêm khi cần gấp) | Không commit, không push, không tự đổi phạm vi |
 | **Claude Code** (phiên này) | Giao việc + điều phối | Viết yêu cầu (`docs/YEU-CAU-CODEX-*.md`), giao cho Codex, giao kiểm thử cho agy, phân tích lỗi, báo người dùng, commit/push khi đạt | Không tự viết phần việc lớn đã giao cho Codex |
-| **Antigravity** (`agy --print`, model Gemini) | Kiểm thử | Chạy analyze/test, chụp màn hình, thử theo tiêu chí trong file yêu cầu, rà diff; **báo lỗi về Claude** | Không sửa mã |
+| **Antigravity 1** (`agy --print [KIEM-THU] …`) | Kiểm thử | Chạy analyze/test, chụp màn hình, thử theo tiêu chí trong file yêu cầu, rà diff; **báo lỗi về Claude** | Không sửa mã |
+| **Antigravity 2** (`agy --print [TIM-TAI-LIEU] …`) | Tìm tài liệu | Tra cứu tài liệu kỹ thuật, ảnh có giấy phép, kiểm tra giấy phép, so sánh phương án; ghi `.phoi-hop/tim-<viec>.md` (ảnh mẫu tải về để trong `.phoi-hop/tim-<viec>/`) | Không sửa mã, không chép gì vào `app/` hay `src/` |
 
 Cả hai đã đăng nhập sẵn (Codex bằng ChatGPT, agy bằng tài khoản Google). Máy không có `timeout`, dùng
 `perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian. Báo cáo trung gian để ở `.phoi-hop/` (đã gitignore).
@@ -65,13 +66,30 @@ cd /Users/mac/development/aquora && codex exec -s workspace-write \
 
 ```bash
 cd /Users/mac/development/aquora && git diff > .phoi-hop/diff-<viec>.patch && perl -e 'alarm 1800; exec @ARGV' \
-  agy --print "Bạn là người kiểm thử, KHÔNG sửa mã. Đọc docs/YEU-CAU-CODEX-<VIEC>.md (phần tiêu chí kiểm tra) và bản vá .phoi-hop/diff-<viec>.patch. Chạy: cd app && flutter analyze && flutter test; kiểm tra thêm theo tiêu chí (chữ to textScaler 1.3, màn 360 dp, semanticLabel, nguồn ảnh, dung lượng ảnh, không lộ bí mật). Ghi báo cáo vào .phoi-hop/kiem-thu-<viec>.md: mỗi lỗi gồm mức (nặng/vừa/nhẹ), file:dòng, cách tái hiện, kết quả mong đợi. Không có lỗi thì ghi rõ đã kiểm những gì." \
+  agy --print "[KIEM-THU] Bạn là người kiểm thử, KHÔNG sửa mã. Đọc docs/YEU-CAU-CODEX-<VIEC>.md (phần tiêu chí kiểm tra) và bản vá .phoi-hop/diff-<viec>.patch. Chạy: cd app && flutter analyze && flutter test; kiểm tra thêm theo tiêu chí (chữ to textScaler 1.3, màn 360 dp, semanticLabel, nguồn ảnh, dung lượng ảnh, không lộ bí mật). Ghi báo cáo vào .phoi-hop/kiem-thu-<viec>.md: mỗi lỗi gồm mức (nặng/vừa/nhẹ), file:dòng, cách tái hiện, kết quả mong đợi. Không có lỗi thì ghi rõ đã kiểm những gì." \
   </dev/null > .phoi-hop/agy-<viec>.log 2>&1
 ```
 
 - Chạy nền. `flutter test` trên Mac Intel mất vài phút.
 - Nếu agy hỏi xin quyền chạy lệnh mà không có người bấm, Claude tự chạy analyze/test và chỉ giao agy phần rà diff và
   ảnh chụp.
+
+## Giao tìm tài liệu cho Antigravity 2
+
+Chạy song song với Codex được (chỉ đọc + ghi vào `.phoi-hop/`). Lời nhắn **phải bắt đầu bằng `[TIM-TAI-LIEU]`** để
+trang văn phòng nhận ra:
+
+```bash
+cd /Users/mac/development/aquora && mkdir -p .phoi-hop/tim-<viec> && perl -e 'alarm 1800; exec @ARGV' \
+  agy --print "[TIM-TAI-LIEU] Bạn là người tìm tài liệu, KHÔNG sửa mã, không ghi gì vào app/ hay src/. <câu hỏi cụ thể>. Ghi kết quả tiếng Việt vào .phoi-hop/tim-<viec>.md: mỗi nguồn gồm link, tác giả, giấy phép (link giấy phép), vì sao phù hợp, rủi ro. Ảnh mẫu (nếu cần xem) tải vào .phoi-hop/tim-<viec>/." \
+  </dev/null > .phoi-hop/agy-tim-<viec>.log 2>&1
+```
+
+Claude đọc báo cáo, kiểm lại giấy phép của nguồn được chọn, rồi đưa đường dẫn báo cáo vào file yêu cầu cho Codex.
+Lời nhắn kiểm thử cho Antigravity 1 bắt đầu bằng `[KIEM-THU]`.
+
+**Giới hạn số AI chạy cùng lúc (Mac Intel 8 GB):** tối đa 4 AI. Chỉ **1** AI được chạy `flutter test` / build tại một
+thời điểm. Antigravity 2 chạy song song thoải mái; Antigravity 1 chỉ chạy sau khi Codex xong.
 
 ## Văn phòng AI (xem ai đang làm gì)
 
