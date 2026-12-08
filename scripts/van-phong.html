@@ -67,6 +67,11 @@
   .screen-lines { fill:none; stroke:#8c83a6; stroke-width:2; stroke-linecap:round; }
   .station[data-typing] .screen { fill:#234d49; filter:drop-shadow(0 0 5px #68efb694); }
   .station[data-typing] .screen-lines { stroke:#9ff9c4; animation:screen-pulse 1.6s ease-in-out infinite alternate; }
+  .desk-progress rect { fill:var(--active-bg); }
+  .desk-progress path { stroke:var(--active); stroke-width:3; stroke-linecap:round; animation:desk-progress 1.8s ease-in-out infinite alternate; }
+  .art .desk-progress text { fill:var(--active); font-size:10px; font-weight:750; text-anchor:middle; }
+  .art .desk-model { fill:var(--muted); font-size:10px; font-weight:720; text-anchor:middle; }
+  @keyframes desk-progress { to { transform:translateX(46px); } }
   .kanban { position:absolute; left:731px; top:79px; width:147px; border:2px solid var(--outline); border-radius:10px; padding:6px; background:var(--surface); box-shadow:0 4px var(--floor-shadow); }
   .kanban h3 { font-size:.76rem; margin-bottom:3px; }
   #task { font-size:.67rem; line-height:1.23; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
@@ -106,7 +111,100 @@
   .profile[data-busy] .profile-status { color:var(--active); }
   .role,.meta { color:var(--muted); font-size:.72rem; }
   .say { margin:5px 0 2px; font-size:.78rem; overflow-wrap:anywhere; }
+  .work-panel { margin-top:16px; padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:16px; }
+  .work-panel h2,.work-dialog h2 { font-size:1.12rem; letter-spacing:-.02em; }
+  .proposal-list { display:grid; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
+  .proposal-card { min-width:0; padding:12px; border:1px solid var(--line); border-radius:11px; overflow-wrap:anywhere; }
+  .proposal-card h3 { font-size:.95rem; }
+  .proposal-card p { margin-top:5px; }
+  .work-meta,.panel-message { color:var(--muted); font-size:.85rem; }
+  .panel-message { margin-top:8px; }
+  .work-panel ul:empty { display:none; }
+  .work-row,.dialog-head,.work-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .work-row { align-items:flex-start; }
+  .work-status { flex:none; border-radius:999px; padding:3px 9px; background:var(--lilac); font-size:.77rem; font-weight:750; }
+  .work-status[data-status="đã duyệt"],.work-status[data-status="xong"] { color:var(--active); background:var(--active-bg); }
+  .work-status[data-status="chờ duyệt"] { background:var(--butter); }
+  .proposal-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .proposal-card { position:relative; display:flex; flex-direction:column; }
+  .proposal-card:focus-within { border-color:var(--accent); }
+  .proposal-open { padding:0; border:0; background:none; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+  .proposal-open::after { content:""; position:absolute; inset:0; border-radius:11px; }
+  .proposal-open:hover { text-decoration:underline; }
+  .proposal-card .work-actions { position:relative; justify-content:flex-start; align-self:flex-start; margin-top:auto; padding-top:10px; }
+  .work-button { min-height:44px; padding:8px 14px; border:1px solid var(--outline); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+  .work-button:disabled { opacity:.6; cursor:wait; }
+  .work-button.primary { background:var(--active-bg); color:var(--active); border-color:var(--active); }
+  .work-button:focus-visible,.proposal-open:focus-visible,.work-dialog :is(input,textarea,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #new-job { position:fixed; z-index:5; right:max(16px,env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); box-shadow:0 5px 14px #39264330; }
+  .work-dialog { width:min(560px,calc(100% - 24px)); max-height:90vh; max-height:90dvh; padding:18px; color:var(--ink); background:var(--surface); border:1px solid var(--outline); border-radius:18px; box-shadow:0 14px 56px #1c122552; }
+  .work-dialog::backdrop { background:#21163091; }
+  .job-form { display:grid; gap:12px; margin-top:12px; }
+  .job-form label { display:grid; gap:4px; font-weight:680; min-width:0; }
+  .job-form :is(input,textarea,select) { width:100%; min-height:44px; padding:8px 10px; border:1px solid var(--outline); border-radius:8px; background:var(--paper); color:var(--ink); font:inherit; font-size:1rem; }
+  .job-form textarea { resize:vertical; }
+  .job-form .work-button { justify-self:end; }
+  .form-error { color:var(--ink); border-inline-start:3px solid #bb5467; padding-inline-start:8px; }
+  .form-error:empty { display:none; }
+  .proposal-detail { width:min(760px,calc(100% - 24px)); }
+  .proposal-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:12px 0 0; }
+  .inbox-table { width:100%; margin-top:10px; border-collapse:collapse; table-layout:fixed; }
+  .inbox-table :is(th,td) { padding:9px 6px; text-align:start; vertical-align:top; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  .inbox-table th { color:var(--muted); font-size:.85rem; }
+  .inbox-table th:first-child { width:54%; }
+  .inbox-table td:first-child { padding-inline-start:9px; border-inline-start:3px solid var(--line); }
+  .inbox-table [data-urgent] td:first-child { border-inline-start-color:#bb5467; }
+  .inbox-table td p { white-space:pre-wrap; }
+  #processed-proposals { margin-top:12px; }
+  #processed-proposals summary { width:fit-content; padding:10px 0; font-weight:700; cursor:pointer; }
+  .floor-links { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+  .floor-links .work-button { min-height:44px; padding-inline:10px; font-size:.78rem; }
+  .library-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+  .pantry-menu,.shelf-button { position:absolute; z-index:580; }
+  .pantry-menu { top:325px; left:201px; width:119px; padding:3px 7px 5px; border:2px solid #89775d; border-radius:7px; background:#332d2a; color:#fff3d6; box-shadow:0 3px var(--floor-shadow); }
+  .pantry-menu h3 { text-align:center; font:italic 700 14px Georgia,serif; }
+  .pantry-menu button { display:block; width:100%; padding:2px 0; border:0; border-top:1px dashed #fff3d666; background:none; color:inherit; font:650 11px/1.3 system-ui,sans-serif; text-align:start; cursor:pointer; }
+  .pantry-menu button:hover { color:#fff; text-decoration:underline; }
+  .shelf-button { top:422px; left:781px; min-width:79px; min-height:44px; padding:4px; background:var(--blue); }
+  .shelf-book { opacity:0; }
+  .shelf-book[data-shelved] { opacity:1; animation:shelve .48s ease-out both; }
+  .actor[data-pose="shelve"] .book { display:inline; }
+  @keyframes shelve { from { transform:translate(16px, -14px); opacity:0; } }
+  .office :is(button,a):focus-visible,.work-panel :is(summary,button,input,select):focus-visible,.report-reader a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .pantry-tabs { display:flex; flex-wrap:wrap; gap:5px; margin:14px 0; }
+  .pantry-tabs button[aria-pressed="true"] { color:var(--active); background:var(--active-bg); border-color:var(--active); }
+  #quota-panel { display:grid; gap:11px; margin-top:8px; }
+  .quota-window { display:grid; gap:4px; }
+  .quota-window progress { appearance:none; display:block; width:100%; height:8px; border:0; border-radius:10px; background:var(--line); color:var(--quota-color); }
+  .quota-window progress::-webkit-progress-bar { background:var(--line); border-radius:10px; }
+  .quota-window progress::-webkit-progress-value { background:var(--quota-color); border-radius:10px; }
+  .quota-window progress::-moz-progress-bar { background:var(--quota-color); border-radius:10px; }
+  #model-form { padding-top:14px; margin-top:14px; border-top:1px solid var(--line); }
+  #model-form[hidden] { display:none; }
+  #model-form .work-actions { flex-wrap:wrap; }
+  .report-filters { grid-template-columns:2fr 1fr 1fr; align-items:end; }
+  .report-row { width:100%; text-align:start; overflow-wrap:anywhere; }
+  .report-row small { display:block; color:var(--muted); font-weight:500; }
+  .report-new { display:inline-flex; align-items:center; gap:5px; margin-inline-start:8px; font-size:.75rem; color:var(--active); }
+  .report-new::before { content:""; width:7px; height:7px; border-radius:100%; background:currentColor; }
+  .report-reader { width:min(900px,calc(100% - 24px)); padding:0; }
+  .report-reader .dialog-head { position:sticky; top:0; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--surface); z-index:1; }
+  .report-reader .dialog-head h2 { overflow-wrap:anywhere; }
+  .report-reader > :is(.panel-message,.report-content) { margin-inline:18px; }
+  .report-content { padding:4px 0 28px; overflow-wrap:anywhere; line-height:1.65; }
+  .report-content > * { margin:12px 0 0; }
+  .report-content :is(h1,h2,h3,h4,h5,h6) { letter-spacing:normal; line-height:1.25; }
+  .report-content :is(ol,ul) { padding-inline-start:1.6em; }
+  .report-content pre,.report-content .table-scroll { overflow-x:auto; }
+  .report-content pre { padding:12px; border-radius:8px; background:var(--paper); }
+  .report-content table { border-collapse:collapse; min-width:100%; }
+  .report-content :is(th,td) { padding:6px 8px; border:1px solid var(--line); text-align:start; }
+  .report-content th { background:var(--paper); }
+  .report-content a { color:var(--accent); text-decoration:underline; }
+  .toast { position:fixed; z-index:6; right:max(16px,env(safe-area-inset-right)); bottom:calc(70px + env(safe-area-inset-bottom)); max-width:calc(100% - 32px); padding:9px 13px; background:var(--surface); border:1px solid var(--active); border-radius:10px; color:var(--active); font-weight:700; box-shadow:0 4px 16px #39264330; }
+  .toast:empty { display:none; }
   footer { display:flex; flex-wrap:wrap; gap:4px 15px; margin:12px 2px 0; color:var(--muted); font-size:.72rem; }
+  .shell { padding-bottom:72px; }
   @keyframes screen-pulse { from { opacity:.55; } to { opacity:1; } }
   @keyframes step { to { transform:translateY(-3px) rotate(-2deg); } }
   @keyframes stride { to { transform:translateY(-5px); } }
@@ -114,12 +212,25 @@
   [data-paused] *,[data-paused] *::before,[data-paused] *::after { animation-play-state:paused !important; }
   @media (max-width:1186px) { .scroll-hint { display:inline; } }
   @media (max-width:700px) {
-    .shell { padding:16px 10px; }
+    .shell { padding:16px 10px 72px; }
     .masthead { align-items:flex-start; flex-direction:column; gap:11px; margin-bottom:12px; }
     .office { padding:5px; border-radius:20px; }
     .floor-heading { padding-inline:8px; }
     .people { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .proposal-list { grid-template-columns:1fr; }
+    .work-panel { padding:12px; }
+    .floor-heading { flex-wrap:wrap; justify-content:space-between; gap:4px; }
+    .floor-links { order:1; }
+    .report-filters { grid-template-columns:1fr 1fr; }
+    .report-filters label:first-child { grid-column:1/-1; }
+    .report-reader { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; }
+    .report-reader .dialog-head { padding-top:max(12px,env(safe-area-inset-top)); }
+    .inbox-table th:first-child { width:46%; }
+    #job-dialog { position:fixed; inset:auto 0 0; margin:0; width:100%; max-width:none; border-radius:20px 20px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); }
+    #job-dialog[open] { animation:sheet-up .22s ease-out; }
+    .job-form .work-button { width:100%; }
   }
+  @keyframes sheet-up { from { transform:translateY(100%); } }
   @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; } }
 </style>
 </head>
@@ -144,6 +255,10 @@
         <h2 id="floor-title">Mặt bằng văn phòng</h2>
         <span id="connection" role="status"></span>
         <span class="scroll-hint" id="scroll-hint">Vuốt ngang để xem hết →</span>
+        <div class="floor-links">
+          <button class="work-button" type="button" data-pantry="codex" aria-haspopup="dialog">Pantry</button>
+          <a class="work-button library-link" href="#library">Thư viện</a>
+        </div>
       </div>
       <div class="map-scroll" id="map-scroll" role="region" tabindex="0" aria-labelledby="floor-title" aria-describedby="scroll-hint">
         <div class="map">
@@ -345,6 +460,10 @@
               <rect x="938" y="438" width="20" height="24" rx="3" fill="#fff9ea" transform="rotate(-7 948 450)"/>
               <path d="M942 445h11m-11 4h10m-10 4h7" stroke="#9d94b7" stroke-width="1.5" stroke-linecap="round"/>
               <circle cx="892" cy="450" r="8" fill="#e8adbd"/><circle cx="892" cy="450" r="4" fill="#996c62"/>
+              <rect x="785" y="460" width="61" height="55" rx="5" fill="#ab87aa" stroke="#715883" stroke-width="2"/>
+              <path d="M789 486h53m-53 23h53" stroke="#715883" stroke-width="3"/>
+              <path d="M794 469v14m6-18v18m8-15v15m-12 9v14m7-12v12" stroke="#f4db97" stroke-width="4"/>
+              <rect class="shelf-book" id="shelf-book" x="823" y="465" width="7" height="19" rx="2" fill="#ffe6ae"/>
               <circle cx="1006" cy="450" r="8" fill="#a4d3bf"/><circle cx="1006" cy="450" r="4" fill="#79986d"/>
               <use href="#plant" x="1071" y="389"/><use href="#plant" x="794" y="504"/>
             </g>
@@ -358,13 +477,117 @@
             </div>
           </aside>
           <div id="actors" aria-hidden="true"></div>
+          <div class="pantry-menu" aria-label="Menu pantry">
+            <h3>Menu pantry</h3>
+            <button type="button" data-pantry="claude" aria-haspopup="dialog">Claude</button>
+            <button type="button" data-pantry="codex" aria-haspopup="dialog">Codex</button>
+            <button type="button" data-pantry="agy" aria-haspopup="dialog">Antigravity 1</button>
+            <button type="button" data-pantry="agy2" aria-haspopup="dialog">Antigravity 2</button>
+          </div>
+          <a class="work-button library-link shelf-button" href="#library">Thư viện</a>
         </div>
       </div>
     </section>
     <section class="people" id="people" aria-label="Tình trạng từng AI"></section>
+    <section class="work-panel" aria-labelledby="inbox-heading">
+      <h2 id="inbox-heading">Hộp thư việc</h2>
+      <p class="panel-message" id="inbox-message" role="status">Đang tải việc…</p>
+      <table class="inbox-table" hidden>
+        <thead><tr><th scope="col">Công việc</th><th scope="col">Trạng thái</th><th scope="col">Ai làm</th></tr></thead>
+        <tbody id="inbox"></tbody>
+      </table>
+    </section>
+    <section class="work-panel" aria-labelledby="proposal-heading">
+      <h2 id="proposal-heading" tabindex="-1">Ý tưởng chờ duyệt</h2>
+      <p class="panel-message" id="proposal-message" role="status">Đang tải đề xuất…</p>
+      <ul class="proposal-list" id="proposals"></ul>
+      <details id="processed-proposals" hidden>
+        <summary>Đã xử lý</summary>
+        <ul class="proposal-list" id="processed-list"></ul>
+      </details>
+    </section>
+    <section class="work-panel" id="library" aria-labelledby="library-heading">
+      <h2 id="library-heading" tabindex="-1">Thư viện báo cáo</h2>
+      <div class="job-form report-filters">
+        <label>Tìm báo cáo<input id="report-search" type="search"></label>
+        <label>AI<select id="report-ai"><option value="">Tất cả</option></select></label>
+        <label>Loại<select id="report-type"><option value="">Tất cả</option></select></label>
+      </div>
+      <p class="panel-message" id="report-message" role="status">Đang tải báo cáo…</p>
+      <ul class="proposal-list" id="reports"></ul>
+    </section>
   </main>
   <footer><span>Trạng thái cập nhật mỗi 3 giây khi tab hiển thị.</span><span id="changed"></span></footer>
 </div>
+
+<button class="work-button primary" id="new-job" type="button" aria-haspopup="dialog">+ Giao việc</button>
+<div class="toast" id="toast" role="status"></div>
+<dialog class="work-dialog" id="job-dialog" aria-labelledby="job-heading">
+  <div class="dialog-head">
+    <h2 id="job-heading">Giao việc mới cho Claude</h2>
+    <button class="work-button" type="button" data-close>Đóng</button>
+  </div>
+  <form class="job-form" id="job-form">
+    <label>Tiêu đề
+      <input name="tieuDe" required maxlength="120" autofocus>
+    </label>
+    <label>Mô tả
+      <textarea name="moTa" rows="4" maxlength="2000"></textarea>
+    </label>
+    <label>Mức ưu tiên
+      <select name="uuTien">
+        <option value="gấp">Gấp</option>
+        <option value="bình thường" selected>Bình thường</option>
+        <option value="để sau">Để sau</option>
+      </select>
+    </label>
+    <p class="form-error" id="job-error" role="alert"></p>
+    <button class="work-button primary" type="submit">Gửi việc</button>
+  </form>
+</dialog>
+<dialog class="work-dialog" id="pantry-dialog" aria-labelledby="pantry-heading">
+  <div class="dialog-head">
+    <h2 id="pantry-heading">Pantry · Quota và mô hình</h2>
+    <button class="work-button" type="button" data-close autofocus>Đóng</button>
+  </div>
+  <div class="pantry-tabs" role="group" aria-label="Chọn AI"></div>
+  <h3>Quota</h3>
+  <div id="quota-panel" aria-live="polite"></div>
+  <p class="panel-message" id="current-model"></p>
+  <form class="job-form" id="model-form" hidden>
+    <label>Mô hình<select id="model-select" required></select></label>
+    <label>Mức suy nghĩ<select id="effort-select" required></select></label>
+    <p class="form-error" id="model-message" role="status"></p>
+    <div class="work-actions">
+      <button class="work-button" id="reload-models" type="button">Tải lại danh sách</button>
+      <button class="work-button primary" type="submit">Lưu mô hình</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="work-dialog report-reader" id="report-dialog" aria-labelledby="reader-heading">
+  <div class="dialog-head">
+    <h2 id="reader-heading"></h2>
+    <button class="work-button" type="button" data-close autofocus>Đóng</button>
+  </div>
+  <p class="panel-message" id="reader-message" role="status"></p>
+  <article class="report-content" id="report-content"></article>
+</dialog>
+<dialog class="work-dialog proposal-detail" id="proposal-dialog" aria-labelledby="detail-heading">
+  <div class="dialog-head">
+    <h2 id="detail-heading"></h2>
+    <button class="work-button" type="button" data-close autofocus>Đóng</button>
+  </div>
+  <p class="panel-message" id="detail-message" role="status"></p>
+  <pre id="detail-content" hidden></pre>
+</dialog>
+
+<template id="progress-template">
+  <svg xmlns="http://www.w3.org/2000/svg"><text class="desk-model" y="-21"><title></title><tspan></tspan></text><g class="desk-progress" display="none">
+    <rect x="-40" y="49" width="80" height="5" rx="2.5"/>
+    <path d="M-36 51.5h26"/>
+    <text y="62"></text>
+  </g></svg>
+</template>
 
 <template id="actor-template">
   <div class="actor" data-pose="ready">
@@ -380,6 +603,7 @@
           <path class="steam" d="M51 37q-3-3 1-6" fill="none" stroke="#8c778d" stroke-width="1.4" stroke-linecap="round"/>
         </g>
         <g class="prop phone"><rect x="35" y="36" width="11" height="17" rx="3" fill="#493a61"/><rect x="37" y="39" width="7" height="10" rx="1" fill="#aee7e2"/></g>
+        <g class="prop book"><rect x="10" y="37" width="18" height="16" rx="2" fill="#f8d68a" stroke="#705480" stroke-width="2"/><path d="M14 39v12m4-9h7" stroke="#705480" stroke-width="1.4"/></g>
         <g class="prop game">
           <path d="M19 42h22q7 0 8 10 0 6-6 3l-5-4H22l-5 4q-6 3-6-3 1-10 8-10z" fill="#f2e4ff" stroke="#5e4f7c" stroke-width="1.5"/>
           <path d="M20 44v6m-3-3h6m16-1h2m-5 3h2" stroke="#695385" stroke-width="1.6" stroke-linecap="round"/>
@@ -406,6 +630,7 @@
   const override = new URLSearchParams(location.search).get("gio");
   const demoHour = /^(?:[01]?\d|2[0-3])$/.test(override ?? "") ? Number(override) : null;
   const desks = new Map();
+  const agentNames = { claude: "Claude", codex: "Codex", agy: "Antigravity 1", agy2: "Antigravity 2" };
   const range = (min, max) => min + Math.random() * (max - min);
   const pick = (items) => items[Math.floor(Math.random() * items.length)];
 
@@ -439,6 +664,7 @@
   path("boss-hall", [
     ["boss-door", 951, 237], ["boss-aisle", 902, 218], ["boss-side", 902, 156], ["claude", 975, 156],
   ]);
+  path("boss-side", [["kanban", 847, 185]]);
   path("pantry-hall", [
     ["pantry-door", 182, 315], ["pantry-center", 151, 408], ["coffee", 151, 482],
   ]);
@@ -449,6 +675,7 @@
   path("meeting-hall", [["meeting-door", 953, 315], ["meeting-center", 953, 374]]);
   path("meeting-center", [["chat-left", 896, 414]]);
   path("meeting-center", [["chat-right", 1003, 414]]);
+  path("meeting-center", [["library-aisle", 863, 376], ["library-shelf", 859, 488]]);
 
   const lines = Object.entries({
     coffee: ["Cà phê là chân ái.", "Một ly cho tỉnh táo nha.", "Mùi cà phê thơm ghê!", "Pha thêm một ly hong?"],
@@ -578,6 +805,9 @@
       name: $("h3", profile), role: $(".role", profile), say: $(".say", profile),
       status: $(".profile-status", profile), meta: $(".meta", profile),
     };
+    desk.progress = $("#progress-template").content.querySelector("g").cloneNode(true);
+    desk.modelLabel = $("#progress-template").content.querySelector(".desk-model").cloneNode(true);
+    desk.station.append(desk.modelLabel, desk.progress);
     const point = points.get(id);
     setPosition(desk, point.x, point.y);
     desks.set(id, desk);
@@ -585,7 +815,7 @@
   }
 
   function heldForHandoff(desk) {
-    return handoff?.recipient === desk || (desk.id === "claude" && Boolean(handoff));
+    return handoff?.recipient === desk || (desk.id === "claude" && Boolean(handoff || inboxNotice));
   }
 
   function home(desk, wait = range(2400, 6200)) {
@@ -625,7 +855,7 @@
   }
 
   function chooseActivity(desk) {
-    if (desk.busy || heldForHandoff(desk)) return;
+    if (desk.busy || heldForHandoff(desk) || desk.activity === "shelve") return;
     const others = [...desks.values()].filter((other) => other !== desk);
     const choices = soloActivities.filter((item) => !others.some((other) => other.activity === item));
     const partner = others.some((other) => other.pair) ? null : pick(others.filter((other) =>
@@ -650,22 +880,44 @@
   }
 
   let handoff = null;
+  let inboxNotice = null;
+  let nextInboxNotice = null;
   let officeTask = "Đang tải đầu việc…";
   const jobQueue = new Map();
 
   function updateKanbanTask() {
-    const title = handoff?.job || officeTask;
+    const title = inboxNotice?.tieuDe || handoff?.job || officeTask;
     const task = $("#task");
     setText(task, title);
     task.title = title;
   }
 
   function beginHandoff() {
-    if (handoff || !jobQueue.size) return;
-    const [recipient, job] = jobQueue.entries().next().value;
-    jobQueue.delete(recipient);
+    if (handoff || inboxNotice) return;
     const claude = desks.get("claude");
-    if (!claude) return;
+    if (!claude || claude.activity === "shelve") return;
+    if (nextInboxNotice) {
+      inboxNotice = nextInboxNotice;
+      nextInboxNotice = null;
+      updateKanbanTask();
+      if (claude.pair) endChat(claude.pair, claude);
+      claude.action = null;
+      claude.activity = "handoff";
+      walkTo(claude, "kanban", () => {
+        setPose(claude, "handoff", "Có việc mới nè!");
+        later(claude, 5200, () => {
+          inboxNotice = null;
+          updateKanbanTask();
+          home(claude);
+          beginHandoff();
+        });
+      });
+      return;
+    }
+    const waiting = [...jobQueue].find(([recipient]) => recipient.activity !== "shelve");
+    if (!waiting) return;
+    const [recipient, job] = waiting;
+    jobQueue.delete(recipient);
     handoff = { recipient, job };
     updateKanbanTask();
     if (claude.pair) endChat(claude.pair, claude);
@@ -704,19 +956,34 @@
     return `${Math.round(elapsed / 3600)} giờ trước`;
   }
 
+  function workingMinutes(data, started) {
+    const elapsed = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(data.runFor ?? "");
+    if (elapsed) return Number(elapsed[1] || 0) * 1440 + Number(elapsed[2] || 0) * 60 + Number(elapsed[3]);
+    const seconds = data.id === "claude" && data.since != null ? data.since : (Date.now() - started) / 1000;
+    return Math.floor(Math.max(0, seconds) / 60);
+  }
+
   function updateDesk(data) {
     if (!["codex", "agy", "agy2", "claude"].includes(data.id)) return;
     const desk = desks.get(data.id) || makeDesk(data.id);
     const first = desk.data == null;
     const busyChanged = desk.busy !== Boolean(data.busy);
+    if (busyChanged) desk.started = Date.now();
     desk.busy = Boolean(data.busy);
     desk.data = data;
     setText(desk.name, data.name);
     setText(desk.role, data.role);
     setText(desk.status, desk.busy ? "Đang bận" : "Đang rảnh");
     setText(desk.say, data.say ?? "");
+    showDeskModel(desk, data.model);
     setText(desk.meta, [data.runFor && `Đã làm ${data.runFor}`, ago(data.since)].filter(Boolean).join(" · "));
     desk.profile.toggleAttribute("data-busy", desk.busy);
+    if (desk.busy) {
+      desk.progress.removeAttribute("display");
+      setText($("text", desk.progress), `đã làm ${workingMinutes(data, desk.started)} phút`);
+    } else {
+      desk.progress.setAttribute("display", "none");
+    }
 
     if (desk.id !== "claude") {
       const job = assignedJob(data);
@@ -724,11 +991,613 @@
       if (first || job) desk.job = job;
     }
 
-    if (busyChanged && !(desk.id === "claude" && handoff)) {
+    if (busyChanged && desk.activity !== "shelve" && !(desk.id === "claude" && heldForHandoff(desk))) {
       if (desk.pair) endChat(desk.pair, desk);
       home(desk, first ? range(1100, 4600) : range(1600, 3600));
     } else if (desk.actor.dataset.pose === "work") {
       setPose(desk, "work", data.say ?? "");
+    }
+  }
+
+  function showDeskModel(desk, model) {
+    const name = typeof model === "string" ? model : "";
+    setText($("title", desk.modelLabel), name);
+    setText($("tspan", desk.modelLabel), name.length > 26 ? name.slice(0, 24) + "…" : name);
+  }
+
+  async function api(url, body) {
+    const options = { cache: "no-store" };
+    if (body) Object.assign(options, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.loi || "Không thực hiện được yêu cầu.");
+    return data;
+  }
+
+  function node(tag, className, text = "") {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  function statusLabel(text) {
+    const label = node("span", "work-status", text);
+    label.dataset.status = text;
+    return label;
+  }
+
+  let toastTimer;
+  function toast(message) {
+    const region = $("#toast");
+    region.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { region.textContent = ""; }, 4000);
+  }
+
+  let inboxVersion = 0;
+  let inboxSnapshot;
+  let previousNew = new Set();
+  function showInbox(jobs) {
+    const list = $("#inbox");
+    const message = $("#inbox-message");
+    setText(message, jobs.length ? "" : "Chưa có việc trong hộp thư.");
+    const snapshot = JSON.stringify(jobs);
+    if (snapshot === inboxSnapshot) return;
+    inboxSnapshot = snapshot;
+    const waiting = jobs.filter((job) => job.trangThai === "mới");
+    const arrived = waiting.filter((job) => !previousNew.has(job.id));
+    previousNew = new Set(waiting.map((job) => job.id));
+    if (nextInboxNotice && !previousNew.has(nextInboxNotice.id)) nextInboxNotice = null;
+    if (arrived.length) nextInboxNotice = arrived.at(-1);
+    list.closest("table").hidden = !jobs.length;
+    list.replaceChildren(...jobs.slice().reverse().map((job) => {
+      const item = node("tr", "");
+      item.toggleAttribute("data-urgent", job.uuTien === "gấp");
+      const title = node("td", "");
+      const state = node("td", "");
+      const status = ["mới", "đã nhận", "đang làm", "xong"].includes(job.trangThai) ? job.trangThai : "Chưa rõ";
+      title.append(node("strong", "", job.tieuDe), node("p", "work-meta", job.uuTien));
+      if (job.moTa) title.append(node("p", "", job.moTa));
+      state.append(statusLabel(status));
+      const assignee = job.nguoiLam === "Claude tự chọn" ? "" : job.nguoiLam;
+      item.append(title, state, node("td", "", assignee || "Chờ Claude phân công"));
+      return item;
+    }));
+    beginHandoff();
+  }
+
+  async function refreshInbox() {
+    const version = ++inboxVersion;
+    try {
+      const jobs = await api("/api/viec");
+      if (version === inboxVersion) showInbox(jobs);
+    } catch {
+      if (version === inboxVersion) setText($("#inbox-message"), "Không tải được hộp thư. Đang thử lại…");
+    }
+  }
+
+  const jobDialog = $("#job-dialog");
+  const jobForm = $("#job-form");
+  $("#new-job").addEventListener("click", () => {
+    setText($("#job-error"), "");
+    jobDialog.showModal();
+  });
+  document.querySelectorAll("[data-close]").forEach((button) => {
+    button.addEventListener("click", () => button.closest("dialog").close());
+  });
+  const titleInput = jobForm.elements.tieuDe;
+  titleInput.addEventListener("input", () => titleInput.setCustomValidity(""));
+  jobForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit.disabled) return;
+    const data = Object.fromEntries(new FormData(jobForm));
+    if (!data.tieuDe.trim()) {
+      titleInput.setCustomValidity("Nhập tiêu đề công việc.");
+      titleInput.reportValidity();
+      return;
+    }
+    submit.disabled = true;
+    setText($("#job-error"), "");
+    try {
+      await api("/api/viec", data);
+      jobForm.reset();
+      jobDialog.close();
+      toast("Đã gửi việc.");
+      void refreshInbox();
+    } catch (error) {
+      setText($("#job-error"), error.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  const proposalDialog = $("#proposal-dialog");
+  const pendingProposals = $("#proposals");
+  const processedProposals = $("#processed-proposals");
+  const processedList = $("#processed-list");
+  function updateProposalMessage() {
+    processedProposals.hidden = !processedList.childElementCount;
+    setText($("#proposal-message"), pendingProposals.childElementCount ? "" : "Chưa có ý tưởng nào cần duyệt");
+  }
+  let detailVersion = 0;
+  proposalDialog.addEventListener("close", () => { detailVersion++; });
+  async function openProposal(proposal) {
+    const version = ++detailVersion;
+    const content = $("#detail-content");
+    const message = $("#detail-message");
+    content.hidden = true;
+    setText($("#detail-heading"), proposal.ten);
+    setText(message, "Đang tải chi tiết…");
+    proposalDialog.showModal();
+    try {
+      const detail = await api(`/api/de-xuat/${proposal.so}`);
+      if (detailVersion !== version || !proposalDialog.open) return;
+      setText(content, detail.noiDung);
+      content.hidden = false;
+      setText(message, "");
+    } catch (error) {
+      if (detailVersion === version && proposalDialog.open) setText(message, error.message);
+    }
+  }
+
+  function proposalCard(proposal) {
+    const card = node("li", "proposal-card");
+    const row = node("div", "work-row");
+    const title = node("h3", "");
+    const open = node("button", "proposal-open", `${proposal.so}. ${proposal.ten}`);
+    open.type = "button";
+    open.setAttribute("aria-haspopup", "dialog");
+    open.addEventListener("click", () => openProposal(proposal));
+    title.append(open);
+    const status = statusLabel(proposal.trangThai);
+    row.append(title, status);
+    card.append(row, node("p", "", proposal.loiIch),
+      node("p", "work-meta", `${proposal.manLuong} · Công sức ${proposal.congSuc}`));
+    if (proposal.trangThai === "chờ duyệt") {
+      const actions = node("div", "work-actions");
+      const approve = node("button", "work-button primary", "Duyệt");
+      const dismiss = node("button", "work-button", "Bỏ");
+      for (const [button, trangThai] of [[approve, "đã duyệt"], [dismiss, "bỏ"]]) {
+        button.type = "button";
+        button.addEventListener("click", async () => {
+          approve.disabled = dismiss.disabled = true;
+          setText($("#proposal-message"), "");
+          try {
+            const result = await api(`/api/de-xuat/${proposal.so}`, { trangThai });
+            card.remove();
+            processedList.prepend(proposalCard(result));
+            updateProposalMessage();
+            ($(".proposal-open", pendingProposals) || $("#proposal-heading")).focus();
+            toast(trangThai === "đã duyệt" ? "Đã duyệt đề xuất." : "Đã bỏ đề xuất.");
+          } catch (error) {
+            setText($("#proposal-message"), error.message);
+            approve.disabled = dismiss.disabled = false;
+          }
+        });
+      }
+      actions.append(approve, dismiss);
+      card.append(actions);
+    }
+    return card;
+  }
+
+  async function loadProposals() {
+    const message = $("#proposal-message");
+    try {
+      const proposals = await api("/api/de-xuat");
+      pendingProposals.replaceChildren(...proposals.filter((p) => p.trangThai === "chờ duyệt").map(proposalCard));
+      processedList.replaceChildren(...proposals.filter((p) => ["đã duyệt", "bỏ"].includes(p.trangThai)).map(proposalCard));
+      updateProposalMessage();
+    } catch (error) {
+      setText(message, error.message);
+    }
+  }
+
+  const pantry = $("#pantry-dialog");
+  const modelForm = $("#model-form");
+  const modelSelect = $("#model-select");
+  const effortSelect = $("#effort-select");
+  const modelMessage = $("#model-message");
+  const reloadModels = $("#reload-models");
+  const saveModel = $('button[type="submit"]', modelForm);
+  const pantryTabs = new Map();
+  let pantryAgent;
+  let pantryVersion = 0;
+  let catalog = [];
+  let modelChoices = {};
+  let quotaData = {};
+  let quotaTimer;
+
+  for (const [id, name] of Object.entries(agentNames)) {
+    const tab = node("button", "work-button", name);
+    tab.type = "button";
+    tab.addEventListener("click", () => selectPantryAgent(id));
+    pantryTabs.set(id, tab);
+    $(".pantry-tabs").append(tab);
+  }
+
+  function option(value, label = value) {
+    const element = node("option", "", label);
+    element.value = value;
+    return element;
+  }
+
+  function resetCountdown(at) {
+    if (at == null) return "Chưa rõ giờ đặt lại";
+    const minutes = Math.ceil((at - Date.now()) / 60_000);
+    if (minutes <= 0) return "Đã đến giờ đặt lại";
+    const hours = Math.floor(minutes / 60);
+    return `Đặt lại sau ${hours ? hours + " giờ " : ""}${minutes % 60} phút`;
+  }
+
+  function renderQuota() {
+    const panel = $("#quota-panel");
+    const quota = quotaData[pantryAgent];
+    if (!quota || quota.message) {
+      panel.replaceChildren(node("p", "work-meta", quota?.message || "Đang tải quota…"));
+      return;
+    }
+    const windows = quota.windows ? quota.windows.map((value) => [value.label, value]) :
+      [["5 giờ", quota.primary], ["7 ngày", quota.secondary]];
+    panel.replaceChildren(...windows.map(([period, value]) => {
+      const section = node("div", "quota-window");
+      if (!value) {
+        section.append(node("p", "work-meta", `${period} · Chưa đọc được quota`));
+        return section;
+      }
+      const percentage = value.usedPercent;
+      const title = `${period} · Đã dùng ${percentage}%`;
+      const bar = node("progress", "");
+      bar.setAttribute("aria-label", title);
+      bar.max = 100;
+      bar.value = percentage;
+      bar.style.setProperty("--quota-color", percentage >= 90 ? "#dc5b69" : percentage >= 70 ? "#c38a16" : "#3ca47c");
+      section.append(node("strong", "", title), bar, node("p", "work-meta", resetCountdown(value.resetAt)));
+      return section;
+    }));
+  }
+
+  async function refreshQuota() {
+    clearTimeout(quotaTimer);
+    try {
+      quotaData = await api("/api/quota");
+    } catch {
+      quotaData = {
+        ...Object.fromEntries(["codex", "agy", "agy2"].map((id) => [id, { message: "Chưa đọc được quota" }])),
+        claude: { message: "Xem bằng /usage trong Claude Code" },
+      };
+    }
+    if (!pantry.open) return;
+    renderQuota();
+    clearTimeout(quotaTimer);
+    quotaTimer = setTimeout(refreshQuota, 60_000);
+  }
+
+  function showCurrentModel() {
+    const model = pantryAgent === "claude" ? desks.get("claude")?.data.model : modelChoices[pantryAgent]?.model;
+    setText($("#current-model"), pantryAgent === "claude" ?
+      (model ? `Mô hình đang dùng · ${model}. ` : "") + "Đổi bằng /model trong Claude Code" :
+      `Mô hình đang chọn · ${model || "Theo mặc định của CLI"}`);
+  }
+
+  function updateEfforts(preferred) {
+    const levels = catalog.find((model) => model.slug === modelSelect.value)?.efforts || [];
+    effortSelect.replaceChildren(option("", levels.length ? "Chọn mức suy nghĩ" : "Chưa có mức suy nghĩ"), ...levels.map((level) => option(level)));
+    effortSelect.value = levels.includes(preferred) ? preferred : levels.length === 1 ? levels[0] : "";
+    effortSelect.disabled = !levels.length;
+    saveModel.disabled = !effortSelect.value;
+  }
+
+  async function selectPantryAgent(id, reload = false) {
+    const version = ++pantryVersion;
+    pantryAgent = id;
+    for (const [key, tab] of pantryTabs) tab.setAttribute("aria-pressed", String(key === id));
+    renderQuota();
+    showCurrentModel();
+    modelForm.hidden = id === "claude";
+    if (modelForm.hidden) return;
+    catalog = [];
+    modelSelect.replaceChildren(option("", "Đang tải…"));
+    modelSelect.disabled = reloadModels.disabled = true;
+    updateEfforts();
+    setText(modelMessage, "");
+    try {
+      const [choices, result] = await Promise.all([
+        api("/api/mo-hinh"),
+        api(`/api/mo-hinh/danh-sach/${id}`, reload ? {} : undefined),
+      ]);
+      if (version !== pantryVersion || !pantry.open) return;
+      modelChoices = choices;
+      catalog = result.models;
+      showCurrentModel();
+      modelSelect.replaceChildren(option("", "Chọn mô hình"), ...catalog.map((model) => option(model.slug, model.name)));
+      const saved = choices[id];
+      modelSelect.value = catalog.some((model) => model.slug === saved?.model) ? saved.model : "";
+      modelSelect.disabled = !catalog.length;
+      updateEfforts(saved?.effort);
+      setText(modelMessage, result.message);
+    } catch (error) {
+      if (version === pantryVersion && pantry.open) setText(modelMessage, error.message);
+    } finally {
+      if (version === pantryVersion && pantry.open) reloadModels.disabled = false;
+    }
+  }
+
+  document.querySelectorAll("[data-pantry]").forEach((button) => {
+    button.addEventListener("click", () => {
+      pantry.showModal();
+      void selectPantryAgent(button.dataset.pantry);
+      void refreshQuota();
+    });
+  });
+  pantry.addEventListener("close", () => {
+    pantryVersion++;
+    clearTimeout(quotaTimer);
+  });
+  modelSelect.addEventListener("change", () => updateEfforts());
+  effortSelect.addEventListener("change", () => { saveModel.disabled = !effortSelect.value; });
+  reloadModels.addEventListener("click", () => selectPantryAgent(pantryAgent, true));
+  modelForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (saveModel.disabled) return;
+    const version = pantryVersion;
+    const id = pantryAgent;
+    saveModel.disabled = reloadModels.disabled = modelSelect.disabled = effortSelect.disabled = true;
+    try {
+      const choices = await api("/api/mo-hinh", { [id]: { model: modelSelect.value, effort: effortSelect.value } });
+      const desk = desks.get(id);
+      if (desk) showDeskModel(desk, choices[id].model);
+      if (version !== pantryVersion || !pantry.open) return;
+      modelChoices = choices;
+      showCurrentModel();
+      setText(modelMessage, "Đã lưu mô hình.");
+    } catch (error) {
+      if (version === pantryVersion && pantry.open) setText(modelMessage, error.message);
+    } finally {
+      if (version === pantryVersion && pantry.open) {
+        saveModel.disabled = reloadModels.disabled = modelSelect.disabled = effortSelect.disabled = false;
+      }
+    }
+  });
+
+  const reader = $("#report-dialog");
+  const reportInputs = ["#report-search", "#report-ai", "#report-type"].map((selector) => $(selector));
+  const [reportSearch, reportAi, reportType] = reportInputs;
+  const reportList = $("#reports");
+  const reportQueue = new Map();
+  let reports = [];
+  let reportSnapshot = "";
+  let reportPollAt = 0;
+  let readerVersion = 0;
+  let shelving = false;
+  const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
+  const recentReport = (report) => report.at <= Date.now() && Date.now() - report.at <= 600_000;
+  const searchable = (value) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+
+  for (const [id, name] of Object.entries(agentNames)) reportAi.append(option(id, name));
+  for (const type of ["Báo cáo", "Kiểm thử", "Tìm tài liệu", "Nghiên cứu", "Yêu cầu"]) reportType.append(option(type));
+  for (const input of reportInputs) input.addEventListener("input", showReports);
+  document.querySelectorAll(".library-link").forEach((link) => {
+    link.addEventListener("click", () => $("#library-heading").focus({ preventScroll: true }));
+  });
+
+  function showReports() {
+    const query = searchable(reportSearch.value.trim());
+    const matches = reports.filter((report) =>
+      (!reportAi.value || reportAi.value === report.ai) &&
+      (!reportType.value || reportType.value === report.loai) &&
+      searchable([report.ten, report.viec, report.loai, agentNames[report.ai]].join(" ")).includes(query));
+    const focused = document.activeElement?.dataset.reportId;
+    const rows = matches.map((report) => {
+      const row = node("li", "");
+      const button = node("button", "work-button report-row", report.ten);
+      button.type = "button";
+      button.dataset.reportId = report.id;
+      button.setAttribute("aria-haspopup", "dialog");
+      button.addEventListener("click", () => openReport(report));
+      if (recentReport(report)) button.append(node("span", "report-new", "mới"));
+      const size = report.bytes < 1024 ? report.bytes + " B" :
+        (report.bytes / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " KB";
+      button.append(node("small", "", [agentNames[report.ai], report.loai, dateFormat.format(report.at), size].join(" · ")));
+      row.append(button);
+      return row;
+    });
+    reportList.replaceChildren(...rows);
+    if (focused) ($("button[data-report-id='" + focused + "']", reportList) || reportSearch).focus();
+    setText($("#report-message"), matches.length ? "" : "Không có báo cáo phù hợp.");
+  }
+
+  async function refreshReports() {
+    if (Date.now() < reportPollAt) return;
+    reportPollAt = Date.now() + 12_000;
+    try {
+      const list = await api("/api/bao-cao");
+      const snapshot = JSON.stringify(list.map((report) => [report, recentReport(report)]));
+      if (snapshot === reportSnapshot) {
+        setText($("#report-message"), reportList.childElementCount ? "" : "Không có báo cáo phù hợp.");
+        return;
+      }
+      const seen = new Map(reports.map((report) => [report.id, report.at]));
+      for (const report of list.slice().reverse()) {
+        if (recentReport(report) && report.at > (seen.get(report.id) || 0)) reportQueue.set(report.ai, report);
+      }
+      reports = list;
+      reportSnapshot = snapshot;
+      showReports();
+      beginShelving();
+    } catch {
+      setText($("#report-message"), "Không tải được báo cáo. Đang thử lại…");
+    }
+  }
+
+  function beginShelving() {
+    if (shelving) return;
+    for (const [id, report] of reportQueue) {
+      if (!recentReport(report)) {
+        reportQueue.delete(id);
+        continue;
+      }
+      const desk = desks.get(id);
+      if (!desk || desk.busy || heldForHandoff(desk) || jobQueue.has(desk)) continue;
+      reportQueue.delete(id);
+      shelving = true;
+      if (desk.pair) endChat(desk.pair, desk);
+      desk.action = null;
+      desk.activity = "shelve";
+      walkTo(desk, "library-shelf", () => {
+        setPose(desk, "shelve", "Mình vừa cập nhật báo cáo.");
+        const book = $("#shelf-book");
+        book.removeAttribute("data-shelved");
+        book.getBoundingClientRect();
+        book.setAttribute("data-shelved", "");
+        later(desk, 2300, () => {
+          shelving = false;
+          home(desk);
+          beginHandoff();
+          beginShelving();
+        });
+      });
+      return;
+    }
+  }
+
+  function safeReportLink(target, report) {
+    if (/^https?:\/\//i.test(target)) {
+      const url = new URL(target);
+      return ["https:", "http:"].includes(url.protocol) ? { href: url.href } : null;
+    }
+    if (/^[/\\]|[:\\\u0000-\u0020]/.test(target)) return null;
+    const base = new URL(report.duongDan.split("/").map(encodeURIComponent).join("/"), "https://office.invalid/");
+    const url = new URL(target, base);
+    const relativePath = decodeURIComponent(url.pathname.slice(1));
+    const link = reports.find((entry) => entry.duongDan === relativePath);
+    return link ? { href: "/api/bao-cao/" + link.id, report: link } : null;
+  }
+
+  function markdownInline(parent, text, report) {
+    const tokens = /`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|\[([^\]]+)\]\((<?[^()\s>]+>?)(?:\s+"[^"]*")?\)/g;
+    let end = 0;
+    for (const match of text.matchAll(tokens)) {
+      const [raw, code, bold, underscored, label, target] = match;
+      parent.append(document.createTextNode(text.slice(end, match.index)));
+      if (code !== undefined) parent.append(node("code", "", code));
+      else if (bold !== undefined || underscored !== undefined) parent.append(node("strong", "", bold ?? underscored));
+      else {
+        let link;
+        try { link = safeReportLink(target.replace(/^<|>$/g, ""), report); } catch { /* Link không hợp lệ. */ }
+        if (!link) parent.append(document.createTextNode(label));
+        else {
+          const anchor = node("a", "", label);
+          anchor.href = link.href;
+          if (link.report) anchor.addEventListener("click", (event) => { event.preventDefault(); void openReport(link.report); });
+          else {
+            anchor.target = "_blank";
+            anchor.rel = "noopener noreferrer";
+          }
+          parent.append(anchor);
+        }
+      }
+      end = match.index + raw.length;
+    }
+    parent.append(document.createTextNode(text.slice(end)));
+  }
+
+  function markdownCells(line) {
+    return line.trim().replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
+  }
+
+  function renderMarkdown(text, report) {
+    const fragment = document.createDocumentFragment();
+    const lines = text.replace(/\r\n?/g, "\n").split("\n");
+    const fencePattern = /^\s*(`{3,}|~{3,})/;
+    const headingPattern = /^(#{1,6})[ \t]+(.+)$/;
+    const listPattern = /^\s*(?:(\d+)[.)]|[-+*])\s+(.+)$/;
+    const tableAt = (i) => lines[i]?.includes("|") && markdownCells(lines[i + 1] || "").every((cell) => /^:?-{3,}:?$/.test(cell));
+    const inline = (tag, content) => {
+      const element = node(tag, "");
+      markdownInline(element, content, report);
+      return element;
+    };
+    for (let i = 0; i < lines.length;) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      const fence = fencePattern.exec(line);
+      const heading = headingPattern.exec(line);
+      const listItem = listPattern.exec(line);
+      if (fence) {
+        i++;
+        const code = [];
+        const closing = new RegExp("^[ \\t]*" + fence[1][0] + "{" + fence[1].length + ",}[ \\t]*$");
+        while (i < lines.length && !closing.test(lines[i])) code.push(lines[i++]);
+        if (i < lines.length) i++;
+        const pre = node("pre", "");
+        pre.append(node("code", "", code.join("\n")));
+        fragment.append(pre);
+      } else if (heading) {
+        fragment.append(inline("h" + Math.min(6, heading[1].length + 1), heading[2]));
+        i++;
+      } else if (tableAt(i)) {
+        const wrap = node("div", "table-scroll");
+        const table = node("table", "");
+        const head = table.createTHead().insertRow();
+        const headers = markdownCells(line);
+        for (const value of headers) {
+          const cell = inline("th", value);
+          cell.scope = "col";
+          head.append(cell);
+        }
+        const body = table.createTBody();
+        i += 2;
+        while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+          const row = body.insertRow();
+          const cells = markdownCells(lines[i++]);
+          headers.forEach((_, column) => row.append(inline("td", cells[column] || "")));
+        }
+        wrap.append(table);
+        fragment.append(wrap);
+      } else if (listItem) {
+        const list = node(listItem[1] ? "ol" : "ul", "");
+        if (listItem[1]) list.start = Number(listItem[1]);
+        let item = listItem;
+        while (item && Boolean(item[1]) === Boolean(listItem[1])) {
+          list.append(inline("li", item[2]));
+          item = listPattern.exec(lines[++i] || "");
+        }
+        fragment.append(list);
+      } else {
+        const paragraph = [line];
+        while (++i < lines.length && lines[i].trim() && !fencePattern.test(lines[i]) &&
+            !headingPattern.test(lines[i]) && !listPattern.test(lines[i]) && !tableAt(i)) paragraph.push(lines[i]);
+        fragment.append(inline("p", paragraph.join(" ")));
+      }
+    }
+    return fragment;
+  }
+
+  reader.addEventListener("close", () => {
+    readerVersion++;
+    setText($("#report-content"), "");
+  });
+  async function openReport(report) {
+    const version = ++readerVersion;
+    const message = $("#reader-message");
+    const content = $("#report-content");
+    setText($("#reader-heading"), report.ten);
+    setText(message, "Đang tải báo cáo…");
+    setText(content, "");
+    if (!reader.open) reader.showModal();
+    reader.scrollTop = 0;
+    try {
+      const detail = await api("/api/bao-cao/" + report.id);
+      if (version !== readerVersion || !reader.open) return;
+      content.replaceChildren(renderMarkdown(detail.noiDung, detail));
+      setText(message, "");
+    } catch (error) {
+      if (version === readerVersion && reader.open) setText(message, error.message);
     }
   }
 
@@ -757,6 +1626,8 @@
     const started = performance.now();
     const version = visibilityVersion;
     updateClock();
+    void refreshInbox();
+    void refreshReports();
     try {
       const response = await fetch("/api/state", { cache: "no-store" });
       if (!response.ok) throw new Error("Không tải được trạng thái");
@@ -764,6 +1635,7 @@
       if (document.hidden || visibilityVersion !== version) return;
       if (!Array.isArray(state.desks)) throw new Error("Trạng thái không hợp lệ");
       for (const data of state.desks) updateDesk(data);
+      if (pantry.open && pantryAgent === "claude") showCurrentModel();
       const members = [...desks.values()];
       const busy = members.filter((desk) => desk.busy);
       officeTask = state.task?.title || desks.get("claude")?.data.say || "Chưa có đầu việc mới.";
@@ -778,6 +1650,7 @@
       setText($("#changed"), state.changed ? `${state.changed} tệp chưa commit` : "");
       setText($("#connection"), "");
       beginHandoff();
+      beginShelving();
     } catch {
       if (!document.hidden && visibilityVersion === version) setText($("#connection"), "Mất kết nối. Đang thử lại…");
     } finally {
@@ -809,6 +1682,7 @@
     if (!document.hidden && reducedMotion.matches) finishWalks();
   });
   document.addEventListener("visibilitychange", syncVisibility);
+  void loadProposals();
   updateClock();
   syncVisibility();
 </script>
