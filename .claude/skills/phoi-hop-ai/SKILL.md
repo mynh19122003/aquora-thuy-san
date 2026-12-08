@@ -17,6 +17,17 @@ Người dùng chốt phân công ngày 08/12/2026 (thêm Antigravity 2 tìm tà
 Cả hai đã đăng nhập sẵn (Codex bằng ChatGPT, agy bằng tài khoản Google). Máy không có `timeout`, dùng
 `perl -e 'alarm N; exec @ARGV'` để giới hạn thời gian. Báo cáo trung gian để ở `.phoi-hop/` (đã gitignore).
 
+## Tên gọi (người dùng đặt 08/12/2026)
+
+| Tên gọi | Là | Vì sao |
+|---|---|---|
+| **Gõ** | Codex | gõ code |
+| **Soi** | Antigravity 1 | soi lỗi, kiểm thử |
+| **Tra** | Antigravity 2 | tra tài liệu |
+| **Claude** | Claude Code | điều phối |
+
+Người dùng có thể gọi bằng tên này ("giao cho Gõ", "Soi test xong chưa?"). Trang văn phòng hiện tên gọi, kèm tên thật nhỏ bên dưới.
+
 ## Quy trình một việc
 
 1. **Claude giao việc:**
