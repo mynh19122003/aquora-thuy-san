@@ -115,8 +115,9 @@ Trang đọc tiến trình `codex exec` / Codex đang mở / `agy --print`, và 
 `.phoi-hop/viec-<codex|agy|agy2>.json`: `{"viec": "Tìm ảnh tôm bệnh màu có giấy phép", "at": <Date.now()>}`. Trang tự
 thêm bước đang làm đoán từ nhật ký (đang tìm trên mạng / sửa mã / chạy kiểm thử / chụp màn hình / chạy máy ảo).
 
-Xem qua mạng nhà (điện thoại cùng Wi-Fi): **người dùng tự chạy** `VAN_PHONG_LAN=1 node scripts/van-phong.js`. Lệnh in
-link có mã khoá (`.phoi-hop/van-phong-key`), chỉ nhận máy trong mạng riêng. Claude không tự bật chế độ này.
+Xem qua mạng nhà (điện thoại cùng Wi-Fi): **người dùng tự chạy** `VAN_PHONG_LAN=1 node scripts/van-phong.js`. Mở thẳng
+`http://<IP máy Mac>:3300`, không cần mã khoá (người dùng chọn vậy vì chỉ máy họ xem), vẫn chỉ nhận máy trong mạng riêng.
+Giao diện đọc lại mỗi lần tải trang, sửa xong chỉ cần tải lại. Claude không tự bật chế độ này.
 
 Claude **ghi trạng thái của mình** vào `.phoi-hop/claude.json` mỗi khi đổi việc:
 `{"busy": true, "at": <Date.now()>, "say": "<đang làm gì, 1–2 câu>"}`. Khi xong việc và chờ người dùng, ghi `"busy": false`.

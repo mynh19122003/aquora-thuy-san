@@ -7,7 +7,6 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import os from "node:os";
-import crypto from "node:crypto";
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -176,56 +175,34 @@ async function state() {
   };
 }
 
-const PAGE = fs.readFileSync(path.join(ROOT, "scripts", "van-phong.html"), "utf8");
+// Đọc lại giao diện mỗi lần tải trang: sửa van-phong.html xong chỉ cần tải lại trang, không phải khởi động lại.
+const PAGE_FILE = path.join(ROOT, "scripts", "van-phong.html");
 
-// Xem qua mạng nội bộ: VAN_PHONG_LAN=1 node scripts/van-phong.js. Cần mã khoá (lưu .phoi-hop/van-phong-key, đã gitignore),
-// chỉ nhận máy trong mạng riêng (192.168.x, 10.x, 172.16–31.x). Mặc định chỉ nghe trên chính máy này.
+// Xem qua mạng nhà: VAN_PHONG_LAN=1 node scripts/van-phong.js rồi mở http://<IP máy Mac>:3300.
+// Không cần mã khoá, nhưng chỉ nhận máy trong mạng riêng (192.168.x, 10.x, 172.16–31.x). Mặc định chỉ nghe trên chính máy này.
 const LAN = process.env.VAN_PHONG_LAN === "1";
-const KEY_FILE = path.join(DIR, "van-phong-key");
-const KEY = LAN
-  ? trySync(() => fs.readFileSync(KEY_FILE, "utf8").trim(), "") ||
-    (() => {
-      const k = crypto.randomBytes(12).toString("hex");
-      fs.mkdirSync(DIR, { recursive: true });
-      fs.writeFileSync(KEY_FILE, k, { mode: 0o600 });
-      return k;
-    })()
-  : "";
 const privateIp = (ip) => {
   const v = String(ip || "").replace(/^::ffff:/, "");
   return v === "::1" || /^127\./.test(v) || /^10\./.test(v) || /^192\.168\./.test(v) || /^172\.(1[6-9]|2\d|3[01])\./.test(v) || /^f[cd]/i.test(v) || /^fe80:/i.test(v);
 };
-const sameKey = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-function allowed(req, res, url) {
-  if (!LAN) return true;
-  if (!privateIp(req.socket.remoteAddress)) {
-    res.writeHead(403).end();
-    return false;
-  }
-  const cookie = /(?:^|;\s*)vp=([0-9a-f]+)/.exec(req.headers.cookie || "")?.[1] || "";
-  if (cookie && sameKey(cookie, KEY)) return true;
-  const q = url.searchParams.get("key") || "";
-  if (q && sameKey(q, KEY)) {
-    res.writeHead(302, { "set-cookie": `vp=${KEY}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`, location: "/" });
-    res.end();
-    return false;
-  }
-  res.writeHead(401, { "content-type": "text/plain; charset=utf-8" }).end("Cần mở bằng đường link có mã khoá (in ra khi bật văn phòng).");
+function allowed(req, res) {
+  if (!LAN || privateIp(req.socket.remoteAddress)) return true;
+  res.writeHead(403).end();
   return false;
 }
 
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
-    if (!allowed(req, res, url)) return;
+    if (!allowed(req, res)) return;
     if (url.pathname === "/api/state") {
       const s = await state();
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return res.end(JSON.stringify(s));
     }
     if (url.pathname === "/" || url.pathname === "/index.html") {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      return res.end(PAGE);
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      return res.end(fs.readFileSync(PAGE_FILE, "utf8"));
     }
     res.writeHead(404).end();
   })
@@ -233,5 +210,5 @@ http
     console.log(`Văn phòng AI: http://127.0.0.1:${PORT}`);
     if (!LAN) return;
     const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal);
-    for (const i of ips) console.log(`Trong mạng nhà (mở một lần trên điện thoại): http://${i.address}:${PORT}/?key=${KEY}`);
+    for (const i of ips) console.log(`Trong mạng nhà: http://${i.address}:${PORT}`);
   });
