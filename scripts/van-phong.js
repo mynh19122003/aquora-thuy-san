@@ -42,6 +42,7 @@ function newest(prefix, skip) {
   for (const f of files) {
     if (!f.startsWith(prefix) || (skip && f.startsWith(skip))) continue;
     const st = fs.statSync(path.join(DIR, f));
+    if (!st.isFile()) continue;
     if (!best || st.mtimeMs > best.mtime) best = { file: path.join(DIR, f), name: f, mtime: st.mtimeMs };
   }
   return best;
@@ -111,7 +112,7 @@ async function state() {
       {
         id: "codex",
         name: "Codex",
-        role: "Viết mã · tìm tài liệu",
+        role: "Viết mã",
         busy: codexBusy,
         runFor: elapsed(ps.codexExec.length ? ps.codexExec : ps.codexTui),
         mode: ps.codexExec.length ? "tự chạy" : ps.codexTui.length ? "bạn đang mở" : "",
@@ -122,7 +123,7 @@ async function state() {
       },
       {
         id: "agy",
-        name: "Antigravity",
+        name: "Antigravity 1",
         role: "Kiểm thử · báo lỗi",
         busy: agyBusy,
         runFor: elapsed(ps.agy),
