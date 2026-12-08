@@ -22,7 +22,7 @@ Cả hai đã đăng nhập sẵn (Codex bằng ChatGPT, agy bằng tài khoản
 | Tên gọi | Là | Gợi ý |
 |---|---|---|
 | **Bin** | Codex | "binary", dân code |
-| **Su** | Antigravity 1 | soi lỗi, kiểm thử |
+| ~~Su~~ | Antigravity 1 | thôi vai từ 08/12/2026 — Claude tự kiểm thử trên máy ảo |
 | **Mây** | Antigravity 2 | lên mạng "đám mây" tra tài liệu |
 | **Claude** | Claude Code | điều phối |
 
@@ -55,7 +55,7 @@ Người dùng có thể gọi bằng tên này ("giao cho Bin", "Su test xong c
 
 ## Bàn giao khi hết quota (người dùng chốt 08/12/2026)
 
-AI không tự biết lúc nào hết quota, nên **mọi lời giao việc** (Bin, Su, Mây) phải kèm câu:
+AI không tự biết lúc nào hết quota, nên **mọi lời giao việc** (Bin, Mây) phải kèm câu:
 
 > Sau mỗi bước xong, cập nhật `.phoi-hop/ban-giao-<id>.md` (id: codex / agy / agy2): việc gì, đã xong bước nào, file đã sửa,
 > bước tiếp theo cụ thể, lệnh kiểm tra cần chạy lại, điều còn nghi ngờ. Ghi đè file, giữ ngắn gọn (≤ 60 dòng).
