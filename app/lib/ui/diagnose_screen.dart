@@ -140,17 +140,8 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
             const _PendingBanner(),
             if (gallery.isNotEmpty)
               AutoGallery(aspectRatio: 2.6, images: gallery)
-            else ...[
+            else
               const WaveHero(asset: AppPhotos.sickShrimp, semanticLabel: AppPhotos.sickShrimpLabel, height: 122),
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(
-                  AppPhotos.sickShrimpCredit,
-                  style: AppType.caption,
-                  textAlign: TextAlign.right,
-                ),
-              ),
-            ],
             const SizedBox(height: AppSpace.gap),
             SectionCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +16,12 @@ import 'ui/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+      ['Ảnh tôm bệnh'],
+      'Ảnh tôm bệnh (màn Chẩn đoán): Islam và cộng sự, CC BY 4.0',
+    );
+  });
   final prefs = await SharedPreferences.getInstance();
   final vault = SecureTokenVault();
   runApp(buildApp(prefs, vault: vault, token: await loadToken(prefs, vault)));

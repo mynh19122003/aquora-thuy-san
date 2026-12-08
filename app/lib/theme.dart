@@ -106,7 +106,6 @@ class AppPhotos {
   static const feedPelletsLabel = 'Thức ăn dạng viên cho tôm nuôi';
   static const farmerFeedingLabel = 'Người nuôi rải cám cho cá trong lồng bè';
   static const sickShrimpLabel = 'Tôm trên nền xanh, có vùng đỏ gần mang và các đốm nhạt trên vỏ';
-  static const sickShrimpCredit = 'Ảnh: Islam và cộng sự, CC BY 4.0';
   static const pondWaterLabel = 'Mặt nước ao nuôi tôm có màu xanh xám';
 }
 

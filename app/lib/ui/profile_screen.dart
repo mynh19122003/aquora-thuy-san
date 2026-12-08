@@ -213,6 +213,12 @@ class ProfileScreen extends StatelessWidget {
               trailing: const Icon(Icons.open_in_new, size: 18, color: AppColors.muted),
               onTap: () => openLegal(context, termsPath),
             ),
+            const Divider(),
+            _NavRow(
+              icon: Icons.article_outlined,
+              title: 'Giấy phép',
+              onTap: () => showLicensePage(context: context, applicationName: appName),
+            ),
           ]),
         ),
         const SizedBox(height: 4),

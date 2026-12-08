@@ -358,21 +358,12 @@ void main() {
       expect(find.byType(PageView), findsNothing);
     });
 
-    testWidgets('chẩn đoán chỉ ghi nguồn dưới ảnh minh hoạ có sẵn', (tester) async {
+    testWidgets('chẩn đoán dùng ảnh minh hoạ có sẵn khi chưa có bộ ảnh', (tester) async {
       await _pump(tester, const DiagnoseScreen());
       final hero = find.byWidgetPredicate((widget) => widget is WaveHero && widget.asset == AppPhotos.sickShrimp);
-      final credit = find.text(AppPhotos.sickShrimpCredit);
+      final credit = find.textContaining('CC BY');
       expect(hero, findsOneWidget);
-      expect(credit, findsOneWidget);
-      expect(tester.getTopLeft(credit).dy, greaterThanOrEqualTo(tester.getBottomLeft(hero).dy));
-      final caption = tester.widget<Text>(credit);
-      expect(caption.textAlign, TextAlign.right);
-      expect(caption.style, AppType.caption);
-      expect(caption.style!.color, AppColors.muted);
-      final foreground = AppColors.muted.computeLuminance();
-      for (final background in AppColors.pageGradient.colors) {
-        expect((background.computeLuminance() + 0.05) / (foreground + 0.05), greaterThanOrEqualTo(4.5));
-      }
+      expect(credit, findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await _pump(tester, const DiagnoseScreen(), diagnoseGallery: const [
