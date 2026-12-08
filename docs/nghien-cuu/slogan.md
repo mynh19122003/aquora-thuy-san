@@ -124,3 +124,63 @@ Tôm Cá Khoẻ
 Hiểu nước hiểu ao, vụ nào cũng trúng
 Chụp ảnh xem bệnh · Đọc nước ao · Nhắc cho ăn
 ```
+
+---
+
+## 5. Phương án ca dao, lục bát
+
+Hướng bổ sung theo yêu cầu chủ dự án: giọng **ca dao / lục bát** mộc mạc, gần gũi bà con nuôi **tôm, cá, cua, ốc, ếch** (không dùng tiếng Anh, không dùng chữ Hán-Việt khó, tránh cụm *"nước trong"* sai kỹ thuật, sáng tác mới không chép ca dao có sẵn).
+
+**Quy ước kiểm tra luật lục bát trong bảng dưới:**
+- **B** = thanh Bằng (*ngang* không dấu hoặc *huyền* `\`); **T** = thanh Trắc (*sắc, hỏi, ngã, nặng*).
+- Câu lục (6 chữ): tiếng **2 = B**, **4 = T**, **6 = B**.
+- Câu bát (8 chữ): tiếng **2 = B**, **4 = T**, **6 = B**, **8 = B**; trong đó tiếng **6** và tiếng **8** phải **khác dấu ngang / huyền** (một ngang – một huyền).
+- Vần: tiếng **6** câu lục hiệp vần chính với tiếng **6** câu bát.
+
+### 5.1. Đề xuất 10 cặp lục bát
+
+| STT | Cặp lục bát đề xuất | Vần & kiểm tra luật bằng/trắc | Ý nghĩa & điểm mạnh |
+| :-: | :--- | :--- | :--- |
+| 1 | **Chụp hình xem bệnh biết ngay,**<br>**Giữ màu nước đẹp, chắc tay trúng mùa.** | • **Vần:** *ngay – tay* (`-ay`)<br>• **Lục:** 2 *hình*(B) – 4 *bệnh*(T) – 6 *ngay*(B) ✓<br>• **Bát:** 2 *màu*(B) – 4 *đẹp*(T) – 6 *tay*(B, ngang) – 8 *mùa*(B, huyền) ✓ | Nói trọn hai công dụng cốt lõi (xem bệnh qua ảnh, giữ màu nước chuẩn kỹ thuật) và chốt bằng mong ước trúng mùa; không lặp tên app, hợp cả 3 miền. |
+| 2 | **Sớm chiều đọc nước giữ ao,**<br>**Tôm cua cá ốc, vụ nào cũng êm.** | • **Vần:** *ao – nào* (`-ao`)<br>• **Lục:** 2 *chiều*(B) – 4 *nước*(T) – 6 *ao*(B) ✓<br>• **Bát:** 2 *cua*(B) – 4 *ốc*(T) – 6 *nào*(B, huyền) – 8 *êm*(B, ngang) ✓ | Đậm âm hưởng ca dao miền Tây sông nước; chạm đúng thói quen thăm ao đọc nước sớm chiều và câu cửa miệng *"vụ nào cũng êm"*. |
+| 3 | **Chụp hình bắt bệnh tại bờ,**<br>**Nhắc từng cữ cám, đúng giờ cho ăn.** | • **Vần:** *bờ – giờ* (`-ơ`)<br>• **Lục:** 2 *hình*(B) – 4 *bệnh*(T) – 6 *bờ*(B) ✓<br>• **Bát:** 2 *từng*(B) – 4 *cám*(T) – 6 *giờ*(B, huyền) – 8 *ăn*(B, ngang) ✓ | Thực chiến, sống động cảnh bà con đứng ngay bờ ao mở máy bắt bệnh và được nhắc từng cữ cám, đúng giờ cho ăn. |
+| 4 | **Thấy ao có bệnh đừng lo,**<br>**Chuyên gia chỉ cách, bày cho tận tình.** | • **Vần:** *lo – cho* (`-o`)<br>• **Lục:** 2 *ao*(B) – 4 *bệnh*(T) – 6 *lo*(B) ✓<br>• **Bát:** 2 *gia*(B) – 4 *cách*(T) – 6 *cho*(B, ngang) – 8 *tình*(B, huyền) ✓ | Ấm áp, trấn an nỗi lo lớn nhất khi ao trở bệnh; nhấn rõ tính năng hỏi chuyên gia với cách nói bình dân *"bày cho tận tình"*. |
+| 5 | **Tôm cua cá ốc ếch đồng,**<br>**Xem hình đọc nước, đỡ công sớm chiều.** | • **Vần:** *đồng – công* (`-ông`)<br>• **Lục:** 2 *cua*(B) – 4 *ốc*(T) – 6 *đồng*(B) ✓<br>• **Bát:** 2 *hình*(B) – 4 *nước*(T) – 6 *công*(B, ngang) – 8 *chiều*(B, huyền) ✓ | Ôm gọn cả 5 nhóm vật nuôi (**tôm, cua, cá, ốc, ếch**) theo nhịp kể vè quen thuộc, gắn trực tiếp với xem hình, đọc nước để đỡ vất vả. |
+| 6 | **Giữ cho nước đẹp ao êm,**<br>**Bà con nhẹ gánh, vui thêm mỗi ngày.** | • **Vần:** *êm – thêm* (`-êm`)<br>• **Lục:** 2 *cho*(B) – 4 *đẹp*(T) – 6 *êm*(B) ✓<br>• **Bát:** 2 *con*(B) – 4 *gánh*(T) – 6 *thêm*(B, ngang) – 8 *ngày*(B, huyền) ✓ | Giàu cảm xúc, dùng đúng cụm *"nước đẹp ao êm"* chuẩn nghề nuôi, mang lời chúc nhẹ gánh lo âu mỗi ngày. |
+| 7 | **Bạn hiền ngay cạnh ao nhà,**<br>**Xem màu bắt bệnh, mở ra biết liền.** | • **Vần:** *nhà – ra* (`-a`)<br>• **Lục:** 2 *hiền*(B) – 4 *cạnh*(T) – 6 *nhà*(B) ✓<br>• **Bát:** 2 *màu*(B) – 4 *bệnh*(T) – 6 *ra*(B, ngang) – 8 *liền*(B, huyền) ✓ | Gần gũi như người bạn thân kề bên bờ ao; cụm *"mở ra biết liền"* rất đời thường, giúp bà con lớn tuổi thấy ứng dụng dễ xài. |
+| 8 | **Chụp hình bắt bệnh thật nhanh,**<br>**Cho ăn đúng cữ, ao lành quanh năm.** | • **Vần:** *nhanh – lành* (`-anh`)<br>• **Lục:** 2 *hình*(B) – 4 *bệnh*(T) – 6 *nhanh*(B) ✓<br>• **Bát:** 2 *ăn*(B) – 4 *cữ*(T) – 6 *lành*(B, huyền) – 8 *năm*(B, ngang) ✓ | Nối liền phản ứng nhanh khi gặp bệnh với thói quen cho ăn *"đúng cữ"*, khép lại bằng lời chúc *"ao lành quanh năm"* giản dị. |
+| 9 | **Thăm ao đọc nước mỗi ngày,**<br>**Gặp khi có bệnh, trở tay kịp thời.** | • **Vần:** *ngày – tay* (`-ay`)<br>• **Lục:** 2 *ao*(B) – 4 *nước*(T) – 6 *ngày*(B) ✓<br>• **Bát:** 2 *khi*(B) – 4 *bệnh*(T) – 6 *tay*(B, ngang) – 8 *thời*(B, huyền) ✓ | Đánh trúng tâm lý sợ nhất là phát hiện bệnh muộn không kịp xoay xở; khuyến khích thói quen đọc nước mỗi ngày để chủ động. |
+| 10 | **Như người hàng xóm sát kề,**<br>**Đọc màu xem bệnh, vụ về ấm no.** | • **Vần:** *kề – về* (`-ê`)<br>• **Lục:** 2 *người*(B) – 4 *xóm*(T) – 6 *kề*(B) ✓<br>• **Bát:** 2 *màu*(B) – 4 *bệnh*(T) – 6 *về*(B, huyền) – 8 *no*(B, ngang) ✓ | Đậm tình làng nghĩa xóm, không mang giọng quảng cáo doanh nghiệp; tóm gọn đọc màu nước – xem bệnh – kết quả ấm no. |
+
+---
+
+### 5.2. Đề xuất 4 câu ngắn kiểu tục ngữ / ca dao một dòng (4–4 và 3–4, có vần lưng)
+
+Các câu dưới đây sáng tác mới hoàn toàn (không trùng 10 câu ở Mục 2), cấu trúc ngắn gọn như tục ngữ cửa miệng để dễ đặt trên màn chào nhỏ, biểu ngữ hoặc nút chia sẻ:
+
+| STT | Câu đề xuất | Nhịp & số chữ | Vần lưng | Giải thích ngắn |
+| :-: | :--- | :---: | :--- | :--- |
+| 1 | **Giữ nước đẹp, dẹp bệnh mau** | 3–4 (7 chữ) | **đẹp – dẹp** *(chữ 3 – chữ 4)* | Ngắn, bén đúng kiểu tục ngữ 3–4; nhấn gốc rễ giữ màu nước đẹp để phòng và xử lý bệnh nhanh gọn. |
+| 2 | **Đọc nước đúng, trúng vụ mùa** | 3–4 (7 chữ) | **đúng – trúng** *(chữ 3 – chữ 4)* | Gọn, dễ đọc to ngoài nắng; nối thẳng việc đọc màu nước chuẩn với kết quả trúng vụ mùa. |
+| 3 | **Xem bệnh kịp thời, thảnh thơi trúng vụ** | 4–4 (8 chữ) | **thời – thơi** *(chữ 4 – chữ 6)* | Nhịp 4–4 cân đối, vần lưng thanh bằng mượt tai; nêu rõ lợi ích phát hiện bệnh sớm để nhẹ lòng về đích. |
+| 4 | **Nhắc ăn đúng bữa, đỡ nửa lo âu** | 4–4 (8 chữ) | **bữa – nửa** *(chữ 4 – chữ 6)* | Đánh trúng tính năng nhắc giờ cho ăn hằng ngày bằng lời mộc mạc, giảm bớt gánh lo cho bà con lớn tuổi. |
+
+---
+
+### 5.3. Cặp lục bát khuyên dùng nhất & kiểm tra trùng lặp sơ bộ
+
+#### Cặp khuyên dùng nhất (Cặp số 1)
+> **Chụp hình xem bệnh biết ngay,**
+> **Giữ màu nước đẹp, chắc tay trúng mùa.**
+
+**Lý do chọn:**
+1. **Chuẩn luật lục bát, dễ đọc và dễ nhớ nhất:** Vần chính **ngay – tay** rất sáng; thanh điệu 2–4–6–8 tròn trịa (câu bát chuyển từ *tay* thanh ngang xuống *mùa* thanh huyền nên đọc thành tiếng ngân vang, xuôi miệng với cả người lớn tuổi).
+2. **Đủ cả cách dùng, kỹ thuật lẫn cảm xúc trúng vụ:** Chỉ trong 14 chữ nhưng gói gọn trọn vẹn: cách dùng cực dễ hiểu (*chụp hình xem bệnh biết ngay*, không cần nhắc tiếng Anh hay chữ "chẩn đoán"), nguyên tắc chuẩn kỹ thuật (*giữ màu nước đẹp*, tuyệt đối tránh lỗi "nước trong") và lời chúc cuối vụ gần gũi (*chắc tay trúng mùa*).
+3. **Đi mượt với tên app và dùng chung cho mọi loài, mọi vùng:** Đọc cùng tên **Tôm Cá Khoẻ** không bị lặp chữ *"tôm cá"* hay *"khoẻ"*; bao quát tự nhiên cho bà con nuôi tôm, cá, cua, ốc, ếch và dùng từ ngữ phổ thông dễ hiểu từ miền Tây, miền Trung đến miền Bắc.
+4. **Linh hoạt khi triển khai:** Có thể dùng trọn 2 dòng làm khẩu hiệu trên màn chào, tờ rơi đại lý cám/thuốc, hoặc đọc thành câu mở đầu/kết thúc trong video hướng dẫn cho bà con. *(Nếu muốn thêm 1 cặp dự phòng thiên về nhắc cho ăn, có thể cân nhắc **Cặp số 3**: "Chụp hình bắt bệnh tại bờ, / Nhắc từng cữ cám, đúng giờ cho ăn.")*
+
+#### Kiểm tra sơ bộ trùng lặp trên mạng (ngày 08/12/2026)
+- Đã tra cứu trực tiếp cặp **"Chụp hình xem bệnh biết ngay, Giữ màu nước đẹp, chắc tay trúng mùa"** (cùng từng vế lẻ và các cặp nổi bật số 2, 3, 7) đối chiếu với kho ca dao nuôi trồng thuỷ sản Việt Nam và khẩu hiệu thương hiệu/ứng dụng trong ngành:
+  - **Không trùng ca dao, tục ngữ có sẵn:** Các câu ca dao truyền thống quen thuộc về ao cá, tôm cua (*"Hôm qua ra đứng bờ ao..."*, *"Có chà cá mới ở ao..."*, *"Ao sâu tốt cá..."*, *"Tôm đi chạng vạng, cá đi rạng đông"*) đều hoàn toàn khác nội dung và cấu trúc.
+  - **Chưa ghi nhận thương hiệu hay ứng dụng thuỷ sản nào dùng nguyên cặp làm slogan chính thức:** Các cụm từ rời mang tính kỹ thuật/đời sống như *"giữ màu nước đẹp"* hay *"trúng mùa"* xuất hiện rải rác trong bài hướng dẫn nuôi tôm cá, nhưng chưa thấy trùng câu lục bát hoàn chỉnh trên.
+- *Lưu ý:* Đây là bước rà soát sơ bộ qua tìm kiếm công khai trên mạng; nếu sau này đăng ký bảo hộ nhãn hiệu/khẩu hiệu chính thức, nên kiểm tra thêm tại cơ sở dữ liệu của Cục Sở hữu trí tuệ.
