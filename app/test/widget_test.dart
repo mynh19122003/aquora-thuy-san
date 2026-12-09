@@ -99,8 +99,19 @@ void main() {
         'ca-chinh': 'Cá chình',
         'ca-sac-ran': 'Cá sặc rằn',
         'ca-chim-vay-vang': 'Cá chim vây vàng',
+        'ca-that-lat': 'Cá thát lát',
+        'ca-chach': 'Cá chạch',
+        'ca-tam': 'Cá tầm',
+        'ca-hoi-van': 'Cá hồi vân',
+        'ca-hong': 'Cá hồng',
+        'ca-trap': 'Cá tráp',
+        'cua-dong': 'Cua đồng',
+        'ghe-xanh': 'Ghẹ xanh',
         'hau': 'Hàu',
         'tu-hai': 'Tu hài',
+        'so-diep': 'Sò điệp',
+        'vem-xanh': 'Vẹm xanh',
+        'bao-ngu': 'Bào ngư',
         'ba-ba': 'Ba ba',
       },
     });
@@ -122,16 +133,25 @@ void main() {
           'ca-bong-tuong',
           'ca-chinh',
           'ca-sac-ran',
+          'ca-that-lat',
+          'ca-chach',
         ],
-        'ca-nuoc-man': ['ca-keo', 'ca-chim-vay-vang'],
+        'ca-nuoc-man': ['ca-keo', 'ca-chim-vay-vang', 'ca-hong', 'ca-trap'],
+        'ca-nuoc-lanh': ['ca-tam', 'ca-hoi-van'],
+        'cua': ['cua-dong'],
+        'ghe': ['ghe-xanh'],
         'luon': ['luon'],
         'ngheu-so': ['ngheu-so'],
         'hau': ['hau'],
         'tu-hai': ['tu-hai'],
+        'so-diep': ['so-diep'],
+        'vem-xanh': ['vem-xanh'],
+        'bao-ngu': ['bao-ngu'],
         'ba-ba': ['ba-ba'],
       },
     );
-    expect(c.groups.singleWhere((g) => g.id == 'nhuyen-the').name, 'Nhuyễn thể hai mảnh vỏ');
+    expect(c.groups.singleWhere((g) => g.id == 'nhuyen-the').name, 'Nhuyễn thể');
+    expect(c.groups.singleWhere((g) => g.id == 'cua').name, 'Cua, ghẹ');
     expect(c.groups.singleWhere((g) => g.id == 'bo-sat').name, 'Bò sát');
   });
 

@@ -207,33 +207,53 @@ class Catalog {
 
   // Máy chủ bản cũ chưa trả về "groups": tự chia theo mã loài.
   static List<SpeciesGroup> _fallbackGroups(Iterable<String> ids) {
-    const marineFish = {'ca-mu', 'ca-chem', 'ca-bop', 'ca-keo', 'ca-chim-vay-vang'};
-    const bivalves = {'ngheu-so': 'Nghêu, sò huyết', 'hau': 'Hàu', 'tu-hai': 'Tu hài'};
+    const marineFish = {'ca-mu', 'ca-chem', 'ca-bop', 'ca-keo', 'ca-chim-vay-vang', 'ca-hong', 'ca-trap'};
+    const coldwaterFish = {'ca-tam', 'ca-hoi-van'};
+    const crabs = {'cua-bien', 'cua-dong'};
+    const shellfish = {
+      'ngheu-so': 'Nghêu, sò huyết',
+      'hau': 'Hàu',
+      'tu-hai': 'Tu hài',
+      'so-diep': 'Sò điệp',
+      'vem-xanh': 'Vẹm xanh',
+      'bao-ngu': 'Bào ngư',
+    };
     return [
       SpeciesGroup(id: 'ca', name: 'Cá', subgroups: [
         Subgroup(
           id: 'ca-nuoc-ngot',
           name: 'Cá nước ngọt',
-          species: ids.where((s) => s.startsWith('tram-') || (s.startsWith('ca-') && !marineFish.contains(s))).toList(),
+          species: ids
+              .where((s) =>
+                  s.startsWith('tram-') ||
+                  (s.startsWith('ca-') && !marineFish.contains(s) && !coldwaterFish.contains(s)))
+              .toList(),
         ),
         Subgroup(id: 'ca-nuoc-man', name: 'Cá biển, cá nước lợ', species: ids.where(marineFish.contains).toList()),
+        if (coldwaterFish.any(ids.contains))
+          Subgroup(id: 'ca-nuoc-lanh', name: 'Cá nước lạnh', species: ids.where(coldwaterFish.contains).toList()),
       ]),
       SpeciesGroup(id: 'tom', name: 'Tôm', subgroups: [
         Subgroup(id: 'tom', name: 'Tôm', species: ids.where((s) => s.startsWith('tom-')).toList()),
       ]),
-      const SpeciesGroup(id: 'oc', name: 'Ốc', subgroups: [Subgroup(id: 'oc', name: 'Ốc', species: [])]),
-      const SpeciesGroup(id: 'ech', name: 'Ếch', subgroups: [Subgroup(id: 'ech', name: 'Ếch', species: [])]),
-      if (ids.contains('cua-bien'))
-        const SpeciesGroup(id: 'cua', name: 'Cua', subgroups: [
-          Subgroup(id: 'cua', name: 'Cua', species: ['cua-bien']),
+      SpeciesGroup(id: 'oc', name: 'Ốc', subgroups: [
+        Subgroup(id: 'oc', name: 'Ốc', species: ids.where((s) => s.startsWith('oc-')).toList()),
+      ]),
+      SpeciesGroup(id: 'ech', name: 'Ếch', subgroups: [
+        Subgroup(id: 'ech', name: 'Ếch', species: [if (ids.contains('ech')) 'ech']),
+      ]),
+      if (crabs.any(ids.contains) || ids.contains('ghe-xanh'))
+        SpeciesGroup(id: 'cua', name: 'Cua, ghẹ', subgroups: [
+          if (crabs.any(ids.contains)) Subgroup(id: 'cua', name: 'Cua', species: ids.where(crabs.contains).toList()),
+          if (ids.contains('ghe-xanh')) const Subgroup(id: 'ghe', name: 'Ghẹ', species: ['ghe-xanh']),
         ]),
       if (ids.contains('luon'))
         const SpeciesGroup(id: 'luon', name: 'Lươn', subgroups: [
           Subgroup(id: 'luon', name: 'Lươn đồng', species: ['luon']),
         ]),
-      if (bivalves.keys.any(ids.contains))
-        SpeciesGroup(id: 'nhuyen-the', name: 'Nhuyễn thể hai mảnh vỏ', subgroups: [
-          for (final entry in bivalves.entries)
+      if (shellfish.keys.any(ids.contains))
+        SpeciesGroup(id: 'nhuyen-the', name: 'Nhuyễn thể', subgroups: [
+          for (final entry in shellfish.entries)
             if (ids.contains(entry.key)) Subgroup(id: entry.key, name: entry.value, species: [entry.key]),
         ]),
       if (ids.contains('ba-ba'))

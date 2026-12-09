@@ -164,13 +164,8 @@ final diagnosePhone = find.widgetWithText(TextFormField, 'Số điện thoại *
 Future<void> diagnoseByText(WidgetTester t, {String phone = '0912345678', bool verifyDecline = false}) async {
   await goTab(t, 'Chẩn đoán');
   await toTop(t);
-  final shrimp = find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng');
-  await reveal(t, shrimp);
-  await Scrollable.ensureVisible(t.element(shrimp), alignment: 0.5);
-  await settle(t);
-  expect(shrimp.hitTestable(), findsOneWidget);
-  await t.tap(shrimp);
-  await settle(t);
+  await tap(t, find.byType(DropdownButtonFormField<String>));
+  await tap(t, find.widgetWithText(DropdownMenuItem<String>, 'Tôm thẻ chân trắng'));
   await enter(t, find.widgetWithText(TextFormField, 'Mô tả tình trạng'),
       'Tôm thẻ 35 ngày tuổi, bỏ ăn, gan tuỵ nhạt màu, ruột rỗng, chết rải rác ở đáy ao sau hai ngày mưa lớn');
   await enter(t, diagnosePhone, phone);
@@ -298,14 +293,11 @@ void main() {
     expect(draftingNotice, findsNothing);
 
     await toTop(t);
-    final crabChip = find.widgetWithText(ChoiceChip, 'Cua');
-    if (crabChip.evaluate().isNotEmpty) {
-      await tap(t, crabChip);
-      final crabDisease = find.text('Bệnh đốm trắng ở cua biển');
-      await reveal(t, crabDisease);
-      expect(crabDisease, findsOneWidget);
-      expect(draftingNotice, findsNothing);
-    }
+    await tap(t, find.widgetWithText(ChoiceChip, 'Cua, ghẹ'));
+    final crabDisease = find.text('Bệnh đốm trắng ở cua biển');
+    await reveal(t, crabDisease);
+    expect(crabDisease, findsOneWidget);
+    expect(draftingNotice, findsNothing);
 
     await toTop(t);
     await tap(t, find.widgetWithText(ChoiceChip, 'Lươn'));
@@ -314,9 +306,9 @@ void main() {
     expect(eelDisease, findsOneWidget);
 
     await toTop(t);
-    final bivalveChip = find.widgetWithText(ChoiceChip, 'Nhuyễn thể hai mảnh vỏ');
-    await tap(t, bivalveChip);
-    expect(t.widget<ChoiceChip>(bivalveChip).selected, isTrue);
+    final shellfishChip = find.widgetWithText(ChoiceChip, 'Nhuyễn thể');
+    await tap(t, shellfishChip);
+    expect(t.widget<ChoiceChip>(shellfishChip).selected, isTrue);
     final shellfishDisease = find.text('Bệnh ký sinh trùng Perkinsus ở nghêu, sò huyết');
     await reveal(t, shellfishDisease);
     expect(shellfishDisease, findsOneWidget);

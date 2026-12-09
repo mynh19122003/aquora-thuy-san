@@ -14,11 +14,11 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const base = { name: "Bệnh mới của ốc", severity: "Trung bình", species: ["oc-buou"], symptoms: "Ốc bỏ ăn\nVỏ mỏng" };
 
-test("danh mục 171 bệnh có mã riêng, 31 loài và tham chiếu hợp lệ", () => {
+test("danh mục 223 bệnh có mã riêng, 42 loài và tham chiếu hợp lệ", () => {
   const ids = new Set(diseases.map((d) => d.id));
   const productIds = new Set(products.map((p) => p.id));
-  assert.equal(diseases.length, 171);
-  assert.equal(Object.keys(SPECIES).length, 31);
+  assert.equal(diseases.length, 223);
+  assert.equal(Object.keys(SPECIES).length, 42);
   assert.equal(ids.size, diseases.length);
   for (const disease of diseases) {
     assert.ok(disease.species.length > 0, disease.id);
@@ -35,8 +35,21 @@ test("danh mục 171 bệnh có mã riêng, 31 loài và tham chiếu hợp lệ
   assert.ok(groupedSpecies.every((id) => diseases.some((d) => d.species.includes(id))), "mỗi loài có bệnh");
   assert.equal(SPECIES["cua-bien"], "Cua biển");
   assert.deepEqual(GROUPS.find((g) => g.id === "cua"), {
-    id: "cua", name: "Cua", subgroups: [{ id: "cua", name: "Cua", species: ["cua-bien"] }],
+    id: "cua",
+    name: "Cua, ghẹ",
+    subgroups: [
+      { id: "cua", name: "Cua", species: ["cua-bien", "cua-dong"] },
+      { id: "ghe", name: "Ghẹ", species: ["ghe-xanh"] },
+    ],
   });
+});
+
+test("RSIVD dùng mã Iridovirus đã có và giữ nguồn khi bổ sung loài", async () => {
+  const { diseaseById } = await getLibrary();
+  const merged = diseaseById["benh-iridovirus-ca-bien"];
+  assert.equal(diseaseById["benh-virus-rsiv-iridovirus-ca-trap-ca-hong"], undefined);
+  assert.deepEqual(merged.species, ["ca-mu", "ca-chem", "ca-trap", "ca-hong", "ca-bop"]);
+  assert.ok(merged.sources.some((source) => source.includes("WOAH")));
 });
 
 test("danh mục có cá chép, trắm cỏ trong bệnh xuất huyết (theo góp ý của khách)", async () => {

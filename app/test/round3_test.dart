@@ -263,8 +263,8 @@ void main() {
     await tester.pump();
     final pondField = find.widgetWithText(TextFormField, 'Thông tin ao (không bắt buộc)');
     expect((tester.widget<TextFormField>(pondField).controller!.text), contains('Ao "Ao số 1"'));
-    final chip = tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
-    expect(chip.selected, isTrue, reason: 'tự chọn loài của ao');
+    final picker = tester.state<FormFieldState<String>>(find.byType(DropdownButtonFormField<String>));
+    expect(picker.value, 'tom-the', reason: 'tự chọn loài của ao');
     expect(tester.takeException(), isNull);
   });
 }

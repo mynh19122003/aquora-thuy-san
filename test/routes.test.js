@@ -59,8 +59,10 @@ test("công khai: health, catalog, trang tĩnh", async () => {
   assert.ok(c.d.diseases.length > 5 && c.d.species["tom-the"] && c.d.nutrition.guides.length);
   assert.equal(c.d.species["tom-hum-bong"], "Tôm hùm bông");
   assert.equal(c.d.species["ba-ba"], "Ba ba");
-  const bivalves = c.d.groups.find((g) => g.id === "nhuyen-the");
-  assert.deepEqual(bivalves.subgroups.flatMap((s) => s.species), ["ngheu-so", "hau", "tu-hai"]);
+  assert.equal(c.d.species["ghe-xanh"], "Ghẹ xanh");
+  assert.equal(c.d.species["bao-ngu"], "Bào ngư");
+  const shellfish = c.d.groups.find((g) => g.id === "nhuyen-the");
+  assert.deepEqual(shellfish.subgroups.flatMap((s) => s.species), ["ngheu-so", "hau", "tu-hai", "so-diep", "vem-xanh", "bao-ngu"]);
   const lobsterDisease = c.d.diseases.find((d) => d.id === "benh-sua-tom-hum-bong");
   assert.deepEqual(lobsterDisease.species, ["tom-hum-bong"]);
   assert.ok(lobsterDisease.sources.length > 0);

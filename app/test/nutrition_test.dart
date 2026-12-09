@@ -361,7 +361,10 @@ void main() {
         baseUrl: 'http://test',
       );
       await _pump(tester, const NutritionScreen(initialTab: NutritionScreen.ask), api: api);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(DropdownMenuItem<String>, 'Tôm thẻ chân trắng').hitTestable());
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ask-input')), 'Tôm 30 ngày cho ăn mấy cữ?');
       await tester.tap(find.byKey(const Key('ask-send')));
       await tester.pumpAndSettle();

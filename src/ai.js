@@ -164,8 +164,10 @@ export function diseasesForPrompt(diseases, species) {
 }
 
 function userText({ images = [], description, species, speciesOther, pondInfo, region }) {
+  const subgroup = GROUPS.flatMap((group) => group.subgroups).find((group) => group.species.includes(species));
   return [
     `Loài nuôi người dùng chọn: ${SPECIES[species] || (speciesOther ? `Đối tượng khác: ${speciesOther}` : "Đối tượng khác / không rõ")}`,
+    subgroup ? `Nhóm loài nuôi: ${subgroup.name}` : null,
     region ? `Vùng nuôi: ${region}` : null,
     pondInfo ? `Thông tin ao: ${pondInfo}` : null,
     `Mô tả của người nuôi: ${description || "(không có mô tả)"}`,

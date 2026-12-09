@@ -857,7 +857,7 @@ class ProductTile extends StatelessWidget {
   }
 }
 
-/// Chọn loài nuôi bằng các nút chip (dễ bấm hơn danh sách thả xuống với người nuôi).
+/// Danh sách loài đầy đủ dùng menu cuộn, còn danh sách giới hạn dùng chip.
 class SpeciesPicker extends StatelessWidget {
   const SpeciesPicker({super.key, required this.value, required this.onChanged, this.only, this.allowUnknown = true});
 
@@ -877,6 +877,23 @@ class SpeciesPicker extends StatelessWidget {
         for (final s in g.species)
           if (only == null || only!.contains(s)) s,
     ];
+    if (only == null) {
+      return DropdownButtonFormField<String>(
+        initialValue: value.isNotEmpty || allowUnknown ? value : null,
+        isExpanded: true,
+        decoration: const InputDecoration(),
+        items: [
+          if (allowUnknown) const DropdownMenuItem(value: '', child: Text('Đối tượng khác')),
+          if (value.isNotEmpty && !ids.contains(value))
+            DropdownMenuItem(value: value, child: Text(catalog.speciesName(value), overflow: TextOverflow.ellipsis)),
+          for (final id in ids)
+            DropdownMenuItem(value: id, child: Text(catalog.speciesName(id), overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (id) {
+          if (id != null) onChanged(id);
+        },
+      );
+    }
     return Wrap(spacing: 8, runSpacing: 8, children: [
       for (final id in ids)
         HChoiceChip(

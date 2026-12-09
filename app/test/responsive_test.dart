@@ -3,7 +3,9 @@ import 'package:aquora_app/data/models.dart';
 import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/theme.dart';
 import 'package:aquora_app/ui/cart_screen.dart';
+import 'package:aquora_app/ui/library_screen.dart';
 import 'package:aquora_app/ui/shell.dart';
+import 'package:aquora_app/ui/widgets.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +50,90 @@ Catalog _catalog() => Catalog.fromJson({
 
 /// Mỗi tab phải dựng được, không tràn bố cục, ở mọi cỡ màn hình và cỡ chữ.
 void main() {
+  testWidgets('chọn được loài cuối danh sách và lọc thư viện trên màn 320 dp chữ lớn', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final catalog = Catalog.fromJson({
+      'species': {
+        for (var i = 1; i <= 28; i++) 'ca-mau-$i': 'Cá mẫu $i',
+        'ca-hoi-van': 'Cá hồi vân',
+        'ca-chim-vay-vang': 'Cá chim vây vàng',
+        'tom-the': 'Tôm thẻ chân trắng',
+        'oc-huong': 'Ốc hương',
+        'ech': 'Ếch',
+        'cua-bien': 'Cua biển',
+        'ghe-xanh': 'Ghẹ xanh',
+        'luon': 'Lươn đồng',
+        'ngheu-so': 'Nghêu, sò huyết',
+        'hau': 'Hàu',
+        'tu-hai': 'Tu hài',
+        'so-diep': 'Sò điệp',
+        'vem-xanh': 'Vẹm xanh',
+        'bao-ngu': 'Bào ngư',
+      },
+      'diseases': [
+        {
+          'id': 'hau',
+          'name': 'Bệnh của hàu',
+          'species': ['hau']
+        },
+        {
+          'id': 'bao-ngu',
+          'name': 'Bệnh của bào ngư',
+          'species': ['bao-ngu']
+        },
+      ],
+    });
+
+    Future<void> show(Widget child) async {
+      await tester.pumpWidget(ChangeNotifierProvider<CatalogModel>(
+        create: (_) => _FakeCatalog(ApiClient(), catalog),
+        child: MaterialApp(
+          theme: buildTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: child,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    var selected = '';
+    await show(Scaffold(body: SafeArea(child: SpeciesPicker(value: selected, onChanged: (id) => selected = id))));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    final menu = find.descendant(of: find.byType(Scrollbar), matching: find.byType(Scrollable));
+    final abalone = find.descendant(of: menu, matching: find.text('Bào ngư'));
+    await tester.scrollUntilVisible(abalone, 210, scrollable: menu);
+    await tester.pumpAndSettle();
+    await tester.tap(abalone.hitTestable());
+    await tester.pumpAndSettle();
+    expect(selected, 'bao-ngu');
+    expect(tester.takeException(), isNull);
+
+    await show(const LibraryScreen());
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Nhuyễn thể').hitTestable());
+    await tester.pumpAndSettle();
+    final libraryList = find.descendant(
+      of: find.byType(PageList),
+      matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+    );
+    final filter = find.widgetWithText(FilterChip, 'Bào ngư');
+    await tester.scrollUntilVisible(filter, 160, scrollable: libraryList);
+    await tester.pumpAndSettle();
+    await tester.tap(filter.hitTestable());
+    await tester.pumpAndSettle();
+    final disease = find.text('Bệnh của bào ngư');
+    await tester.scrollUntilVisible(disease, 160, scrollable: libraryList);
+    await tester.pumpAndSettle();
+    expect(disease.hitTestable(), findsOneWidget);
+    expect(find.text('Bệnh của hàu'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   const sizes = {
     'điện thoại nhỏ': Size(320, 568),
     'điện thoại': Size(390, 844),

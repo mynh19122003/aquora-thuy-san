@@ -395,14 +395,24 @@ void main() {
     testWidgets('chọn đối tượng nuôi: có cá chép, trắm; "Đối tượng khác" thay "Chưa rõ" và cho ghi tên',
         (tester) async {
       await _pump(tester, const DiagnoseScreen());
-      expect(find.widgetWithText(ChoiceChip, 'Cá chép'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Cá trắm cỏ'), findsOneWidget);
       expect(find.text('Chưa rõ'), findsNothing);
-      expect(find.widgetWithText(ChoiceChip, 'Đối tượng khác'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Tên đối tượng nuôi'), findsOneWidget,
           reason: 'mặc định là đối tượng khác thì cho ghi tên');
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Cá chép'));
-      await tester.pump();
+      final picker = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      final menu = find.descendant(of: find.byType(Scrollbar), matching: find.byType(Scrollable));
+      final grassCarp = find.descendant(of: menu, matching: find.text('Cá trắm cỏ'));
+      await tester.scrollUntilVisible(grassCarp, 160, scrollable: menu);
+      await tester.pumpAndSettle();
+      expect(grassCarp.hitTestable(), findsOneWidget);
+
+      final carp = find.descendant(of: menu, matching: find.text('Cá chép'));
+      await tester.scrollUntilVisible(carp, -160, scrollable: menu);
+      await tester.pumpAndSettle();
+      await tester.tap(carp.hitTestable());
+      await tester.pumpAndSettle();
       expect(find.widgetWithText(TextFormField, 'Tên đối tượng nuôi'), findsNothing);
     });
 
