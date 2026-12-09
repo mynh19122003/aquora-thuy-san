@@ -40,6 +40,8 @@ const gemini = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: geminiHttpOptions() })
   : null;
 
+const speciesGroupNames = GROUPS.map((group) => group.name.toLowerCase()).join(", ");
+
 // Danh mục bệnh lấy từ thư viện hiện hành (gồm bệnh chuyên gia thêm / sửa trong trang quản trị).
 const catalogTextOf = (diseases) =>
   diseases
@@ -64,7 +66,7 @@ function systemPromptOf(diseases, species) {
     ...(secondary.length ? ["\nỨng viên phụ từ các loài cùng nhóm lớn:", catalogTextOf(secondary)] : []),
   ].join("\n");
 
-  return `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tôm, cá, ốc, ếch, cua tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả.
+  return `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả. Các nhóm nuôi trong hệ thống gồm ${speciesGroupNames}.
 
 ${catalog}
 
@@ -263,7 +265,7 @@ export function diagnoseWaterDemo() {
 }
 
 // ---------- Hỏi đáp dinh dưỡng ----------
-const NUTRITION_PROMPT = `Bạn là kỹ sư dinh dưỡng thuỷ sản, trả lời người nuôi tôm, cá, ếch tại Việt Nam về thức ăn và cách cho ăn.
+const NUTRITION_PROMPT = `Bạn là kỹ sư dinh dưỡng thuỷ sản, trả lời người nuôi tại Việt Nam về thức ăn và cách cho ăn. Các nhóm nuôi trong hệ thống gồm ${speciesGroupNames}.
 
 Quy tắc:
 1. Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, cụ thể (số lượng, số cữ, thời điểm) khi có thể. Câu trả lời chính tối đa khoảng 120 từ.
@@ -297,7 +299,7 @@ export function askNutrition({ question, species, context, region }) {
 }
 
 // ---------- Trò chuyện với AI (nhiều lượt) ----------
-const CHAT_PROMPT = `Bạn là trợ lý kỹ thuật nuôi trồng thuỷ sản của app Tôm Cá Khoẻ, trò chuyện với người nuôi tôm, cá, ốc, ếch tại Việt Nam.
+const CHAT_PROMPT = `Bạn là trợ lý kỹ thuật nuôi trồng thuỷ sản của app Tôm Cá Khoẻ, trò chuyện với người nuôi tại Việt Nam. Các nhóm nuôi trong hệ thống gồm ${speciesGroupNames}.
 
 Quy tắc:
 1. Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu với bà con, tối đa khoảng 150 từ. Cụ thể (số lượng, thời điểm, cách làm) khi có thể.

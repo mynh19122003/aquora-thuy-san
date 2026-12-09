@@ -884,7 +884,7 @@ class SpeciesPicker extends StatelessWidget {
             icon: Icons.set_meal_outlined,
             selected: value == id,
             onSelected: (_) => onChanged(id)),
-      // Loài chưa có trong danh sách (lươn, ba ba…): chọn "Đối tượng khác" rồi ghi tên.
+      // Loài chưa có trong danh sách: chọn "Đối tượng khác" rồi ghi tên.
       if (allowUnknown) HChoiceChip(label: 'Đối tượng khác', selected: value.isEmpty, onSelected: (_) => onChanged('')),
     ]);
   }
@@ -1482,7 +1482,7 @@ class HNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const labelSize = 12.0;
-    final wrapLabels = MediaQuery.textScalerOf(context).scale(labelSize) > labelSize;
+    final wrapLabels = destinations.length > 5 || MediaQuery.textScalerOf(context).scale(labelSize) > labelSize;
     return Material(
       color: AppColors.surface,
       elevation: 3,

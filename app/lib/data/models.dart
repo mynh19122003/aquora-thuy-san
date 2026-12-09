@@ -18,7 +18,7 @@ class Subgroup {
       Subgroup(id: _str(j['id']), name: _str(j['name']), species: _strings(j['species']));
 }
 
-/// Nhóm lớn: Cá (nước ngọt, nước mặn), Tôm, Ốc, Ếch, Cua.
+/// Nhóm đối tượng nuôi gồm một hoặc nhiều nhóm con.
 class SpeciesGroup {
   const SpeciesGroup({required this.id, required this.name, required this.subgroups});
 
@@ -206,21 +206,42 @@ class Catalog {
   }
 
   // Máy chủ bản cũ chưa trả về "groups": tự chia theo mã loài.
-  static List<SpeciesGroup> _fallbackGroups(Iterable<String> ids) => [
-        SpeciesGroup(id: 'ca', name: 'Cá', subgroups: [
-          Subgroup(id: 'ca-nuoc-ngot', name: 'Cá nước ngọt', species: ids.where((s) => s.startsWith('ca-')).toList()),
-          const Subgroup(id: 'ca-nuoc-man', name: 'Cá nước mặn, lợ', species: []),
+  static List<SpeciesGroup> _fallbackGroups(Iterable<String> ids) {
+    const marineFish = {'ca-mu', 'ca-chem', 'ca-bop', 'ca-keo', 'ca-chim-vay-vang'};
+    const bivalves = {'ngheu-so': 'Nghêu, sò huyết', 'hau': 'Hàu', 'tu-hai': 'Tu hài'};
+    return [
+      SpeciesGroup(id: 'ca', name: 'Cá', subgroups: [
+        Subgroup(
+          id: 'ca-nuoc-ngot',
+          name: 'Cá nước ngọt',
+          species: ids.where((s) => s.startsWith('tram-') || (s.startsWith('ca-') && !marineFish.contains(s))).toList(),
+        ),
+        Subgroup(id: 'ca-nuoc-man', name: 'Cá biển, cá nước lợ', species: ids.where(marineFish.contains).toList()),
+      ]),
+      SpeciesGroup(id: 'tom', name: 'Tôm', subgroups: [
+        Subgroup(id: 'tom', name: 'Tôm', species: ids.where((s) => s.startsWith('tom-')).toList()),
+      ]),
+      const SpeciesGroup(id: 'oc', name: 'Ốc', subgroups: [Subgroup(id: 'oc', name: 'Ốc', species: [])]),
+      const SpeciesGroup(id: 'ech', name: 'Ếch', subgroups: [Subgroup(id: 'ech', name: 'Ếch', species: [])]),
+      if (ids.contains('cua-bien'))
+        const SpeciesGroup(id: 'cua', name: 'Cua', subgroups: [
+          Subgroup(id: 'cua', name: 'Cua', species: ['cua-bien']),
         ]),
-        SpeciesGroup(id: 'tom', name: 'Tôm', subgroups: [
-          Subgroup(id: 'tom', name: 'Tôm', species: ids.where((s) => s.startsWith('tom-')).toList()),
+      if (ids.contains('luon'))
+        const SpeciesGroup(id: 'luon', name: 'Lươn', subgroups: [
+          Subgroup(id: 'luon', name: 'Lươn đồng', species: ['luon']),
         ]),
-        const SpeciesGroup(id: 'oc', name: 'Ốc', subgroups: [Subgroup(id: 'oc', name: 'Ốc', species: [])]),
-        const SpeciesGroup(id: 'ech', name: 'Ếch', subgroups: [Subgroup(id: 'ech', name: 'Ếch', species: [])]),
-        if (ids.contains('cua-bien'))
-          const SpeciesGroup(id: 'cua', name: 'Cua', subgroups: [
-            Subgroup(id: 'cua', name: 'Cua', species: ['cua-bien']),
-          ]),
-      ];
+      if (bivalves.keys.any(ids.contains))
+        SpeciesGroup(id: 'nhuyen-the', name: 'Nhuyễn thể hai mảnh vỏ', subgroups: [
+          for (final entry in bivalves.entries)
+            if (ids.contains(entry.key)) Subgroup(id: entry.key, name: entry.value, species: [entry.key]),
+        ]),
+      if (ids.contains('ba-ba'))
+        const SpeciesGroup(id: 'bo-sat', name: 'Bò sát', subgroups: [
+          Subgroup(id: 'ba-ba', name: 'Ba ba', species: ['ba-ba']),
+        ]),
+    ];
+  }
 }
 
 // ---------- Dinh dưỡng ----------

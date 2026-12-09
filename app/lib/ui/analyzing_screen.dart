@@ -24,10 +24,10 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
     super.initState();
     widget.work.then<void>(
       (res) {
-        if (mounted) Navigator.of(context).pop<Object>(res);
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop<Object>(res);
       },
       onError: (Object e) {
-        if (mounted) Navigator.of(context).pop<Object>(e);
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop<Object>(e);
       },
     );
   }

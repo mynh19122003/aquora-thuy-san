@@ -57,6 +57,13 @@ test("công khai: health, catalog, trang tĩnh", async () => {
   assert.equal(h.d.ok, true);
   const c = await call("GET", "/api/catalog");
   assert.ok(c.d.diseases.length > 5 && c.d.species["tom-the"] && c.d.nutrition.guides.length);
+  assert.equal(c.d.species["tom-hum-bong"], "Tôm hùm bông");
+  assert.equal(c.d.species["ba-ba"], "Ba ba");
+  const bivalves = c.d.groups.find((g) => g.id === "nhuyen-the");
+  assert.deepEqual(bivalves.subgroups.flatMap((s) => s.species), ["ngheu-so", "hau", "tu-hai"]);
+  const lobsterDisease = c.d.diseases.find((d) => d.id === "benh-sua-tom-hum-bong");
+  assert.deepEqual(lobsterDisease.species, ["tom-hum-bong"]);
+  assert.ok(lobsterDisease.sources.length > 0);
   assert.equal(c.d.features.shop, false);
   assert.equal((await fetch(`${base}/admin.html`)).status, 200);
   assert.equal((await call("GET", "/api/media/khong-co.jpg")).status, 404);

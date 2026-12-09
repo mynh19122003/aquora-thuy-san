@@ -34,17 +34,37 @@ class ContactExpertButton extends StatelessWidget {
 }
 
 class ContactExpertSheet extends StatefulWidget {
-  const ContactExpertSheet({super.key, required this.caseId, required this.topic});
+  const ContactExpertSheet({
+    super.key,
+    required this.caseId,
+    required this.topic,
+    required this.onExpertChat,
+    required this.onAiChat,
+  });
 
   final String caseId, topic;
+  final VoidCallback onExpertChat, onAiChat;
 
   static Future<void> show(BuildContext context, {String caseId = '', String topic = ''}) => showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,
         backgroundColor: AppColors.bg,
-        builder: (_) => ContactExpertSheet(caseId: caseId, topic: topic),
+        builder: (sheetContext) => ContactExpertSheet(
+          caseId: caseId,
+          topic: topic,
+          onExpertChat: () => openExpertChat(
+            sheetContext,
+            pageContext: context,
+            beforeOpen: () => Navigator.of(sheetContext).pop(),
+          ),
+          onAiChat: () {
+            Navigator.of(sheetContext).pop();
+            if (context.mounted) openAiChat(context);
+          },
+        ),
       );
 
   @override
@@ -129,7 +149,7 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                     icon: Icons.forum_outlined,
                     title: 'Nhắn tin với chuyên gia',
                     subtitle: 'Trò chuyện ngay trong app, xem lại khi chuyên gia trả lời',
-                    onTap: () => openExpertChat(context),
+                    onTap: widget.onExpertChat,
                   ),
                   const Divider(height: 1),
                   ListRowH(
@@ -137,7 +157,7 @@ class _ContactExpertSheetState extends State<ContactExpertSheet> {
                     icon: Icons.auto_awesome_outlined,
                     title: 'Trò chuyện với AI',
                     subtitle: 'Hỏi nhanh về bệnh, nước ao, cho ăn',
-                    onTap: () => openAiChat(context),
+                    onTap: widget.onAiChat,
                   ),
                 ]),
               ),
@@ -288,7 +308,8 @@ class LabSampleCard extends StatelessWidget {
           ContactExpertButton(caseId: caseId, topic: 'Gửi mẫu xét nghiệm cho ca $caseId'),
           if (!loggedIn)
             TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuthScreen())),
+              onPressed: () => Navigator.of(context, rootNavigator: true)
+                  .push(MaterialPageRoute(builder: (_) => const AuthScreen())),
               child: const Text('Đăng nhập / Đăng ký'),
             ),
         ]),

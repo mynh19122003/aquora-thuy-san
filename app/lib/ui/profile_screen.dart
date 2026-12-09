@@ -15,7 +15,9 @@ import 'widgets.dart';
 
 /// Tài khoản: thông tin liên hệ lưu trên máy, lối tắt tới lịch sử, giỏ hàng và cài đặt hiển thị.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.inAccountTab = false});
+
+  final bool inAccountTab;
 
   Future<void> _edit(BuildContext context) async {
     final profile = context.read<ProfileModel>();
@@ -48,7 +50,11 @@ class ProfileScreen extends StatelessWidget {
       body: SafeArea(
           child: PageList(children: [
         const BrandBar(),
-        const ScreenHeader('Tài khoản', showBack: true),
+        ScreenHeader(
+          'Tài khoản',
+          showBack: true,
+          onBack: inAccountTab ? () => context.read<NavModel>().go(NavModel.home) : null,
+        ),
         SectionCard(
             tint: true,
             child: Row(children: [
@@ -75,7 +81,7 @@ class ProfileScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: FilledButton.icon(
-              onPressed: () => Navigator.of(context)
+              onPressed: () => Navigator.of(context, rootNavigator: true)
                   .push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen(forced: true))),
               icon: const Icon(Icons.key_outlined, size: 18),
               label: const Text('Đặt mật khẩu mới (đang dùng mật khẩu tạm)'),
@@ -116,8 +122,8 @@ class ProfileScreen extends StatelessWidget {
                   _NavRow(
                     icon: Icons.key_outlined,
                     title: 'Đổi mật khẩu',
-                    onTap: () =>
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                    onTap: () => Navigator.of(context, rootNavigator: true)
+                        .push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
                   ),
                   const Divider(),
                   _NavRow(
@@ -156,7 +162,8 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.account_circle_outlined,
                   title: 'Đăng nhập / Đăng ký',
                   subtitle: 'Lưu và xem lại ảnh đã gửi cùng kết quả xét nghiệm',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuthScreen())),
+                  onTap: () => Navigator.of(context, rootNavigator: true)
+                      .push(MaterialPageRoute(builder: (_) => const AuthScreen())),
                 ),
         ),
         SectionCard(

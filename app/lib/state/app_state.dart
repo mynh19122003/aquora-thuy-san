@@ -61,22 +61,25 @@ class CatalogModel extends ChangeNotifier {
 
 /// Tab đang mở của thanh điều hướng, để màn này chuyển sang màn khác (ví dụ "Gửi ảnh chẩn đoán").
 class NavModel extends ChangeNotifier {
-  static const home = 0, water = 1, diagnose = 2, library = 3, shop = 4;
+  static const home = 0, water = 1, diagnose = 2, library = 3, account = 4, shop = 5;
 
   int index = home;
+  bool _showRoot = false;
+  bool get showRoot => _showRoot;
 
   /// Trang chủ bấm "Nói triệu chứng": mở tab Chẩn đoán và bật micro ngay.
   bool listenOnOpen = false;
 
   void openDiagnoseByVoice() {
     listenOnOpen = true;
-    index = diagnose;
-    notifyListeners();
+    go(diagnose);
   }
 
-  void go(int i) {
-    if (i == index) return;
+  /// Lối tắt mở thẳng màn gốc. Thanh chức năng có thể giữ màn đang mở trong tab đích.
+  void go(int i, {bool showRoot = true}) {
+    if (i == index && !showRoot) return;
     index = i;
+    _showRoot = showRoot;
     notifyListeners();
   }
 }

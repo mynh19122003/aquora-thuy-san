@@ -94,7 +94,7 @@ class _AutoGalleryState extends State<AutoGallery> {
 
   Future<void> _openFull(int start) async {
     _timer?.cancel();
-    await Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => _FullGallery(images: widget.images, start: start),
     ));

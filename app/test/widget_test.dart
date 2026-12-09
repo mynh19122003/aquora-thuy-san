@@ -81,6 +81,60 @@ void main() {
     expect(c.groups.first.species, ['ca-tra']);
   });
 
+  test('danh mục thiếu "groups" vẫn xếp đúng các loài bổ sung', () {
+    final c = Catalog.fromJson({
+      'species': {
+        'tom-cang-xanh': 'Tôm càng xanh',
+        'ca-loc': 'Cá lóc',
+        'ca-tre': 'Cá trê',
+        'ca-me': 'Cá mè (mè trắng, mè hoa)',
+        'ca-dieu-hong': 'Cá điêu hồng',
+        'ca-keo': 'Cá kèo',
+        'luon': 'Lươn đồng',
+        'ngheu-so': 'Nghêu, sò huyết',
+        'tom-hum-bong': 'Tôm hùm bông',
+        'tram-den': 'Cá trắm đen',
+        'ca-ro-dong': 'Cá rô đồng',
+        'ca-bong-tuong': 'Cá bống tượng',
+        'ca-chinh': 'Cá chình',
+        'ca-sac-ran': 'Cá sặc rằn',
+        'ca-chim-vay-vang': 'Cá chim vây vàng',
+        'hau': 'Hàu',
+        'tu-hai': 'Tu hài',
+        'ba-ba': 'Ba ba',
+      },
+    });
+    expect(
+      {
+        for (final g in c.groups)
+          for (final s in g.subgroups)
+            if (s.species.isNotEmpty) s.id: s.species
+      },
+      {
+        'tom': ['tom-cang-xanh', 'tom-hum-bong'],
+        'ca-nuoc-ngot': [
+          'ca-loc',
+          'ca-tre',
+          'ca-me',
+          'ca-dieu-hong',
+          'tram-den',
+          'ca-ro-dong',
+          'ca-bong-tuong',
+          'ca-chinh',
+          'ca-sac-ran',
+        ],
+        'ca-nuoc-man': ['ca-keo', 'ca-chim-vay-vang'],
+        'luon': ['luon'],
+        'ngheu-so': ['ngheu-so'],
+        'hau': ['hau'],
+        'tu-hai': ['tu-hai'],
+        'ba-ba': ['ba-ba'],
+      },
+    );
+    expect(c.groups.singleWhere((g) => g.id == 'nhuyen-the').name, 'Nhuyễn thể hai mảnh vỏ');
+    expect(c.groups.singleWhere((g) => g.id == 'bo-sat').name, 'Bò sát');
+  });
+
   testWidgets('thanh độ tin cậy hiện phần trăm và mức', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ConfidenceMeter(88))));
     expect(find.text('88%'), findsOneWidget);

@@ -6,11 +6,11 @@ import '../state/case_updates.dart';
 import '../theme.dart';
 import 'account_screens.dart';
 import 'cart_screen.dart';
+import 'chat_screen.dart';
 import 'expert.dart';
 import 'history_screen.dart';
 import 'media.dart';
 import 'nutrition_screen.dart';
-import 'profile_screen.dart';
 import 'voice.dart';
 import 'widgets.dart';
 
@@ -61,6 +61,13 @@ class HomeScreen extends StatelessWidget {
       ),
     ];
     return Scaffold(
+      bottomNavigationBar: const SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+          child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: AiChatButton()),
+        ),
+      ),
       body: SafeArea(
         bottom: false,
         child: PageList(maxWidth: 1080, padding: EdgeInsets.zero, children: [
@@ -87,7 +94,7 @@ class HomeScreen extends StatelessWidget {
                   IconButton.filledTonal(
                     tooltip: 'Tài khoản',
                     icon: const Icon(Icons.person_outline),
-                    onPressed: () => _open(context, const ProfileScreen()),
+                    onPressed: () => nav.go(NavModel.account),
                   ),
                   if (catalog.shopEnabled) const CartButton(),
                 ]),

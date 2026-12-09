@@ -565,6 +565,12 @@ class _PondFormScreenState extends State<PondFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final catalog = context.watch<CatalogModel>().catalog!;
+    final speciesIds = {
+      for (final group in catalog.groups) ...group.species,
+      if (_species.isNotEmpty) _species,
+    };
+
     String? positive(String? v) {
       final n = parseNum(v ?? '');
       return n == null || n < 1 ? 'Nhập số lớn hơn 0' : null;
@@ -588,8 +594,16 @@ class _PondFormScreenState extends State<PondFormScreen> {
             validator: (v) => (v ?? '').trim().isEmpty ? 'Nhập tên ao' : null,
           ),
           const SizedBox(height: 8),
-          const SectionTitle('Loài nuôi *'),
-          SpeciesPicker(value: _species, allowUnknown: false, onChanged: (v) => setState(() => _species = v)),
+          DropdownButtonFormField<String>(
+            initialValue: _species.isEmpty ? null : _species,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Loài nuôi *'),
+            items: [
+              for (final id in speciesIds)
+                DropdownMenuItem(value: id, child: Text(catalog.speciesName(id), overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (id) => setState(() => _species = id ?? ''),
+          ),
           const SizedBox(height: 16),
           _FieldRow([
             TextFormField(
@@ -702,7 +716,11 @@ class PondScreen extends StatelessWidget {
     final before = context.read<PondModel>().ponds.length;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PondFormScreen(template: p)));
     // Đã tạo vụ mới thì quay về danh sách ao (vụ mới nằm đầu danh sách).
-    if (context.mounted && context.read<PondModel>().ponds.length > before) Navigator.of(context).pop();
+    if (context.mounted &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        context.read<PondModel>().ponds.length > before) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _delete(BuildContext context, Pond p) async {

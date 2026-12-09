@@ -271,7 +271,10 @@ void main() {
       await tester.tap(find.text('Thêm ao'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextFormField, 'Tên ao *'), 'Ao số 1');
-      await tester.tap(find.text('Tôm thẻ chân trắng'));
+      await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'Loài nuôi *'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(DropdownMenuItem<String>, 'Tôm thẻ chân trắng'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextFormField, 'Số con thả *'), '50000');
       await tester.tap(find.text('Lưu'));
       await tester.pumpAndSettle();

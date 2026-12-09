@@ -14,16 +14,25 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const base = { name: "Bệnh mới của ốc", severity: "Trung bình", species: ["oc-buou"], symptoms: "Ốc bỏ ăn\nVỏ mỏng" };
 
-test("danh mục 54 bệnh có mã riêng, loài và sản phẩm hợp lệ", () => {
+test("danh mục 171 bệnh có mã riêng, 31 loài và tham chiếu hợp lệ", () => {
   const ids = new Set(diseases.map((d) => d.id));
   const productIds = new Set(products.map((p) => p.id));
-  assert.equal(diseases.length, 54);
+  assert.equal(diseases.length, 171);
+  assert.equal(Object.keys(SPECIES).length, 31);
   assert.equal(ids.size, diseases.length);
   for (const disease of diseases) {
     assert.ok(disease.species.length > 0, disease.id);
+    assert.equal(new Set(disease.species).size, disease.species.length, disease.id);
     for (const id of disease.species) assert.ok(Object.hasOwn(SPECIES, id), `${disease.id}: ${id}`);
     for (const id of disease.productIds) assert.ok(productIds.has(id), `${disease.id}: ${id}`);
   }
+  assert.equal(new Set(GROUPS.map((g) => g.id)).size, GROUPS.length);
+  for (const group of GROUPS) {
+    assert.equal(new Set(group.subgroups.map((s) => s.id)).size, group.subgroups.length, group.id);
+  }
+  const groupedSpecies = GROUPS.flatMap((g) => g.subgroups.flatMap((s) => s.species));
+  assert.deepEqual(groupedSpecies.sort(), Object.keys(SPECIES).sort(), "mỗi loài thuộc đúng một nhóm con");
+  assert.ok(groupedSpecies.every((id) => diseases.some((d) => d.species.includes(id))), "mỗi loài có bệnh");
   assert.equal(SPECIES["cua-bien"], "Cua biển");
   assert.deepEqual(GROUPS.find((g) => g.id === "cua"), {
     id: "cua", name: "Cua", subgroups: [{ id: "cua", name: "Cua", species: ["cua-bien"] }],

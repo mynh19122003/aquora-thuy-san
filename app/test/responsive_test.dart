@@ -60,8 +60,8 @@ void main() {
 
   for (final entry in sizes.entries) {
     for (final scale in [1.0, 1.3]) {
-      // tab 0-4 là các tab của thanh điều hướng, 5 là màn Giỏ hàng (mở từ biểu tượng túi hàng).
-      for (var tab = 0; tab < 6; tab++) {
+      // Kiểm tra tất cả tab, sau đó kiểm tra màn Giỏ hàng (mở từ biểu tượng túi hàng).
+      for (var tab = 0; tab <= NavModel.shop + 1; tab++) {
         testWidgets('tab $tab · ${entry.key} · chữ x$scale', (tester) async {
           final windows = entry.key == 'Windows';
           SharedPreferences.setMockInitialValues({});
@@ -71,7 +71,8 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
 
-          final nav = NavModel()..index = tab < 5 ? tab : 0;
+          final isTab = tab <= NavModel.shop;
+          final nav = NavModel()..index = isTab ? tab : NavModel.home;
           await tester.pumpWidget(MultiProvider(
             providers: [
               Provider<ApiClient>.value(value: api),
@@ -89,7 +90,7 @@ void main() {
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
                 child: child!,
               ),
-              home: tab < 5 ? const AppShell() : const CartScreen(),
+              home: isTab ? const AppShell() : const CartScreen(),
             ),
           ));
           await tester.pump(const Duration(milliseconds: 300));

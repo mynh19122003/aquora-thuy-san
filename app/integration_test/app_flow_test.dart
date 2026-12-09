@@ -87,7 +87,9 @@ Future<void> clearOfBottomBar(WidgetTester t, Finder f) async {
 
 Future<void> tap(WidgetTester t, Finder f) async {
   await reveal(t, f);
-  await t.ensureVisible(f);
+  await Scrollable.ensureVisible(t.element(f), alignment: 0.5);
+  // Cập nhật vị trí sau khi cuộn trước khi tính điểm chạm.
+  await t.pump();
   await clearOfBottomBar(t, f);
   await t.tap(f);
   await settle(t);
@@ -106,6 +108,7 @@ Future<void> toTop(WidgetTester t) async {
 Future<void> enter(WidgetTester t, Finder f, String text) async {
   await reveal(t, f);
   await t.ensureVisible(f);
+  await t.pump();
   await clearOfBottomBar(t, f);
   await t.enterText(f, text);
   await settle(t, 3);
@@ -113,6 +116,9 @@ Future<void> enter(WidgetTester t, Finder f, String text) async {
 
 /// Chữ nằm trong Trang chủ (tránh trùng với nhãn cùng tên ở thanh điều hướng dưới).
 Finder onHome(String text) => find.descendant(of: find.byType(HomeScreen), matching: find.text(text));
+
+Finder homeFeature(String title) =>
+    find.descendant(of: find.byType(HomeScreen), matching: find.widgetWithText(PhotoFeatureCard, title));
 
 Finder navItem(String label) => find.descendant(of: find.byType(HNavigationBar), matching: find.text(label));
 
@@ -252,12 +258,12 @@ void main() {
 
   testWidgets('03 Trang chủ: các ô tính năng dẫn đúng màn', (t) async {
     await launchToHome(t);
-    await tap(t, onHome('Chẩn đoán bệnh'));
+    await tap(t, homeFeature('Chẩn đoán bệnh'));
     expect(find.widgetWithText(ScreenHeader, 'Chẩn đoán bệnh'), findsOneWidget);
     await goTab(t, 'Thư viện');
     expect(find.widgetWithText(TextField, 'Tìm bệnh'), findsOneWidget);
     await goTab(t, 'Trang chủ');
-    await tap(t, onHome('Màu nước ao'));
+    await tap(t, homeFeature('Màu nước ao'));
     expect(find.text('Đo nước ao'), findsOneWidget);
     await goTab(t, 'Trang chủ');
     await tap(t, onHome('Lịch sử'));
@@ -300,6 +306,21 @@ void main() {
       expect(crabDisease, findsOneWidget);
       expect(draftingNotice, findsNothing);
     }
+
+    await toTop(t);
+    await tap(t, find.widgetWithText(ChoiceChip, 'Lươn'));
+    final eelDisease = find.text('Bệnh xuất huyết, đỏ bụng, sưng hậu môn ở lươn');
+    await reveal(t, eelDisease);
+    expect(eelDisease, findsOneWidget);
+
+    await toTop(t);
+    final bivalveChip = find.widgetWithText(ChoiceChip, 'Nhuyễn thể hai mảnh vỏ');
+    await tap(t, bivalveChip);
+    expect(t.widget<ChoiceChip>(bivalveChip).selected, isTrue);
+    final shellfishDisease = find.text('Bệnh ký sinh trùng Perkinsus ở nghêu, sò huyết');
+    await reveal(t, shellfishDisease);
+    expect(shellfishDisease, findsOneWidget);
+    expect(eelDisease, findsNothing);
 
     await toTop(t);
     await tap(t, find.widgetWithText(ChoiceChip, 'Tất cả'));
@@ -524,7 +545,10 @@ void main() {
   testWidgets('14 Dinh dưỡng: tính lượng ăn, thêm ao và ghi thức ăn, cẩm nang, hỏi AI', (t) async {
     await launchToHome(t);
     expect(read<CatalogModel>(t).catalog!.nutrition.feeding, isNotEmpty, reason: 'máy chủ trả bảng khẩu phần');
-    await tap(t, onHome('Tính lượng ăn'));
+    final homeList = find.descendant(of: find.byType(HomeScreen), matching: find.byType(PageList));
+    final aiButton = find.byKey(const Key('floating-ai-chat'));
+    expect(t.getRect(homeList).bottom, lessThanOrEqualTo(t.getRect(aiButton).top));
+    await tap(t, homeFeature('Tính lượng ăn'));
     expect(find.byType(NutritionScreen), findsOneWidget);
     Finder tab(String label) => find.descendant(of: find.byType(TabBar), matching: find.text(label));
 
@@ -537,10 +561,12 @@ void main() {
     await tap(t, tab('Ao của tôi'));
     await tap(t, find.text('Thêm ao'));
     await enter(t, find.widgetWithText(TextFormField, 'Tên ao *'), 'Ao thử tự động');
-    await tap(t, find.widgetWithText(ChoiceChip, 'Tôm thẻ chân trắng'));
+    await tap(t, find.widgetWithText(DropdownButtonFormField<String>, 'Loài nuôi *'));
+    await tap(t, find.widgetWithText(DropdownMenuItem<String>, 'Tôm thẻ chân trắng'));
     await enter(t, find.widgetWithText(TextFormField, 'Số con thả *'), '50000');
     await tap(t, find.widgetWithText(FilledButton, 'Lưu'));
     await pumpUntil(t, find.text('Ao thử tự động'), seconds: 10);
+    expect(read<PondModel>(t).ponds.single.species, 'tom-the');
     await tap(t, find.text('Ao thử tự động'));
     await tap(t, find.text('Ghi thức ăn'));
     await t.enterText(find.widgetWithText(TextFormField, 'Lượng thức ăn'), '2,5');

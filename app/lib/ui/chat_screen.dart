@@ -13,9 +13,9 @@ import 'permissions.dart';
 import 'widgets.dart';
 
 /// Mở màn nhắn chuyên gia; chưa đăng nhập thì mời đăng nhập trước.
-Future<void> openExpertChat(BuildContext context) async {
+Future<void> openExpertChat(BuildContext context, {BuildContext? pageContext, VoidCallback? beforeOpen}) async {
   final auth = context.read<AuthModel>();
-  final nav = Navigator.of(context);
+  final source = pageContext ?? context;
   if (!auth.loggedIn) {
     final ok = await confirmPermission(
       context,
@@ -24,10 +24,13 @@ Future<void> openExpertChat(BuildContext context) async {
           'Tin nhắn được lưu trong tài khoản để bạn xem lại trên máy khác.',
       confirmLabel: 'Đăng nhập',
     );
-    if (!ok) return;
-    await nav.push(MaterialPageRoute<void>(builder: (_) => const AuthScreen()));
+    if (!ok || !context.mounted) return;
+    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const AuthScreen()));
     if (!auth.loggedIn) return;
   }
+  if (!context.mounted || !source.mounted) return;
+  final nav = Navigator.of(source);
+  beforeOpen?.call();
   await nav.push(MaterialPageRoute<void>(builder: (_) => const ExpertChatScreen()));
 }
 
@@ -320,7 +323,7 @@ class _ExpertChatScreenState extends State<ExpertChatScreen> {
   Future<void> _handle(ApiException e, {bool quiet = false}) async {
     if (e.expired) {
       await context.read<AuthModel>().expire();
-      if (mounted) Navigator.of(context).maybePop();
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).maybePop();
       return;
     }
     if (!quiet && mounted) setState(() => _error = e.message);

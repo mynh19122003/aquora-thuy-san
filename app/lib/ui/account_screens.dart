@@ -437,7 +437,8 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
   }
 
   Future<void> _login() async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const AuthScreen()));
+    final ok = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(MaterialPageRoute(builder: (_) => const AuthScreen()));
     if (ok == true && mounted) _load();
   }
 

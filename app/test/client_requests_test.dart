@@ -17,6 +17,7 @@ import 'package:aquora_app/ui/disease_screen.dart';
 import 'package:aquora_app/ui/expert.dart';
 import 'package:aquora_app/ui/library_screen.dart';
 import 'package:aquora_app/ui/media.dart';
+import 'package:aquora_app/ui/profile_screen.dart';
 import 'package:aquora_app/ui/shell.dart';
 import 'package:aquora_app/ui/water_screen.dart';
 import 'package:aquora_app/ui/home_screen.dart';
@@ -178,6 +179,35 @@ void main() {
     await tester.tap(find.byKey(fab));
     await tester.pumpAndSettle();
     expect(find.byType(AiChatScreen), findsOneWidget);
+    expect(_nav('Chẩn đoán').hitTestable(), findsOneWidget);
+    expect(find.byKey(fab), findsNothing);
+
+    await tester.tap(_nav('Tài khoản'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.byType(AiChatScreen), findsNothing);
+    await tester.tap(find.text('Đăng nhập / Đăng ký'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(_nav('Chẩn đoán').hitTestable(), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+
+    await tester.tap(_nav('Chẩn đoán'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiChatScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AiChatScreen), findsNothing);
+    expect(find.byKey(fab), findsOneWidget);
+
+    await tester.tap(find.byKey(fab));
+    await tester.pumpAndSettle();
+    await tester.tap(_nav('Chẩn đoán'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiChatScreen), findsNothing);
+    expect(find.byKey(fab), findsOneWidget);
   });
 
   testWidgets('hỏi tiếp từ kết quả chẩn đoán truyền loài, bệnh và độ tin cậy', (tester) async {
@@ -192,9 +222,9 @@ void main() {
   });
 
   group('ẩn cửa hàng khi chưa đăng ký kinh doanh', () {
-    testWidgets('mặc định: 4 tab, không có Cửa hàng, Giỏ hàng; có Ảnh của tôi, Chuyên gia', (tester) async {
+    testWidgets('mặc định: 5 tab, không có Cửa hàng, Giỏ hàng; có Ảnh của tôi, Chuyên gia', (tester) async {
       await _pump(tester, const AppShell());
-      expect(tester.widget<HNavigationBar>(find.byType(HNavigationBar)).destinations, hasLength(4));
+      expect(tester.widget<HNavigationBar>(find.byType(HNavigationBar)).destinations, hasLength(5));
       expect(_nav('Cửa hàng'), findsNothing);
       expect(find.text('Giỏ hàng'), findsNothing);
       expect(find.text('Sản phẩm thường dùng'), findsNothing);
@@ -205,9 +235,9 @@ void main() {
       expect(find.text('Chuyên gia'), findsOneWidget);
     });
 
-    testWidgets('máy chủ bật lại thì hiện đủ 5 tab và giỏ hàng', (tester) async {
+    testWidgets('máy chủ bật lại thì hiện đủ 6 tab và giỏ hàng', (tester) async {
       await _pump(tester, const AppShell(), shop: true);
-      expect(tester.widget<HNavigationBar>(find.byType(HNavigationBar)).destinations, hasLength(5));
+      expect(tester.widget<HNavigationBar>(find.byType(HNavigationBar)).destinations, hasLength(6));
       expect(_nav('Cửa hàng'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Giỏ hàng'), 240,
           scrollable: find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first);

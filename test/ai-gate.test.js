@@ -78,7 +78,7 @@ test("lời nhắc ưu tiên bệnh đúng loài, sau đó là ứng viên cùng
 test("lời nhắc Cua biển và cả hai enum chỉ dùng các bệnh trong nhóm Cua", () => {
   const req = requestOf({ species: "cua-bien", diseases });
   const crabDiseases = diseases.filter((d) => d.species.includes("cua-bien"));
-  assert.equal(crabDiseases.length, 5);
+  assert.equal(crabDiseases.length, 12);
   const ids = crabDiseases.map((d) => d.id);
   assert.deepEqual([...req.system.matchAll(/^- id: (\S+) \|/gm)].map(([, id]) => id), ids);
   assert.deepEqual(req.schema.properties.disease_id.enum, [...ids, "healthy", "unknown"]);
@@ -97,6 +97,16 @@ test("không rõ loài thì gửi cả thư viện, nhóm đã biết nhưng tr�
   const req = requestOf({ species: "cua-bien", diseases: diseases.filter((d) => !d.species.includes("cua-bien")) });
   assert.deepEqual(req.schema.properties.disease_id.enum, ["healthy", "unknown"]);
   assert.doesNotMatch(req.system, /^- id: /m);
+});
+
+test("lời nhắc Hàu có bệnh của Hàu và ứng viên cùng nhóm hai mảnh vỏ", () => {
+  const req = requestOf({ species: "hau" });
+  const ids = req.schema.properties.disease_id.enum;
+  assert.equal(ids[0], "hau-chet-hang-loat-perkinsus");
+  assert.ok(ids.includes("sung-voi-tu-hai"));
+  assert.ok(!ids.includes("ba-dau-lo-loet-ba-ba"));
+  assert.match(req.text, /Loài nuôi người dùng chọn: Hàu/);
+  assert.match(req.system, /nhuyễn thể hai mảnh vỏ.*bò sát/);
 });
 
 test("chẩn đoán demo vẫn nhận từ khoá cũ và trả unknown cho Cua biển", () => {

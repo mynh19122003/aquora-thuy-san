@@ -47,7 +47,9 @@ class _CartScreenState extends State<CartScreen> {
       if (!mounted) return;
       cart.clear();
       _note.clear();
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderDoneScreen(order)));
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderDoneScreen(order)));
+      }
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } finally {

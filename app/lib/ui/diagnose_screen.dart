@@ -174,10 +174,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
                   TextFormField(
                     controller: _speciesOther,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên đối tượng nuôi',
-                      hintText: 'Ví dụ: lươn, ba ba, cá lóc…',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Tên đối tượng nuôi'),
                   ),
                 ],
                 const SizedBox(height: 16),
