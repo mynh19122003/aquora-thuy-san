@@ -72,7 +72,6 @@ test("lời nhắc ưu tiên bệnh đúng loài, sau đó là ứng viên cùng
   assert.ok(main >= 0 && main < secondary);
   assert.ok(secondary < req.system.indexOf(`- id: ${sibling.id} |`));
   assert.ok(!req.system.includes(`- id: ${other.id} |`));
-  assert.deepEqual(req.schema.properties.disease_id.enum, [selected.id, sibling.id, "healthy", "unknown"]);
 });
 
 test("lời nhắc Cua biển ưu tiên bệnh của loài và mở rộng ứng viên trong nhóm Cua, ghẹ", () => {
@@ -83,8 +82,6 @@ test("lời nhắc Cua biển ưu tiên bệnh của loài và mở rộng ứng
   assert.ok(related.some((d) => d.id === "benh-sua-hematodinium-ghe-xanh"));
   const ids = [...own, ...related].map((d) => d.id);
   assert.deepEqual([...req.system.matchAll(/^- id: (\S+) \|/gm)].map(([, id]) => id), ids);
-  assert.deepEqual(req.schema.properties.disease_id.enum, [...ids, "healthy", "unknown"]);
-  assert.deepEqual(req.schema.properties.differentials.items.properties.disease_id.enum, ids);
   const disease = own.find((d) => d.causes.length >= 3);
   assert.ok(req.system.includes(`Nhóm tác nhân: ${disease.group} | Mức độ nguy hiểm: ${disease.severity}`));
   assert.ok(req.system.includes(`Nguyên nhân chính: ${disease.causes.slice(0, 2).join("; ")}\n`));
@@ -98,13 +95,12 @@ test("không rõ loài thì gửi cả thư viện, nhóm đã biết nhưng tr�
   assert.deepEqual(diseasesForPrompt(diseases, "loai-chua-co"), diseases);
   const req = requestOf({ species: "cua-bien", diseases: diseases.filter((d) =>
     !d.species.some((id) => ["cua-bien", "cua-dong", "ghe-xanh"].includes(id))) });
-  assert.deepEqual(req.schema.properties.disease_id.enum, ["healthy", "unknown"]);
   assert.doesNotMatch(req.system, /^- id: /m);
 });
 
 test("lời nhắc Hàu có bệnh của Hàu và ứng viên cùng nhóm Nhuyễn thể", () => {
   const req = requestOf({ species: "hau" });
-  const ids = req.schema.properties.disease_id.enum;
+  const ids = [...req.system.matchAll(/^- id: (\S+) \|/gm)].map(([, id]) => id);
   assert.equal(ids[0], "hau-chet-hang-loat-perkinsus");
   assert.ok(ids.includes("sung-voi-tu-hai"));
   assert.ok(ids.includes("benh-viem-hach-than-kinh-virus-avg-bao-ngu"));
@@ -113,6 +109,17 @@ test("lời nhắc Hàu có bệnh của Hàu và ứng viên cùng nhóm Nhuy�
   assert.match(req.system, /nhuyễn thể.*bò sát/);
   assert.match(requestOf({ species: "bao-ngu" }).text, /Loài nuôi người dùng chọn: Bào ngư/);
   assert.match(requestOf({ species: "ca-hoi-van" }).text, /Nhóm loài nuôi: Cá nước lạnh/);
+});
+
+test("schema chẩn đoán không chứa enum mã bệnh dù lời nhắc gửi cả thư viện", () => {
+  const req = requestOf({ diseases });
+  const { disease_id, differentials } = req.schema.properties;
+  for (const field of [disease_id, differentials.items.properties.disease_id]) {
+    assert.equal(field.type, "string");
+    assert.match(field.description, /mã bệnh trong danh mục ứng viên/);
+    assert.equal(Object.hasOwn(field, "enum"), false);
+  }
+  assert.equal([...req.system.matchAll(/^- id: /gm)].length, diseases.length);
 });
 
 test("chẩn đoán demo vẫn nhận từ khoá cũ và trả unknown cho Cua biển", () => {

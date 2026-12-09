@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
-import { diseases as baseDiseases, products, GROUPS, SPECIES } from "./catalog.js";
+import { diseases as baseDiseases, products, productById, GROUPS, SPECIES } from "./catalog.js";
 import { aiGate } from "./ai-gate.js";
 
 const MODEL = "claude-opus-5-5";
@@ -85,7 +85,7 @@ Nhiệm vụ:
 7. Vùng nuôi (nếu có) chỉ để tham khảo mùa vụ, khí hậu, dịch bệnh thường gặp ở địa phương; không thay cho dấu hiệu quan sát được.`;
 }
 
-const schemaOf = (diseases) => ({
+const DIAGNOSIS_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -102,7 +102,7 @@ const schemaOf = (diseases) => ({
   ],
   properties: {
     species: { type: "string", description: "Loài nuôi nhận diện được, ví dụ 'Tôm thẻ chân trắng'" },
-    disease_id: { type: "string", enum: [...diseases.map((d) => d.id), "healthy", "unknown"] },
+    disease_id: { type: "string", description: "mã bệnh trong danh mục ứng viên, hoặc healthy/unknown" },
     confidence: { type: "integer", description: "Độ tin cậy 0–100" },
     summary: { type: "string", description: "Nhận định ngắn 2–3 câu" },
     observed_signs: { type: "array", items: { type: "string" } },
@@ -113,7 +113,7 @@ const schemaOf = (diseases) => ({
         additionalProperties: false,
         required: ["disease_id", "probability"],
         properties: {
-          disease_id: { type: "string", ...(diseases.length ? { enum: diseases.map((d) => d.id) } : {}) },
+          disease_id: { type: "string", description: "mã bệnh trong danh mục ứng viên" },
           probability: { type: "integer" },
         },
       },
@@ -123,7 +123,7 @@ const schemaOf = (diseases) => ({
     immediate_actions: { type: "array", items: { type: "string" }, description: "2–4 việc cần làm ngay" },
     photo_tips: { type: "string", description: "Gợi ý chụp ảnh tốt hơn nếu ảnh chưa đủ rõ, để trống nếu không cần" },
   },
-});
+};
 
 // Chọn nhà cung cấp AI: AI_PROVIDER=gemini | claude. Bỏ trống thì tự chọn theo khoá có trong .env.
 export function aiProvider() {
@@ -144,8 +144,19 @@ export function aiConfigured() {
 /** Mọi lần gọi AI đi qua cổng giới hạn (ai-gate.js) để giữ trong hạn mức Gemini miễn phí. */
 const callAi = (kind, req) => aiGate.run(kind, () => (aiProvider() === "gemini" ? askGemini(req) : askClaude(req)));
 
-export function diagnose(input) {
-  return callAi("diagnose", requestOf(input));
+export async function diagnose(input) {
+  const { diseaseIds, ...request } = requestOf(input);
+  const result = await callAi("diagnose", request);
+  const candidateIds = new Set(diseaseIds);
+  if (!candidateIds.has(result.disease_id) && result.disease_id !== "healthy" && result.disease_id !== "unknown") {
+    result.disease_id = "unknown";
+    // Theo lời nhắc, dưới 60 là mức tin cậy thấp.
+    result.confidence = Number.isInteger(result.confidence) ? Math.max(0, Math.min(59, result.confidence)) : 0;
+  }
+  result.differentials = Array.isArray(result.differentials)
+    ? result.differentials.filter((item) => candidateIds.has(item?.disease_id))
+    : [];
+  return result;
 }
 
 /**
@@ -187,7 +198,8 @@ export function requestOf(input) {
   const base = systemPromptOf(diseases, input.species);
   return {
     system: input.notesText ? `${base}\n\n${input.notesText}` : base,
-    schema: schemaOf(diseases),
+    schema: DIAGNOSIS_SCHEMA,
+    diseaseIds: diseases.map((d) => d.id),
     images: input.images || (input.image ? [input.image] : []),
     text: userText({ ...input, images: input.images || (input.image ? [input.image] : []) }),
   };
@@ -224,13 +236,13 @@ const WATER_SCHEMA = {
       items: { type: "object", additionalProperties: false, required: ["param", "value"], properties: { param: { type: "string" }, value: { type: "string" } } },
     },
     actions: { type: "array", items: { type: "string" }, description: "2–4 việc cần làm" },
-    product_ids: { type: "array", items: { type: "string", enum: products.map((p) => p.id) } },
+    product_ids: { type: "array", items: { type: "string", description: "mã sản phẩm trong danh sách được cung cấp" } },
   },
 };
 
 const productListText = products.map((p) => `- ${p.id}: ${p.name} (${p.category})`).join("\n");
 
-export function diagnoseWater({ image, species, params, region }) {
+export async function diagnoseWater({ image, species, params, region }) {
   const text = [
     `Loài nuôi: ${SPECIES[species] || "Không rõ"}`,
     region ? `Vùng nuôi: ${region}` : null,
@@ -239,7 +251,11 @@ export function diagnoseWater({ image, species, params, region }) {
   ]
     .filter(Boolean)
     .join("\n");
-  return callAi("water", { system: WATER_PROMPT, schema: WATER_SCHEMA, image, text });
+  const result = await callAi("water", { system: WATER_PROMPT, schema: WATER_SCHEMA, image, text });
+  result.product_ids = Array.isArray(result.product_ids)
+    ? result.product_ids.filter((id) => typeof id === "string" && Object.hasOwn(productById, id))
+    : [];
+  return result;
 }
 
 /**
