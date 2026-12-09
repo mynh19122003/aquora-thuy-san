@@ -7,6 +7,7 @@ import { GALLERIES, getLibrary, saveDisease, saveGallery, saveMedia, SEVERITIES 
 import { store } from "../store.js";
 import { getNutrition, saveFeeding, saveGuide } from "../nutrition.js";
 import { createNote, listNotes, updateNote } from "../knowledge.js";
+import { listChatExperiences, saveChatExperience } from "../chat-experiences.js";
 import { requireAdmin } from "../http/auth.js";
 import { upload } from "../http/common.js";
 
@@ -76,6 +77,21 @@ router.patch("/api/admin/knowledge/:id", requireAdmin, async (req, res) => {
   const { error, notFound } = await updateNote(req.params.id, req.body);
   if (notFound) return res.status(404).json({ error });
   error ? res.status(400).json({ error }) : res.json({ ok: true });
+});
+
+// Kinh nghiệm hỏi đáp: quản trị viên có thể lưu nháp, duyệt, sửa hoặc ẩn.
+router.get("/api/admin/chat-experiences", requireAdmin, async (_req, res) => res.json(await listChatExperiences()));
+
+router.post("/api/admin/chat-experiences", requireAdmin, async (req, res) => {
+  const result = await saveChatExperience(null, req.body, req.admin);
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  res.status(201).json(result);
+});
+
+router.patch("/api/admin/chat-experiences/:id", requireAdmin, async (req, res) => {
+  const result = await saveChatExperience(req.params.id, req.body, req.admin);
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  res.json(result);
 });
 
 export default router;

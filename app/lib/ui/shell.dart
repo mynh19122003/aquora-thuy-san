@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'chat_screen.dart';
 import 'diagnose_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
@@ -58,11 +59,13 @@ class AppShell extends StatelessWidget {
 
     Widget icon(int i, {bool selected = false}) => Icon(selected ? _dests[i].selectedIcon : _dests[i].icon);
 
+    final chat = catalog.catalog != null && index != NavModel.diagnose ? const AiChatButton() : null;
     return LayoutBuilder(builder: (context, constraints) {
       // Thanh bên cần đủ chiều cao cho 5 mục: điện thoại nằm ngang (cao ~390px) rộng đủ nhưng không đủ cao,
       // nên vẫn dùng thanh điều hướng dưới.
       if (constraints.maxWidth >= Breakpoints.wide && constraints.maxHeight >= Breakpoints.railMinHeight) {
         return Scaffold(
+          floatingActionButton: chat,
           body: Row(children: [
             NavigationRail(
               selectedIndex: index,
@@ -94,6 +97,7 @@ class AppShell extends StatelessWidget {
       }
       return Scaffold(
         body: body,
+        floatingActionButton: chat,
         bottomNavigationBar: HNavigationBar(
           selectedIndex: index,
           onSelect: nav.go,

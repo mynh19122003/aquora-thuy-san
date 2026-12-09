@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'cart_screen.dart';
+import 'chat_screen.dart';
 import 'disease_screen.dart';
 import 'expert.dart';
 import 'share.dart';
@@ -95,6 +96,15 @@ class DiagnosisResultScreen extends StatelessWidget {
                 if (unknown && r.summary.isEmpty)
                   const Text('Thử chụp rõ hơn hoặc liên hệ kỹ thuật viên để được hỗ trợ.', style: AppType.body),
               ]),
+            ),
+            OutlinedButton.icon(
+              key: const Key('diagnosis-ai-chat'),
+              icon: const Icon(Icons.chat_bubble_outline),
+              onPressed: () => openAiChat(
+                context,
+                diagnosis: (species: r.species, disease: title, confidence: r.confidence),
+              ),
+              label: const Text('Hỏi tiếp AI về ca này'),
             ),
             if (unknown)
               SectionCard(

@@ -125,6 +125,21 @@
     <div id="overview" hidden></div>
    </main>
   </div>
+  <dialog id="chat-experience-dialog" aria-labelledby="chat-experience-title" style="border:0;border-radius:16px;padding:20px;max-width:720px;width:94vw">
+    <form id="chat-experience-form" style="display:grid;gap:10px">
+      <h2 id="chat-experience-title">Kinh nghiệm hỏi đáp</h2>
+      <label class="small">Câu hỏi mẫu<textarea name="question" rows="3" maxlength="1000" required></textarea></label>
+      <label class="small">Câu trả lời chuẩn<textarea name="answer" rows="5" maxlength="2000" required></textarea></label>
+      <label class="small">Loài nuôi<select name="species" required></select></label>
+      <label class="small">Thẻ bệnh (cách nhau bằng dấu phẩy)<input name="tags" maxlength="650"></label>
+      <p class="small muted">Bỏ tên, số điện thoại và các chi tiết nhận dạng khỏi câu hỏi và câu trả lời trước khi duyệt.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+        <button class="btn" type="button" id="chat-experience-cancel">Huỷ</button>
+        <button class="btn" type="submit" value="draft">Lưu nháp</button>
+        <button class="btn" type="submit" value="approved">Duyệt và lưu</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="gddlg" style="border:0;border-radius:16px;padding:20px;max-width:720px;width:94vw">
     <form id="gdform" style="display:grid;gap:10px">
       <strong id="gdtitle">Bài cẩm nang</strong>

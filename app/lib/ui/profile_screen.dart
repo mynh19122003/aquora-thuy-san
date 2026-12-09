@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config.dart';
+import '../data/api_client.dart';
 import '../state/app_state.dart';
 import '../state/case_updates.dart';
 import '../theme.dart';
@@ -86,6 +87,21 @@ class ProfileScreen extends StatelessWidget {
           child: auth.loggedIn
               ? Column(children: [
                   const _SyncRow(),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text('Trí nhớ cá nhân của AI'),
+                    subtitle: const Text('Dùng ao, ca chẩn đoán và các lượt chat gần đây khi trả lời'),
+                    value: auth.user!.chatMemory,
+                    onChanged: auth.savingChatMemory || auth.user!.mustChangePassword
+                        ? null
+                        : (value) async {
+                            try {
+                              await auth.setChatMemory(value);
+                            } on ApiException catch (e) {
+                              if (context.mounted) showSnack(context, e.message);
+                            }
+                          },
+                  ),
                   const Divider(),
                   _NavRow(
                     icon: Icons.photo_library_outlined,

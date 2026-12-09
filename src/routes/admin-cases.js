@@ -291,8 +291,9 @@ router.get("/api/admin/users", requireAdmin, async (req, res) => {
 // ---------- Câu hỏi trò chuyện AI (để chuyên gia xem AI trả lời gì) ----------
 router.get("/api/admin/ai-chats", requireAdmin, async (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 1000);
-  const [rows, total] = await Promise.all([store.find("ai-chats", {}, { limit }), store.count("ai-chats", {})]);
-  res.set("X-Total-Count", String(total)).json(rows);
+  const filter = req.query.vote === "down" ? { feedbackVote: "down" } : {};
+  const [rows, total] = await Promise.all([store.find("ai-chats", filter, { limit }), store.count("ai-chats", filter)]);
+  res.set("X-Total-Count", String(total)).json(rows.map(({ feedbackTokenHash, ...chat }) => chat));
 });
 
 router.get("/api/admin/ai-accuracy", requireAdmin, async (_req, res) =>

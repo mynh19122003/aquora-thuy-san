@@ -175,21 +175,48 @@ class ApiClient {
 
   /// Trò chuyện với AI. [history]: vài lượt gần nhất để AI hiểu mạch (máy chủ không lưu phiên).
   Future<NutritionAnswer> chatAi(
-          {required String message, List<ChatMessage> history = const [], String species = '', String region = ''}) =>
+          {required String message,
+          List<ChatMessage> history = const [],
+          String species = '',
+          String region = '',
+          ChatCaseContext? diagnosis}) =>
       _guard(() async {
         final res = await _http
             .post(_uri('/api/chat/ai'),
                 headers: {'content-type': 'application/json', ...authHeaders},
                 body: jsonEncode({
                   'message': message,
+                  'consent': true,
                   'species': species,
                   'region': region,
+                  if (diagnosis != null)
+                    'diagnosis': {
+                      'species': diagnosis.species,
+                      'disease': diagnosis.disease,
+                      'confidence': diagnosis.confidence,
+                    },
                   'history': [
                     for (final m in history) {'role': m.mine ? 'user' : 'ai', 'text': m.text}
                   ],
                 }))
             .timeout(const Duration(seconds: 90));
+        if (res.statusCode == 401) throw sessionExpired;
         return NutritionAnswer.fromJson(_decode(res));
+      });
+
+  Future<void> rateChat(
+    ChatMessage reply, {
+    required String vote,
+    String? reason,
+    String? note,
+  }) =>
+      _guard(() async {
+        _decode(await _postJson('/api/chat/ai/${reply.id}/feedback', {
+          'vote': vote,
+          if (reason != null) 'reason': reason,
+          if (note != null) 'note': note,
+          if (reply.feedbackToken.isNotEmpty) 'feedbackToken': reply.feedbackToken,
+        }));
       });
 
   /// Tin nhắn với chuyên gia (cần đăng nhập). Đọc xong thì máy chủ đánh dấu đã xem.
@@ -247,6 +274,12 @@ class ApiClient {
   /// Đổi mật khẩu (cần mật khẩu hiện tại). Máy chủ đăng xuất các máy khác và trả phiên mới.
   Future<({String token, AppUser user})> changePassword({required String current, required String password}) => _guard(
       () async => _session(_decode(await _postJson('/api/me/password', {'current': current, 'password': password}))));
+
+  Future<AppUser> setChatMemory(bool enabled) => _guard(() async {
+        final res = await _postJson('/api/me/chat-memory', {'enabled': enabled});
+        if (res.statusCode == 401) throw sessionExpired;
+        return AppUser.fromJson((_decode(res)['user'] as Map).cast<String, dynamic>());
+      });
 
   /// Đồng bộ ao, nhật ký cho ăn, lịch sử: gửi toàn bộ dữ liệu trên máy, nhận bản đã gộp với máy chủ.
   Future<Map<String, dynamic>> sync(Map<String, dynamic> data) => _guard(() async {

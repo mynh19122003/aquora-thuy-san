@@ -80,6 +80,14 @@ router.post("/api/auth/logout", async (req, res) => {
 
 router.get("/api/me", requireUser, (req, res) => res.json({ user: req.user }));
 
+router.post("/api/me/chat-memory", requireUser, async (req, res) => {
+  const enabled = req.body?.enabled;
+  if (typeof enabled !== "boolean") return res.status(400).json({ error: "Cài đặt trí nhớ không hợp lệ." });
+  const found = await store.update("users", req.user.id, (u) => { u.chatMemory = enabled; });
+  if (!found) return res.status(401).json({ error: "Vui lòng đăng nhập." });
+  res.json({ user: { ...req.user, chatMemory: enabled } });
+});
+
 /** Tự đổi mật khẩu (cần mật khẩu hiện tại; sai nhiều lần bị khoá như đăng nhập). Các máy khác bị đăng xuất. */
 router.post("/api/me/password", requireUser, async (req, res) => {
   const r = await changePassword(req.user.id, req.body?.current, req.body?.password);

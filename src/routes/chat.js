@@ -1,4 +1,5 @@
 // Trò chuyện: với AI (không cần đăng nhập) và nhắn tin với chuyên gia (cần đăng nhập, chuyên gia trả lời ở trang quản trị).
+import { createHash, randomBytes } from "node:crypto";
 import { createRouter } from "../http/router.js";
 import { SPECIES } from "../catalog.js";
 import { aiConfigured, askChat } from "../ai.js";
@@ -6,6 +7,8 @@ import { userFromRequest } from "../accounts.js";
 import { store } from "../store.js";
 import { getNutrition, nutritionContext } from "../nutrition.js";
 import { getLibrary } from "../library.js";
+import { relatedChatExperiences } from "../chat-experiences.js";
+import { chatRedactor } from "../chat-privacy.js";
 import { aiInfo, newId, clip } from "../http/common.js";
 import { requireAdmin, requireUser } from "../http/auth.js";
 import { createLimiter, LIMITS, tooMany } from "../http/rate-limit.js";
@@ -13,10 +16,11 @@ import { createLimiter, LIMITS, tooMany } from "../http/rate-limit.js";
 const router = createRouter();
 
 // ---------- Trò chuyện với AI ----------
-// App giữ cuộc trò chuyện và gửi kèm vài lượt gần nhất; máy chủ chỉ lưu từng câu hỏi – trả lời để chuyên gia xem lại
-// và để người dùng báo cáo nội dung AI.
+// Khách gửi kèm các tin trong màn chat. Khi bật trí nhớ, tài khoản dùng lịch sử từ máy chủ.
 const MAX_HISTORY = 8;
 const aiLimiter = createLimiter(LIMITS.chatAi);
+const feedbackReasons = new Set(["incorrect", "unclear", "not_applicable"]);
+const hashToken = (token) => createHash("sha256").update(token).digest("hex");
 
 /** Thư viện bệnh (rút gọn) + khẩu phần + cẩm nang của loài, làm dữ liệu tham khảo cho AI. */
 export async function chatContext(species) {
@@ -42,30 +46,167 @@ const cleanHistory = (v) =>
     .filter((m) => m.text)
     .slice(-MAX_HISTORY);
 
+export async function personalChatContext(user) {
+  if (!user?.id || user.mustChangePassword || user.chatMemory === false) return null;
+  const userId = user.id;
+  const [record, cases, chats] = await Promise.all([
+    store.get("user-data", userId),
+    store.find("leads", { userId, type: "chan-doan" }, { limit: 5 }),
+    store.find("ai-chats", { userId, consentVersion: 1 }, { limit: 5 }),
+  ]);
+  const date = (value) => /^\d{4}-\d{2}-\d{2}/.exec(value || "")?.[0] || "không rõ";
+  const percent = (confidence) => Number.isFinite(confidence) ? `${confidence}%` : "không rõ";
+  const activePonds = (record?.data?.ponds || []).filter((p) => !p.deleted && !p.harvestedAt);
+  const species = activePonds.find((p) => typeof p.species === "string" && Object.hasOwn(SPECIES, p.species))?.species;
+  const ponds = activePonds.slice(0, 10).map((p) => [
+      SPECIES[p.species] || "Loài chưa xác định",
+      `ngày thả ${date(p.stockedAt)}`,
+      Number.isFinite(p.density) && p.density > 0 ? `mật độ ${p.density} con/m²` : "chưa có mật độ",
+      Number.isFinite(p.stocked) ? `số con thả ${p.stocked}` : "",
+    ].filter(Boolean).join(", "));
+  const diagnoses = cases.map((c) => {
+    const result = c.diagnosis || {};
+    const disease = result.name || ({
+      healthy: "Chưa thấy dấu hiệu bệnh", unknown: "Chưa xác định được bệnh",
+    })[result.disease_id] || result.disease_id;
+    const lab = [clip(c.lab?.labelName, 150), clip(c.lab?.method, 60)].filter(Boolean);
+    return `${date(c.createdAt)} · ${clip(disease, 150) || "chưa rõ"} · độ tin cậy ${percent(result.confidence)}` +
+      (lab.length ? ` · Xét nghiệm: ${lab.join(", ")}` : "");
+  });
+  return {
+    species,
+    summary: [
+      ponds.length ? `Ao đang nuôi:\n${ponds.join("\n")}` : "",
+      diagnoses.length ? `Ca chẩn đoán gần đây:\n${diagnoses.join("\n")}` : "",
+    ].filter(Boolean).join("\n\n").slice(0, 3200),
+    history: chats.reverse().flatMap((c) => [
+      { role: "user", text: clip(c.message, 400) },
+      { role: "ai", text: clip(c.answer, 500) },
+    ]).filter((m) => m.text),
+  };
+}
+
 router.post("/api/chat/ai", async (req, res) => {
-  const message = String(req.body?.message || "").replace(/\s+/g, " ").trim().slice(0, 1000);
-  const species = SPECIES[req.body?.species] ? req.body.species : "";
+  const legacy = !Object.hasOwn(req.body ?? {}, "consent");
+  const message = legacy
+    ? String(req.body?.message || "").replace(/\s+/g, " ").trim().slice(0, 1000)
+    : clip(req.body?.message, 1000).replace(/\s+/g, " ");
+  const speciesOf = (id) => {
+    if (typeof id !== "string") return "";
+    if (Object.hasOwn(SPECIES, id)) return id;
+    const label = id.normalize("NFC").trim().toLowerCase();
+    return Object.keys(SPECIES).find((key) => SPECIES[key].toLowerCase() === label) || "";
+  };
   const region = clip(req.body?.region, 100);
   if (message.length < 2) return res.status(400).json({ error: "Tin nhắn quá ngắn." });
   if (!aiConfigured()) return res.status(503).json({ error: "AI chưa được bật trên máy chủ. Vui lòng nhắn chuyên gia." });
+  if (!legacy && req.body.consent !== true) {
+    return res.status(403).json({ error: "Cần đồng ý lưu cuộc trò chuyện trước khi gửi." });
+  }
   const wait = aiLimiter.hit(req.ip || "");
   if (wait) return res.set("Retry-After", String(wait)).status(429).json({ error: tooMany(wait) });
   try {
-    const r = await askChat({ history: cleanHistory(req.body?.history), message, species, region, context: await chatContext(species) });
+    // APK cũ gửi lịch sử trong phiên và cần mã câu trả lời để báo cáo nội dung AI.
+    if (legacy) {
+      const species = Object.hasOwn(SPECIES, req.body.species) ? req.body.species : "";
+      const r = await askChat({
+        history: cleanHistory(req.body.history), message, species, region, context: await chatContext(species),
+      });
+      const answer = {
+        answer: String(r.answer || "").slice(0, 3000),
+        tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => String(t).slice(0, 300)).slice(0, 4),
+        askExpert: Boolean(r.ask_expert),
+      };
+      const user = await userFromRequest(req);
+      const id = newId();
+      await store.add("ai-chats", {
+        id, createdAt: new Date().toISOString(), species, region, message, ...answer,
+        userId: user?.id || null, ai: aiInfo(r, "chat"),
+      });
+      return res.json({ id, ...answer });
+    }
+
+    const species = speciesOf(req.body.species);
+    const diagnosis = req.body?.diagnosis;
+    const caseSpecies = speciesOf(diagnosis?.species);
+    const user = await userFromRequest(req);
+    if (req.get("authorization") && !user) {
+      return res.status(401).json({ error: "Phiên đăng nhập đã hết hạn." });
+    }
+    const redact = chatRedactor(user?.name);
+    const safeMessage = redact(message);
+    const safeRegion = redact(region);
+    const disease = clip(diagnosis?.disease, 160);
+    const confidence = diagnosis?.confidence;
+    const caseContext = disease && Number.isInteger(confidence) && confidence >= 0 && confidence <= 100
+      ? `Loài: ${SPECIES[caseSpecies] || clip(diagnosis.species, 80) || "không rõ"}; kết quả nghi ngờ: ${disease}; độ tin cậy: ${confidence}%`
+      : "";
+    const memory = await personalChatContext(user);
+    const chatSpecies = species || caseSpecies || memory?.species || "";
+    const [experiences, context] = await Promise.all([
+      relatedChatExperiences({ species: caseSpecies || chatSpecies, message: safeMessage, disease }),
+      chatContext(chatSpecies),
+    ]);
+    const r = await askChat({
+      history: (memory?.history ?? cleanHistory(req.body?.history)).map((m) => ({ ...m, text: redact(m.text) })),
+      personalContext: redact(memory?.summary),
+      message: safeMessage,
+      region: safeRegion,
+      species: chatSpecies,
+      caseContext: redact(caseContext),
+      experiences: redact(experiences),
+      context: redact(context),
+    });
     const answer = {
-      answer: String(r.answer || "").slice(0, 3000),
-      tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => String(t).slice(0, 300)).slice(0, 4),
+      answer: redact(r.answer).slice(0, 3000),
+      tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => redact(t).slice(0, 300)).slice(0, 4),
       askExpert: Boolean(r.ask_expert),
     };
-    const user = await userFromRequest(req);
     const id = newId();
-    await store.add("ai-chats", { id, createdAt: new Date().toISOString(), species, region, message, ...answer, userId: user?.id || null, ai: aiInfo(r, "chat") });
-    res.json({ id, ...answer });
+    const feedbackToken = user ? "" : randomBytes(24).toString("hex");
+    await store.add("ai-chats", {
+      id, createdAt: new Date().toISOString(), species: chatSpecies,
+      region: safeRegion, message: safeMessage, ...answer, consentVersion: 1,
+      userId: user?.id || null, ai: aiInfo(r, "chat"),
+      ...(feedbackToken ? { feedbackTokenHash: hashToken(feedbackToken) } : {}),
+    });
+    res.json({ id, ...answer, ...(feedbackToken ? { feedbackToken } : {}) });
   } catch (err) {
     if (err.busy) return res.status(503).json({ error: `${err.message} Bạn có thể nhắn chuyên gia.` });
     console.error("Trò chuyện AI lỗi:", err.message);
     res.status(502).json({ error: "AI đang bận, vui lòng thử lại sau ít phút hoặc nhắn chuyên gia." });
   }
+});
+
+router.post("/api/chat/ai/:id/feedback", async (req, res) => {
+  const { vote, reason, note, feedbackToken } = req.body || {};
+  if (!["up", "down"].includes(vote) || (vote === "down" && !feedbackReasons.has(reason))) {
+    return res.status(400).json({ error: "Chọn đánh giá và lý do phù hợp." });
+  }
+  const user = await userFromRequest(req);
+  const id = req.params.id;
+  const tokenHash = typeof feedbackToken === "string" && /^[a-f0-9]{48}$/.test(feedbackToken)
+    ? hashToken(feedbackToken) : null;
+  const ownsReply = (item) => item?.consentVersion === 1 && (item.userId
+    ? user?.id === item.userId
+    : tokenHash !== null && tokenHash === item.feedbackTokenHash);
+  if (!ownsReply(await store.get("ai-chats", id))) {
+    return res.status(404).json({ error: "Không tìm thấy câu trả lời của bạn." });
+  }
+  const feedback = {
+    at: new Date().toISOString(),
+    ...(vote === "down" ? { reason, note: clip(note, 500) } : {}),
+  };
+  let owns = false;
+  const found = await store.update("ai-chats", id, (item) => {
+    owns = ownsReply(item);
+    if (owns) {
+      item.feedbackVote = vote;
+      item.feedback = feedback;
+    }
+  });
+  if (!found || !owns) return res.status(404).json({ error: "Không tìm thấy câu trả lời của bạn." });
+  res.json({ ok: true });
 });
 
 // ---------- Nhắn tin với chuyên gia ----------

@@ -675,21 +675,120 @@ document.getElementById("users").addEventListener("click", (e) => {
 });
 
 // ---------- Trò chuyện AI: xem AI trả lời gì ----------
+let aiChatDownOnly = false;
+const experienceDialog = document.getElementById("chat-experience-dialog");
+const experienceForm = document.getElementById("chat-experience-form");
+const experienceStates = { draft: "Nháp", approved: "Đã duyệt", hidden: "Đã ẩn" };
+let experienceEdit = null;
+let experienceSaving = false;
+const chatFeedbackReasons = { incorrect: "Sai", unclear: "Chưa rõ", not_applicable: "Không áp dụng được" };
+
 async function renderAiChats() {
   const box = document.getElementById("aichats");
-  const [r, n] = await Promise.all([api("/api/admin/ai-chats"), nutri ? null : api("/api/admin/nutrition")]);
+  const [r, n, k] = await Promise.all([
+    api(`/api/admin/ai-chats${aiChatDownOnly ? "?vote=down" : ""}`),
+    nutri ? null : api("/api/admin/nutrition"),
+    api("/api/admin/chat-experiences"),
+  ]);
   if (n?.ok) nutri = await n.json();
   if (!r.ok) { box.innerHTML = '<p class="muted">Không tải được.</p>'; return; }
-  const rows = await r.json();
+  const [rows, experiences] = await Promise.all([r.json(), k.ok ? k.json() : []]);
+  if (tab !== "ai-chats") return;
+  const bySource = new Map(experiences.filter((x) => x.sourceChatId).map((x) => [x.sourceChatId, x]));
   const sp = (id) => esc((nutri?.species || {})[id] || id);
   const time = (s) => new Date(s).toLocaleString("vi-VN");
   box.innerHTML = `
   <p class="small muted" style="margin-top:12px">Câu người nuôi hỏi trong màn "Trò chuyện với AI" của app (mới nhất trước). Câu có dấu ⚑ là AI khuyên hỏi thêm chuyên gia. Câu hỏi riêng về dinh dưỡng xem ở tab Dinh dưỡng; câu bị báo cáo xem ở tab Báo cáo AI.</p>
-  <div class="table-wrap"><table class="param-table"><thead><tr><th>Thời gian</th><th>Người nuôi hỏi</th><th>AI trả lời</th></tr></thead><tbody>
+  <label><input type="checkbox" id="ai-chat-down-only" ${aiChatDownOnly ? "checked" : ""}> Chỉ hiện câu bị đánh giá chưa hữu ích</label>
+  <div class="table-wrap"><table class="param-table"><thead><tr><th>Thời gian</th><th>Người nuôi hỏi</th><th>AI trả lời</th><th>Đánh giá</th></tr></thead><tbody>
   ${rows.length ? rows.map((x) => `<tr><td class="small">${time(x.createdAt)}<br><span class="muted">${x.species ? sp(x.species) : "Không rõ loài"}${x.region ? ` · ${esc(x.region)}` : ""}${x.userId ? " · có tài khoản" : ""}</span></td>
     <td style="max-width:300px">${x.askExpert ? "⚑ " : ""}${esc(x.message)}</td>
-    <td class="small" style="max-width:440px">${esc(x.answer)}${x.tips && x.tips.length ? `<ul style="margin:4px 0 0 16px">${x.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.ai ? `<div class="muted">${esc(x.ai.model)} · ${esc(x.ai.promptVersion || "")}</div>` : ""}</td></tr>`).join("") : '<tr><td colspan="3" class="muted">Chưa có câu hỏi nào.</td></tr>'}</tbody></table></div>`;
+    <td class="small" style="max-width:440px">${esc(x.answer)}${x.tips && x.tips.length ? `<ul style="margin:4px 0 0 16px">${x.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.ai ? `<div class="muted">${esc(x.ai.model)} · ${esc(x.ai.promptVersion || "")}</div>` : ""}</td>
+    <td class="small">${x.feedbackVote === "up" ? "Hữu ích" : x.feedbackVote === "down"
+      ? `<strong>${esc(chatFeedbackReasons[x.feedback?.reason] || "Chưa hữu ích")}</strong>
+         <div>${esc(x.feedback?.note || "")}</div>` : "—"}
+       ${x.consentVersion === 1 ? `<div><button class="btn" type="button" data-review-chat="${esc(x.id)}">${bySource.has(x.id) ? "Sửa kinh nghiệm" : "Duyệt làm kinh nghiệm"}</button></div>` : ""}</td></tr>`).join("") : '<tr><td colspan="4" class="muted">Chưa có câu hỏi nào.</td></tr>'}</tbody></table></div>
+  <section class="card">
+    <h2>Kho kinh nghiệm hỏi đáp</h2>
+    ${k.ok ? `<button class="btn" type="button" id="chat-experience-add">Thêm kinh nghiệm</button>
+    <div class="table-wrap"><table class="param-table"><thead><tr><th>Loài</th><th>Câu hỏi mẫu</th><th>Câu trả lời chuẩn</th><th>Trạng thái</th></tr></thead><tbody>
+    ${experiences.length ? experiences.map((item) => `<tr>
+      <td>${sp(item.species)}</td><td>${esc(item.question)}<div class="small muted">${esc(item.tags.join(", "))}</div></td>
+      <td>${esc(item.answer)}</td><td>${esc(experienceStates[item.status])}
+        <div><button class="btn" type="button" data-edit-experience="${esc(item.id)}">Sửa</button>
+        ${item.status === "hidden" ? "" : `<button class="btn" type="button" data-hide-experience="${esc(item.id)}">Ẩn</button>`}</div>
+      </td></tr>`).join("") : '<tr><td colspan="4" class="muted">Chưa có kinh nghiệm.</td></tr>'}
+    </tbody></table></div>` : '<p class="muted">Không tải được kho kinh nghiệm.</p>'}
+  </section>`;
+  box.onclick = async (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.id === "chat-experience-add") openChatExperience();
+    if (button.dataset.reviewChat) {
+      const source = rows.find((x) => x.id === button.dataset.reviewChat);
+      openChatExperience(bySource.get(source.id), source);
+    }
+    if (button.dataset.editExperience) openChatExperience(experiences.find((x) => x.id === button.dataset.editExperience));
+    if (button.dataset.hideExperience) {
+      button.disabled = true;
+      try {
+        await writeChatExperience(button.dataset.hideExperience, { status: "hidden" });
+        await renderAiChats();
+      } catch (error) {
+        toast(error.message);
+        button.disabled = false;
+      }
+    }
+  };
+  box.querySelector("#ai-chat-down-only").onchange = (event) => {
+    aiChatDownOnly = event.target.checked;
+    renderAiChats();
+  };
 }
+
+function openChatExperience(item, source) {
+  experienceEdit = { id: item?.id, sourceChatId: source?.id };
+  const fields = experienceForm.elements;
+  fields.question.value = item?.question ?? source?.message ?? "";
+  fields.answer.value = item?.answer ?? [source?.answer, ...(source?.tips || [])].filter(Boolean).join("\n");
+  fields.species.innerHTML = '<option value="">Chọn loài nuôi</option>' +
+    Object.entries(nutri?.species || {}).map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("");
+  fields.species.value = item?.species ?? source?.species ?? "";
+  fields.tags.value = (item?.tags || []).join(", ");
+  experienceDialog.showModal();
+}
+
+document.getElementById("chat-experience-cancel").onclick = () => experienceDialog.close();
+
+async function writeChatExperience(id, body) {
+  const response = await api(`/api/admin/chat-experiences${id ? `/${encodeURIComponent(id)}` : ""}`, {
+    method: id ? "PATCH" : "POST",
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Không lưu được kinh nghiệm.");
+  }
+}
+
+experienceForm.onsubmit = async (event) => {
+  event.preventDefault();
+  if (experienceSaving) return;
+  const body = Object.fromEntries(new FormData(experienceForm));
+  body.tags = body.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+  body.status = event.submitter?.value || "draft";
+  body.sourceChatId = experienceEdit.sourceChatId;
+  experienceSaving = true;
+  try {
+    await writeChatExperience(experienceEdit.id, body);
+    experienceDialog.close();
+    await renderAiChats();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    experienceSaving = false;
+  }
+};
 
 async function renderNutrition() {
   const [r, q] = await Promise.all([api("/api/admin/nutrition"), api("/api/admin/nutrition/questions")]);

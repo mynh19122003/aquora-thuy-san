@@ -68,6 +68,7 @@ function cleanPond(p) {
     species: str(p.species, 40),
     stocked: Math.max(0, Math.round(num(p.stocked))),
     stockedAt: time(p.stockedAt) || updatedAt,
+    ...(num(p.density) > 0 ? { density: Math.min(num(p.density), 1e6) } : {}),
     initialWeight: Math.max(0, num(p.initialWeight)),
     survival: Math.max(0, Math.min(100, num(p.survival) || 100)),
     avgWeight: Math.max(0, num(p.avgWeight)),

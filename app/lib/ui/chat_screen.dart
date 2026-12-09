@@ -12,10 +12,6 @@ import 'ai_report.dart';
 import 'permissions.dart';
 import 'widgets.dart';
 
-/// Cuộc trò chuyện với AI chỉ giữ trong lúc app đang mở (không lưu xuống máy, không lưu trên máy chủ theo phiên).
-final List<ChatMessage> _aiSession = [];
-bool _aiConsent = false;
-
 /// Mở màn nhắn chuyên gia; chưa đăng nhập thì mời đăng nhập trước.
 Future<void> openExpertChat(BuildContext context) async {
   final auth = context.read<AuthModel>();
@@ -35,23 +31,65 @@ Future<void> openExpertChat(BuildContext context) async {
   await nav.push(MaterialPageRoute<void>(builder: (_) => const ExpertChatScreen()));
 }
 
-void openAiChat(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiChatScreen()));
+void openAiChat(BuildContext context, {ChatCaseContext? diagnosis}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AiChatScreen(diagnosis: diagnosis)));
+
+class AiChatButton extends StatelessWidget {
+  const AiChatButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 72,
+        child: FloatingActionButton(
+          key: const Key('floating-ai-chat'),
+          heroTag: null,
+          shape: const CircleBorder(),
+          onPressed: () => openAiChat(context),
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.chat_bubble_outline),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text('Hỏi AI')),
+              ),
+            ],
+          ),
+        ),
+      );
+}
 
 // ---------- Trò chuyện với AI ----------
 
-class AiChatScreen extends StatefulWidget {
-  const AiChatScreen({super.key});
+class AiChatScreen extends StatelessWidget {
+  const AiChatScreen({super.key, this.diagnosis});
+
+  final ChatCaseContext? diagnosis;
 
   @override
-  State<AiChatScreen> createState() => _AiChatScreenState();
+  Widget build(BuildContext context) {
+    final owner = context.select<AuthModel, String?>((auth) => auth.user?.id);
+    return _AiConversation(key: ValueKey(owner), diagnosis: diagnosis, owner: owner);
+  }
 }
 
-class _AiChatScreenState extends State<AiChatScreen> {
+class _AiConversation extends StatefulWidget {
+  const _AiConversation({super.key, this.diagnosis, required this.owner});
+
+  final ChatCaseContext? diagnosis;
+  final String? owner;
+
+  @override
+  State<_AiConversation> createState() => _AiChatScreenState();
+}
+
+class _AiChatScreenState extends State<_AiConversation> {
   final _text = TextEditingController();
   final _scroll = ScrollController();
   String? _species;
-  bool _sending = false;
+  final List<ChatMessage> _messages = [];
+  bool _sending = false, _askingConsent = false;
+  late bool _consent;
   String? _error;
 
   static const _samples = [
@@ -61,6 +99,35 @@ class _AiChatScreenState extends State<AiChatScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _consent = context.read<AuthModel>().chatConsent;
+    if (!_consent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (context.read<CatalogModel>().catalog?.aiEnabled ?? false)) _requestConsent();
+      });
+    }
+  }
+
+  Future<void> _requestConsent() async {
+    if (_askingConsent || _consent) return;
+    _askingConsent = true;
+    final auth = context.read<AuthModel>();
+    final agreed = await confirmPermission(
+      context,
+      title: 'Cho phép lưu cuộc trò chuyện?',
+      explanation: 'Cuộc trò chuyện được lưu để cải thiện câu trả lời. Chuyên gia có thể xem. '
+          'Nội dung cần thiết được gửi tới dịch vụ AI để trả lời. '
+          'Bạn có thể tắt trí nhớ cá nhân trong Tài khoản. Hãy bỏ thông tin liên hệ khỏi nội dung nhập.',
+      confirmLabel: 'Đồng ý',
+    );
+    _askingConsent = false;
+    if (!agreed || !mounted || auth.user?.id != widget.owner) return;
+    await auth.acceptChatConsent();
+    if (mounted) setState(() => _consent = true);
+  }
+
+  @override
   void dispose() {
     _text.dispose();
     _scroll.dispose();
@@ -68,35 +135,63 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   String _defaultSpecies() {
+    if (widget.diagnosis case final diagnosis?) {
+      final species = context.read<CatalogModel>().catalog?.species ?? const <String, String>{};
+      if (species.containsKey(diagnosis.species)) return diagnosis.species;
+      for (final item in species.entries) {
+        if (item.value.toLowerCase() == diagnosis.species.trim().toLowerCase()) return item.key;
+      }
+      return '';
+    }
+    if (!context.read<AuthModel>().canUseGuestPonds) return '';
     final ponds = context.read<PondModel>().ponds.where((p) => !p.harvested && p.species.isNotEmpty);
     return ponds.isEmpty ? '' : ponds.first.species;
   }
 
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _text.text).trim();
-    if (text.length < 2 || _sending) return;
-    if (!_aiConsent) {
-      _aiConsent = await confirmAiSharing(context, 'tin nhắn, loài nuôi và vùng nuôi bạn cung cấp');
-      if (!_aiConsent || !mounted) return;
-    }
+    if (text.length < 2 || _sending || !_consent) return;
+    final api = context.read<ApiClient>();
+    final token = api.token;
+    final auth = context.read<AuthModel>();
     final species = _species ?? _defaultSpecies();
-    final history = _aiSession.length > 8 ? _aiSession.sublist(_aiSession.length - 8) : List.of(_aiSession);
+    final history = _messages.length > 8 ? _messages.sublist(_messages.length - 8) : List.of(_messages);
     setState(() {
-      _aiSession.add(ChatMessage(from: 'user', text: text, at: DateTime.now()));
+      _messages.add(ChatMessage(from: 'user', text: text, at: DateTime.now()));
       _sending = true;
       _error = null;
       _text.clear();
     });
     _toBottom();
     try {
-      final a = await context
-          .read<ApiClient>()
-          .chatAi(message: text, history: history, species: species, region: context.read<ProfileModel>().region);
-      _aiSession.add(
-          ChatMessage(id: a.id, from: 'ai', text: a.answer, tips: a.tips, askExpert: a.askExpert, at: DateTime.now()));
+      final a = await api.chatAi(
+        message: text,
+        history: history,
+        species: species,
+        region: context.read<ProfileModel>().region,
+        diagnosis: widget.diagnosis,
+      );
+      if (!mounted || auth.user?.id != widget.owner) return;
+      _messages.add(
+        ChatMessage(
+          id: a.id,
+          from: 'ai',
+          text: a.answer,
+          tips: a.tips,
+          askExpert: a.askExpert,
+          at: DateTime.now(),
+          feedbackToken: a.feedbackToken,
+        ),
+      );
     } on ApiException catch (e) {
+      if (!mounted || auth.user?.id != widget.owner) return;
+      if (e.expired && token == api.token) {
+        await auth.expire();
+        if (mounted) showSnack(context, e.message);
+        return;
+      }
       // Bỏ tin vừa gửi khỏi cuộc trò chuyện, trả lại vào ô nhập để gửi lại.
-      _aiSession.removeLast();
+      _messages.removeLast();
       _text.text = text;
       _error = e.message;
     }
@@ -119,13 +214,16 @@ class _AiChatScreenState extends State<AiChatScreen> {
     return _ChatScaffold(
       title: 'Trò chuyện với AI',
       scroll: _scroll,
-      subtitle: 'Hỏi về bệnh, nước ao, cho ăn',
-      trailing: _aiSession.isEmpty
+      subtitle: switch (context.watch<AuthModel>().user) {
+        final user? when user.chatMemory && !user.mustChangePassword => 'AI nhớ ao và các lần chẩn đoán của bạn',
+        _ => 'Hỏi về bệnh, nước ao, cho ăn',
+      },
+      trailing: _messages.isEmpty
           ? null
           : IconButton(
               tooltip: 'Bắt đầu cuộc trò chuyện mới',
               icon: const Icon(Icons.refresh_rounded),
-              onPressed: _sending ? null : () => setState(_aiSession.clear),
+              onPressed: _sending ? null : () => setState(_messages.clear),
             ),
       top: catalog == null
           ? null
@@ -146,20 +244,25 @@ class _AiChatScreenState extends State<AiChatScreen> {
               ),
             ]),
       messages: [
-        for (final m in _aiSession) _Bubble(message: m, aiReplyKind: 'chat'),
+        for (final m in _messages) _Bubble(key: ObjectKey(m), message: m, aiReplyKind: 'chat'),
       ],
       empty: aiEnabled
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (widget.diagnosis case final diagnosis?)
+                Notice('Ca chẩn đoán: ${diagnosis.disease} · Độ tin cậy ${diagnosis.confidence}%'),
               const Notice('AI trả lời dựa trên thư viện bệnh và cẩm nang của chuyên gia, chỉ mang tính tham khảo. '
                   'Việc gấp hoặc cần dùng thuốc, hãy nhắn chuyên gia.'),
               const SizedBox(height: 8),
-              const Text('Gợi ý câu hỏi', style: AppType.label),
-              const SizedBox(height: 6),
-              for (final s in _samples)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: SoftButton(onPressed: () => _send(s), child: Text(s)),
-                ),
+              if (_consent) ...[
+                const Text('Gợi ý câu hỏi', style: AppType.label),
+                const SizedBox(height: 6),
+                for (final s in _samples)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SoftButton(onPressed: () => _send(s), child: Text(s)),
+                  ),
+              ] else
+                SoftButton(onPressed: _requestConsent, child: const Text('Xem và đồng ý lưu cuộc trò chuyện')),
             ])
           : const Notice('Chức năng AI chưa bật trên máy chủ. Bạn có thể nhắn chuyên gia.'),
       typing: _sending ? 'AI đang trả lời…' : null,
@@ -171,7 +274,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       ),
       composer: _Composer(
         controller: _text,
-        enabled: aiEnabled && !_sending,
+        enabled: aiEnabled && !_sending && _consent,
         hint: 'Nhập câu hỏi cho AI',
         onSend: _send,
       ),
@@ -417,7 +520,7 @@ class _Composer extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, this.aiReplyKind});
+  const _Bubble({super.key, required this.message, this.aiReplyKind});
 
   final ChatMessage message;
 
@@ -474,6 +577,7 @@ class _Bubble extends StatelessWidget {
                 child: const Text('Hỏi thêm chuyên gia'),
               ),
             ],
+            if (aiReplyKind == 'chat' && message.from == 'ai' && message.id.isNotEmpty) _ChatFeedback(reply: message),
             const SizedBox(height: 4),
             Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
@@ -489,4 +593,113 @@ class _Bubble extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ChatFeedback extends StatefulWidget {
+  const _ChatFeedback({required this.reply});
+
+  final ChatMessage reply;
+
+  @override
+  State<_ChatFeedback> createState() => _ChatFeedbackState();
+}
+
+class _ChatFeedbackState extends State<_ChatFeedback> {
+  String? _selected;
+  bool _saving = false;
+
+  Future<void> _rate(String vote) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final details = vote == 'down'
+          ? await showDialog<({String reason, String note})>(
+              context: context,
+              builder: (_) => const _ChatFeedbackDialog(),
+            )
+          : null;
+      if (!mounted || (vote == 'down' && details == null)) return;
+      await context.read<ApiClient>().rateChat(widget.reply, vote: vote, reason: details?.reason, note: details?.note);
+      if (mounted) setState(() => _selected = vote);
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Câu trả lời hữu ích',
+            isSelected: _selected == 'up',
+            icon: const Icon(Icons.thumb_up_outlined),
+            selectedIcon: const Icon(Icons.thumb_up),
+            onPressed: _saving ? null : () => _rate('up'),
+          ),
+          IconButton(
+            tooltip: 'Câu trả lời chưa hữu ích',
+            isSelected: _selected == 'down',
+            icon: const Icon(Icons.thumb_down_outlined),
+            selectedIcon: const Icon(Icons.thumb_down),
+            onPressed: _saving ? null : () => _rate('down'),
+          ),
+        ],
+      );
+}
+
+class _ChatFeedbackDialog extends StatefulWidget {
+  const _ChatFeedbackDialog();
+
+  @override
+  State<_ChatFeedbackDialog> createState() => _ChatFeedbackDialogState();
+}
+
+class _ChatFeedbackDialogState extends State<_ChatFeedbackDialog> {
+  static const _reasons = {'incorrect': 'Sai', 'unclear': 'Chưa rõ', 'not_applicable': 'Không áp dụng được'};
+  final _note = TextEditingController();
+  String? _reason;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Góp ý câu trả lời'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButton<String>(
+              isExpanded: true,
+              hint: const Text('Chọn lý do'),
+              value: _reason,
+              items: [
+                for (final item in _reasons.entries) DropdownMenuItem(value: item.key, child: Text(item.value)),
+              ],
+              onChanged: (value) => setState(() => _reason = value),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _note,
+              maxLength: 500,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Ghi thêm (không bắt buộc)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
+          FilledButton(
+            onPressed:
+                _reason == null ? null : () => Navigator.pop(context, (reason: _reason!, note: _note.text.trim())),
+            child: const Text('Gửi đánh giá'),
+          ),
+        ],
+      );
 }

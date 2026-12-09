@@ -498,13 +498,15 @@ class _PondFormScreenState extends State<PondFormScreen> {
   late final _stocked = TextEditingController(text: widget.pond == null ? '' : '${widget.pond!.stocked}');
   late final _initial = TextEditingController(
       text: widget.pond == null || widget.pond!.initialWeight == 0 ? '' : _num(widget.pond!.initialWeight, 3));
+  late final _density =
+      TextEditingController(text: widget.pond?.density == null ? '' : '${widget.pond!.density}'.replaceAll('.', ','));
   late final _survival = TextEditingController(text: widget.pond == null ? '90' : _num(widget.pond!.survival));
   late String _species = widget.pond?.species ?? widget.template?.species ?? '';
   late DateTime _stockedAt = widget.pond?.stockedAt ?? DateTime.now();
 
   @override
   void dispose() {
-    for (final c in [_name, _stocked, _initial, _survival]) {
+    for (final c in [_name, _stocked, _initial, _survival, _density]) {
       c.dispose();
     }
     super.dispose();
@@ -529,6 +531,7 @@ class _PondFormScreenState extends State<PondFormScreen> {
     }
     final ponds = context.read<PondModel>();
     final stocked = parseNum(_stocked.text)!.round();
+    final density = parseNum(_density.text);
     final initial = parseNum(_initial.text) ?? 0;
     final survival = (parseNum(_survival.text) ?? 100).clamp(1, 100).toDouble();
     final old = widget.pond;
@@ -539,6 +542,7 @@ class _PondFormScreenState extends State<PondFormScreen> {
         species: _species,
         stocked: stocked,
         stockedAt: _stockedAt,
+        density: density,
         initialWeight: initial,
         survival: survival,
       ));
@@ -551,6 +555,7 @@ class _PondFormScreenState extends State<PondFormScreen> {
           ..species = _species
           ..stocked = stocked
           ..stockedAt = _stockedAt
+          ..density = density
           ..initialWeight = initial
           ..survival = survival;
       });
@@ -601,6 +606,18 @@ class _PondFormScreenState extends State<PondFormScreen> {
               decoration: const InputDecoration(labelText: 'Tỉ lệ sống ước tính', suffixText: '%'),
             ),
           ]),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _density,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: _numberInput,
+            decoration: const InputDecoration(labelText: 'Mật độ thả (không bắt buộc)', suffixText: 'con/m²'),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return null;
+              final n = parseNum(v);
+              return n == null || n <= 0 || n > 1000000 ? 'Nhập mật độ lớn hơn 0 và tối đa 1.000.000' : null;
+            },
+          ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _initial,

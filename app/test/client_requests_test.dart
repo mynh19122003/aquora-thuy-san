@@ -10,6 +10,7 @@ import 'package:aquora_app/data/models.dart';
 import 'package:aquora_app/state/app_state.dart';
 import 'package:aquora_app/theme.dart';
 import 'package:aquora_app/ui/account_screens.dart';
+import 'package:aquora_app/ui/chat_screen.dart';
 import 'package:aquora_app/ui/diagnose_screen.dart';
 import 'package:aquora_app/ui/diagnosis_result_screen.dart';
 import 'package:aquora_app/ui/disease_screen.dart';
@@ -155,6 +156,7 @@ Future<void> _pump(
       ChangeNotifierProvider(create: (_) => ProfileModel(prefs)),
       ChangeNotifierProvider(create: (_) => HistoryModel(prefs)),
       ChangeNotifierProvider(create: (_) => SettingsModel(prefs)),
+      ChangeNotifierProvider(create: (_) => PondModel(prefs)),
       ChangeNotifierProvider(create: (_) => AuthModel(prefs, api)),
     ],
     child: MaterialApp(theme: buildTheme(), home: home),
@@ -165,6 +167,30 @@ Future<void> _pump(
 Finder _nav(String label) => find.descendant(of: find.byType(HNavigationBar), matching: find.text(label));
 
 void main() {
+  testWidgets('nút chat nổi ở trên thanh hành động chẩn đoán và mở chat', (tester) async {
+    await _pump(tester, const AppShell(), screenSize: const Size(390, 844));
+    const fab = Key('floating-ai-chat');
+    expect(find.byKey(fab), findsOneWidget);
+    await tester.tap(_nav('Chẩn đoán'));
+    await tester.pumpAndSettle();
+    final action = find.byType(BottomActionBar);
+    expect(tester.getRect(find.byKey(fab)).bottom, lessThan(tester.getRect(action).top));
+    await tester.tap(find.byKey(fab));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiChatScreen), findsOneWidget);
+  });
+
+  testWidgets('hỏi tiếp từ kết quả chẩn đoán truyền loài, bệnh và độ tin cậy', (tester) async {
+    final response = _diagnosis(90);
+    await _pump(tester, DiagnosisResultScreen(response));
+    final followup = find.byKey(const Key('diagnosis-ai-chat'));
+    await tester.ensureVisible(followup);
+    await tester.tap(followup);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AiChatScreen>(find.byType(AiChatScreen)).diagnosis,
+        (species: response.result.species, disease: response.disease!.name, confidence: 90));
+  });
+
   group('ẩn cửa hàng khi chưa đăng ký kinh doanh', () {
     testWidgets('mặc định: 4 tab, không có Cửa hàng, Giỏ hàng; có Ảnh của tôi, Chuyên gia', (tester) async {
       await _pump(tester, const AppShell());

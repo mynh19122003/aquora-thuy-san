@@ -237,6 +237,7 @@ class Pond {
     required this.species,
     required this.stocked,
     required this.stockedAt,
+    this.density,
     this.initialWeight = 0,
     this.survival = 100,
     double? avgWeight,
@@ -268,6 +269,9 @@ class Pond {
   /// Số con thả.
   int stocked;
   DateTime stockedAt;
+
+  /// Mật độ thả, con/m².
+  double? density;
 
   /// Cỡ con lúc thả (g/con), để tính phần khối lượng tăng thêm.
   double initialWeight;
@@ -342,6 +346,7 @@ class Pond {
         'name': name,
         'species': species,
         'stocked': stocked,
+        if (density != null) 'density': density,
         'stockedAt': stockedAt.toUtc().toIso8601String(),
         'initialWeight': initialWeight,
         'survival': survival,
@@ -368,6 +373,7 @@ class Pond {
       name: '${j['name'] ?? ''}',
       species: '${j['species'] ?? ''}',
       stocked: j['stocked'] is num ? (j['stocked'] as num).round() : 0,
+      density: j['density'] is num ? (j['density'] as num).toDouble() : null,
       stockedAt: DateTime.tryParse('${j['stockedAt']}')?.toLocal() ?? DateTime.now(),
       initialWeight: d(j['initialWeight'], 0),
       survival: d(j['survival'], 100),

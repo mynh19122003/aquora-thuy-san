@@ -325,21 +325,30 @@ class NutritionData {
 
 /// AI trả lời câu hỏi dinh dưỡng.
 class NutritionAnswer {
-  const NutritionAnswer({required this.answer, this.tips = const [], this.askExpert = false, this.id = ''});
+  const NutritionAnswer({
+    required this.answer,
+    this.tips = const [],
+    this.askExpert = false,
+    this.id = '',
+    this.feedbackToken = '',
+  });
 
-  final String id, answer;
+  final String id, answer, feedbackToken;
   final List<String> tips;
   final bool askExpert;
 
   factory NutritionAnswer.fromJson(Map<String, dynamic> j) => NutritionAnswer(
         id: _str(j['id']),
         answer: _str(j['answer']),
+        feedbackToken: _str(j['feedbackToken']),
         tips: _strings(j['tips']),
         askExpert: j['askExpert'] == true,
       );
 }
 
 // ---------- Trò chuyện ----------
+
+typedef ChatCaseContext = ({String species, String disease, int confidence});
 
 /// Một tin nhắn. [from]: 'user' (người nuôi), 'ai' (trợ lý AI), 'staff' (chuyên gia).
 class ChatMessage {
@@ -349,10 +358,11 @@ class ChatMessage {
       this.id = '',
       this.at,
       this.by = '',
+      this.feedbackToken = '',
       this.tips = const [],
       this.askExpert = false});
 
-  final String id, from, text, by;
+  final String id, from, text, by, feedbackToken;
   final DateTime? at;
   final List<String> tips;
 
@@ -525,22 +535,34 @@ class HistoryEntry {
 // ---------- Tài khoản và ảnh đã gửi ----------
 
 class AppUser {
-  const AppUser({required this.id, required this.phone, this.name = '', this.mustChangePassword = false});
+  const AppUser({
+    required this.id,
+    required this.phone,
+    this.name = '',
+    this.mustChangePassword = false,
+    this.chatMemory = true,
+  });
 
   final String id, phone, name;
 
   /// Đang dùng mật khẩu tạm do chuyên gia đặt (khi quên mật khẩu): phải đổi mật khẩu mới trước khi dùng tiếp.
-  final bool mustChangePassword;
+  final bool mustChangePassword, chatMemory;
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
         id: _str(j['id']),
         phone: _str(j['phone']),
         name: _str(j['name']),
         mustChangePassword: j['mustChangePassword'] == true,
+        chatMemory: j['chatMemory'] != false,
       );
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'phone': phone, 'name': name, if (mustChangePassword) 'mustChangePassword': true};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'phone': phone,
+        'name': name,
+        if (mustChangePassword) 'mustChangePassword': true,
+        if (!chatMemory) 'chatMemory': false,
+      };
 }
 
 /// Kết quả xét nghiệm do chuyên gia nhập cho một ca.

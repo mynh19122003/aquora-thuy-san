@@ -79,6 +79,7 @@ const publicUser = (u) => ({
   phone: u.phone,
   name: u.name || "",
   ...(ROLES[u.role] ? { role: u.role } : {}),
+  ...(u.chatMemory === false ? { chatMemory: false } : {}),
   ...(u.mustChangePassword ? { mustChangePassword: true } : {}),
 });
 const cleanName = (n) => String(n || "").trim().slice(0, 100);

@@ -277,6 +277,36 @@ class AuthModel extends ChangeNotifier {
   Future<void> changePassword(String current, String next) async =>
       _save(await _api.changePassword(current: current, password: next));
 
+  bool get canUseGuestPonds =>
+      !loggedIn && !_prefs.containsKey(SyncModel.ownerKey) && !_prefs.containsKey(SyncModel._atKey);
+
+  String get _chatConsentKey => 'chat.consent.v1.${user?.id ?? 'guest'}';
+  bool get chatConsent => _prefs.getBool(_chatConsentKey) ?? false;
+  Future<void> acceptChatConsent() async {
+    await _prefs.setBool(_chatConsentKey, true);
+  }
+
+  bool savingChatMemory = false;
+
+  Future<void> setChatMemory(bool enabled) async {
+    if (!loggedIn || savingChatMemory) return;
+    final token = _api.token;
+    savingChatMemory = true;
+    notifyListeners();
+    try {
+      final updated = await _api.setChatMemory(enabled);
+      if (token != _api.token) return;
+      user = updated;
+      await _prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    } on ApiException catch (e) {
+      if (token == _api.token && e.expired) await expire();
+      rethrow;
+    } finally {
+      savingChatMemory = false;
+      notifyListeners();
+    }
+  }
+
   /// Xoá tài khoản trên máy chủ rồi xoá phiên và dữ liệu trên máy này.
   Future<void> deleteAccount(String password) async {
     final owner = user?.id;

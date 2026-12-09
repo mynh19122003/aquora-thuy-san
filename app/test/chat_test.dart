@@ -53,6 +53,9 @@ class _Server {
               200,
               headers: _json);
         }
+        if (req.url.path == '/api/chat/ai/00aa11bb22cc/feedback') {
+          return http.Response('{"ok":true}', 200, headers: _json);
+        }
         if (req.url.path == '/api/me/chat') {
           if (req.headers['authorization'] != 'Bearer $_token') return http.Response('{}', 401, headers: _json);
           if (req.method == 'POST') {
@@ -71,8 +74,9 @@ class _Server {
 }
 
 Future<_Server> _pump(WidgetTester tester, Widget home,
-    {bool loggedIn = true, List<Map<String, dynamic>> seed = const []}) async {
+    {bool loggedIn = true, bool consent = false, List<Map<String, dynamic>> seed = const []}) async {
   SharedPreferences.setMockInitialValues({
+    if (consent) 'chat.consent.v1.${loggedIn ? 'u1' : 'guest'}': true,
     if (loggedIn) 'auth.token': _token,
     if (loggedIn) 'auth.user': jsonEncode({'id': 'u1', 'phone': '0912345678', 'name': 'Anh Ba'}),
   });
@@ -101,11 +105,18 @@ void main() {
     final server = await _pump(tester, const AiChatScreen());
     expect(find.text('Trò chuyện với AI'), findsOneWidget);
 
+    expect(find.text('Cho phép lưu cuộc trò chuyện?'), findsOneWidget);
+    expect(server.requests.where((r) => r.url.path == '/api/chat/ai'), isEmpty);
+    await tester.tap(find.text('Để sau'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('chat-input'))).enabled, isFalse);
+    await tester.tap(find.text('Xem và đồng ý lưu cuộc trò chuyện'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đồng ý'));
+    await tester.pumpAndSettle();
+
     await tester.enterText(find.byKey(const Key('chat-input')), 'Tôm nổi đầu buổi sáng là sao?');
     await tester.tap(find.byKey(const Key('chat-send')));
-    await tester.pumpAndSettle();
-    expect(find.text('Gửi dữ liệu cho AI?'), findsOneWidget, reason: 'xin đồng ý trước lần gửi đầu');
-    await tester.tap(find.text('Đồng ý gửi'));
     await tester.pumpAndSettle();
 
     expect(find.text('Tôm nổi đầu thường do thiếu oxy lúc sáng sớm.'), findsOneWidget);
@@ -116,9 +127,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('chat-input')), 'Còn buổi chiều thì sao?');
     await tester.tap(find.byKey(const Key('chat-send')));
     await tester.pumpAndSettle();
-    expect(find.text('Gửi dữ liệu cho AI?'), findsNothing, reason: 'đã đồng ý thì không hỏi lại');
+    expect(find.text('Cho phép lưu cuộc trò chuyện?'), findsNothing, reason: 'đã đồng ý thì không hỏi lại');
     final body = jsonDecode(server.requests.last.body) as Map;
     expect(body['message'], 'Còn buổi chiều thì sao?');
+    expect(body['consent'], isTrue);
     expect((body['history'] as List).map((m) => m['role']), ['user', 'ai'], reason: 'AI hiểu mạch trò chuyện');
 
     // Lỗi máy chủ: không mất chữ đã gõ, báo lỗi rõ.
@@ -132,6 +144,27 @@ void main() {
     await tester.tap(find.byTooltip('Bắt đầu cuộc trò chuyện mới'));
     await tester.pumpAndSettle();
     expect(find.text('Tôm nổi đầu thường do thiếu oxy lúc sáng sớm.'), findsNothing);
+  });
+
+  testWidgets('đánh giá hữu ích và gửi lý do chưa hữu ích cho đúng câu trả lời', (tester) async {
+    final server = await _pump(tester, const AiChatScreen(), consent: true);
+    await tester.enterText(find.byKey(const Key('chat-input')), 'Ao tôm nổi đầu');
+    await tester.tap(find.byKey(const Key('chat-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Câu trả lời hữu ích'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(server.requests.last.body), {'vote': 'up'});
+    await tester.tap(find.byTooltip('Câu trả lời chưa hữu ích'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chọn lý do'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chưa rõ').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Ghi thêm (không bắt buộc)'), 'Cần ví dụ');
+    await tester.tap(find.text('Gửi đánh giá'));
+    await tester.pumpAndSettle();
+    expect(server.requests.last.url.path, '/api/chat/ai/00aa11bb22cc/feedback');
+    expect(jsonDecode(server.requests.last.body), {'vote': 'down', 'reason': 'unclear', 'note': 'Cần ví dụ'});
   });
 
   testWidgets('nhắn chuyên gia: chưa có tin thì hướng dẫn cách nhắn; có tin thì hiện tên chuyên gia', (tester) async {

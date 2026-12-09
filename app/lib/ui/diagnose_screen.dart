@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../state/pending.dart';
 import '../theme.dart';
 import 'analyzing_screen.dart';
+import 'chat_screen.dart';
 import 'diagnosis_result_screen.dart';
 import 'history_screen.dart';
 import 'media.dart';
@@ -124,11 +125,12 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
       _voiceNonce++;
     }
     return Scaffold(
+      floatingActionButton: const AiChatButton(),
       body: SafeArea(
         bottom: false,
         child: Form(
           key: _form,
-          child: PageList(children: [
+          child: PageList(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
             const BrandBar(),
             ScreenHeader('Chẩn đoán bệnh',
                 subtitle: 'Chụp ảnh hoặc mô tả dấu hiệu',
