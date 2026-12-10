@@ -2,7 +2,7 @@
 //
 //   - Giới hạn số lần gọi cùng lúc (AI_CONCURRENCY, mặc định 2) và số lần gọi mỗi phút (AI_RPM, mặc định 10).
 //     Yêu cầu vượt mức xếp hàng chờ tối đa AI_QUEUE_WAIT_MS (mặc định 45 giây), quá thì báo bận.
-//   - Gemini báo hết lượt (429) cả ở model dự phòng: tạm ngưng gọi một lúc (1 phút; 30 phút nếu là hạn mức theo ngày).
+//   - Nếu chuỗi chỉ có Gemini và trả lỗi hết lượt (429), tạm ngưng gọi (1 phút; 30 phút nếu là hạn mức theo ngày).
 //     Trong lúc ngưng, yêu cầu mới được trả "AI đang quá tải" ngay, không phải chờ thử lại.
 //   - Đếm lượt dùng theo ngày (gọi, thành công, lỗi, hết lượt, bận, dùng bộ đệm) để quản trị viên theo dõi.
 //
@@ -93,7 +93,7 @@ export function createGate({
       return result;
     } catch (err) {
       if (err?.status === 429) {
-        const daily = /per.?day|daily|PerDay/i.test(String(err.message));
+        const daily = /per.?day|daily/i.test(String(err.cause?.message || err.message));
         cooldownUntil = now() + (daily ? 30 * 60_000 : 60_000);
         cooldownReason = daily ? "Hết lượt Gemini miễn phí trong ngày" : "Gemini báo vượt giới hạn mỗi phút";
         onEvent(kind, "quota");

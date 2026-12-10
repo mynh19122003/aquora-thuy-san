@@ -89,6 +89,25 @@ Gửi một ca chẩn đoán trong app (mô tả: "Tôm thẻ 35 ngày, gan tụ
 | `API key not valid` | Khoá Gemini sai | Dán lại `GEMINI_API_KEY` |
 | `429` / quá tải | Hết lượt miễn phí của Gemini trong ngày | Chờ hôm sau hoặc dùng khoá trả phí |
 
+## Đặt chuỗi AI dự phòng trên Render
+
+Mở dịch vụ backend trong Render, chọn **Environment** rồi thêm các biến dưới đây.
+Giữ `AI_PROVIDER=gemini`, `GEMINI_API_KEY` và cấu hình Worker trung chuyển đang dùng ở Bước 4.
+
+| Biến | Cách điền |
+| --- | --- |
+| `GEMINI_MODELS` | Danh sách model theo thứ tự ưu tiên, phân cách bằng dấu phẩy. Mặc định là `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite`. |
+| `CF_ACCOUNT_ID` | Account ID của tài khoản bật Workers AI, lấy trong dashboard Cloudflare. |
+| `CF_AI_TOKEN` | API token Cloudflare giới hạn cho tài khoản đó, có quyền **Account → Workers AI → Read**. Dán trực tiếp vào Render. |
+| `CF_AI_MODEL` | Tuỳ chọn. Mặc định là `@cf/meta/llama-4-scout-17b-16e-instruct`. Nếu đổi, chọn model hỗ trợ cả ảnh và văn bản. |
+
+Nếu còn `GEMINI_MODEL` hoặc `GEMINI_FALLBACK_MODEL`, hệ thống thử chúng trước danh sách `GEMINI_MODELS` và bỏ các tên trùng. Xoá hai biến cũ trong Render nếu muốn dùng thứ tự mới ngay.
+
+Bật Workers AI bằng cách điền cả `CF_ACCOUNT_ID` và `CF_AI_TOKEN`. Sau khi hết các model Gemini có thể thử, hệ thống gọi Workers AI cho chẩn đoán, nước ao, dinh dưỡng và chat. Model trả JSON theo lời nhắc và máy chủ kiểm tra các trường bắt buộc trước khi dùng kết quả. Một model Gemini hết lượt hoặc vẫn quá tải sau khi thử lại sẽ được bỏ qua trong 3 phút trên tiến trình hiện tại.
+
+Sau khi lưu và triển khai lại dịch vụ, xem **Logs** trên Render để biết khi nào chuỗi chuyển model. Trường provider/model trong nhật ký ca ghi nguồn thực sự trả lời.
+[Cloudflare Workers AI API](https://developers.cloudflare.com/workers-ai/api-reference/) · [Model Llama 4 Scout](https://developers.cloudflare.com/workers-ai/models/llama-4-scout-17b-16e-instruct/)
+
 ## Ghi chú
 
 - Gói miễn phí của Cloudflare Workers cho 100.000 lượt mỗi ngày, quá đủ cho nhóm thử.

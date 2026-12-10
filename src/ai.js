@@ -1,8 +1,7 @@
-import { setTimeout as delay } from "node:timers/promises";
 import Anthropic from "@anthropic-ai/sdk";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { diseases as baseDiseases, products, productById, GROUPS, SPECIES } from "./catalog.js";
-import { aiGate } from "./ai-gate.js";
+import { AiBusyError, aiGate } from "./ai-gate.js";
 import { promptSection } from "./knowledge.js";
 
 const MODEL = "claude-opus-5-5";
@@ -14,9 +13,20 @@ export const PROMPT_VERSION = { diagnose: "chan-doan-2026-12-10-ngoai-thu-vien",
 const META = new WeakMap();
 /** { provider, model } của một kết quả AI, hoặc null nếu kết quả không do AI tạo (chế độ demo). */
 export const resultMeta = (result) => (result && typeof result === "object" ? META.get(result) || null : null);
-// "gemini-flash-latest" luôn trỏ tới bản Flash mới nhất; có thể đổi qua GEMINI_MODEL.
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
-const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-lite-latest";
+const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const configuredModels = (process.env.GEMINI_MODELS || "").split(",").map((model) => model.trim()).filter(Boolean);
+const GEMINI_MODELS = [...new Set([
+  process.env.GEMINI_MODEL?.trim(),
+  process.env.GEMINI_FALLBACK_MODEL?.trim(),
+  ...(configuredModels.length ? configuredModels : DEFAULT_GEMINI_MODELS),
+].filter(Boolean).map((model) => model.replace(/^models\//, "")))];
+const GEMINI_COOLDOWN_MS = 3 * 60_000;
+const GEMINI_MAX_COOLDOWN_MS = 24 * 60 * 60_000;
+const geminiCooldowns = new Map();
+const cfAccountId = process.env.CF_ACCOUNT_ID?.trim();
+const cfAiToken = process.env.CF_AI_TOKEN?.trim();
+const cfEnabled = Boolean(cfAccountId && cfAiToken);
+const cfModel = process.env.CF_AI_MODEL?.trim() || "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 // Khoá API không gắn với workspace cần gửi kèm header anthropic-workspace-id.
 const client = new Anthropic({
@@ -24,7 +34,7 @@ const client = new Anthropic({
   maxRetries: 1,
   ...(process.env.ANTHROPIC_WORKSPACE_ID ? { defaultHeaders: { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } } : {}),
 });
-// Mỗi lần gọi Gemini tối đa 40 giây: Gemini treo thì bỏ, không giữ chỗ chạy AI mãi (chỉ có AI_CONCURRENCY chỗ).
+// Giới hạn mỗi lần gọi, tính trong ngân sách chung của cả chuỗi.
 const configuredTimeout = Number(process.env.AI_TIMEOUT_MS);
 const AI_TIMEOUT_MS = Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 40_000;
 const GEMINI_TOTAL_MS = 85_000;
@@ -194,7 +204,7 @@ export function aiProvider() {
 }
 
 /** Tên model chính của nhà cung cấp đang dùng (để hiển thị; model thật trả lời từng lần ghi trong nhật ký ca). */
-export const aiModelName = () => ({ gemini: GEMINI_MODEL, claude: MODEL })[aiProvider()] || "demo";
+export const aiModelName = () => ({ gemini: GEMINI_MODELS[0], claude: MODEL })[aiProvider()] || "demo";
 
 export function aiConfigured() {
   return aiProvider() !== null;
@@ -204,7 +214,7 @@ export function aiConfigured() {
 function callAi(kind, req) {
   if (aiProvider() !== "gemini") return aiGate.run(kind, () => askClaude(req));
   const deadline = performance.now() + GEMINI_TOTAL_MS;
-  return aiGate.run(kind, () => askGemini(req, deadline), { queueWaitLimitMs: GEMINI_QUEUE_MS });
+  return aiGate.run(kind, () => askGeminiChain(req, deadline), { queueWaitLimitMs: GEMINI_QUEUE_MS });
 }
 
 function normalizeOutsideCatalog(result, hasImage) {
@@ -456,19 +466,49 @@ export function askChat({ history = [], message, species, region, context, caseC
 }
 
 // ---------- Gọi AI dùng chung ----------
-async function askGemini({ system, schema, image, images = image ? [image] : [], text }, deadline) {
+function geminiRetryDelayMs(message) {
+  let error = { message };
+  try {
+    // SDK GenAI lưu nội dung phản hồi HTTP dưới dạng JSON trong Error.message.
+    error = JSON.parse(message)?.error ?? error;
+  } catch {
+    // Nếu không phải JSON, đọc thời gian chờ trực tiếp từ thông báo.
+  }
+
+  if (Array.isArray(error.details)) {
+    const retryInfo = error.details.find(
+      (detail) => detail?.["@type"] === "type.googleapis.com/google.rpc.RetryInfo",
+    );
+    const seconds = /^(\d+(?:\.\d+)?)s$/.exec(retryInfo?.retryDelay);
+    if (seconds) return Math.min(Number(seconds[1]) * 1000, GEMINI_MAX_COOLDOWN_MS);
+  }
+
+  const retry = /\bPlease retry in\s+(?:(\d+)d)?(?:\s*(\d+)h)?(?:\s*(\d+)m)?(?:\s*(\d+(?:\.\d+)?)s)?\b/i.exec(error.message);
+  if (!retry || !retry.slice(1).some(Boolean)) return undefined;
+  const [, days = 0, hours = 0, minutes = 0, seconds = 0] = retry;
+  const duration = days * 86_400_000 + hours * 3_600_000 + minutes * 60_000 + seconds * 1000;
+  return Math.min(duration, GEMINI_MAX_COOLDOWN_MS);
+}
+
+async function askGeminiChain({ system, schema, image, images = image ? [image] : [], text }, deadline) {
   const parts = [];
   for (const img of images) parts.push({ inlineData: { mimeType: img.mediaType, data: img.base64 } });
   parts.push({ text });
 
-  const models = [...new Set([GEMINI_MODEL, GEMINI_FALLBACK_MODEL])];
-  let lastErr;
+  const startedAt = performance.now();
+  const models = GEMINI_MODELS.filter((model) => (geminiCooldowns.get(model) || 0) <= startedAt);
+  let lastError;
   for (const [index, model] of models.entries()) {
     const now = performance.now();
-    // Dành thời gian cho model còn lại, kể cả khi model chính dùng hết lượt chờ của mình.
-    const modelDeadline = now + Math.min(AI_TIMEOUT_MS, (deadline - now) / (models.length - index));
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const timeout = Math.floor(modelDeadline - performance.now());
+    if (now >= deadline) break;
+    // Yêu cầu khác có thể vừa đưa model này vào thời gian nghỉ.
+    if (geminiCooldowns.get(model) > now) continue;
+    if (model !== GEMINI_MODELS[0]) console.warn(`AI dự phòng: Gemini ${model}`);
+    // Chừa thời gian cho các model sau và cho Workers AI nếu đã bật.
+    const modelDeadline = now + (deadline - now) / (models.length - index + Number(cfEnabled));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const share = attempt === 0 ? 2 / 3 : 1;
+      const timeout = Math.floor(Math.min(AI_TIMEOUT_MS, (modelDeadline - performance.now()) * share));
       if (timeout < 1) break;
       let response;
       try {
@@ -479,28 +519,121 @@ async function askGemini({ system, schema, image, images = image ? [image] : [],
             systemInstruction: system,
             responseMimeType: "application/json",
             responseJsonSchema: schema,
+            ...(DEFAULT_GEMINI_MODELS.includes(model) && {
+              thinkingConfig: { thinkingLevel: model.endsWith("-lite") ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW },
+            }),
             httpOptions: { timeout },
           },
         });
       } catch (err) {
-        lastErr = err;
         const status = Number(err?.status);
-        if (status && ![408, 429, 500, 502, 503, 504].includes(status)) throw err;
-        if (![500, 503].includes(status) || /\bDEADLINE_EXCEEDED\b/i.test(err.message)) break;
-
-        const backoff = 1500 * 2 ** attempt;
-        if (attempt === 2 || performance.now() + backoff >= modelDeadline) break;
-        console.warn(`Gemini ${model} quá tải (${status}), thử lại lần ${attempt + 1}…`);
-        await delay(backoff);
-        continue;
+        if (status === 400) throw err;
+        lastError = err;
+        const retryable = !status || [408, 500, 502, 503, 504].includes(status);
+        if (retryable && attempt === 0 && modelDeadline - performance.now() >= 1) continue;
+        if (status === 429 || retryable) {
+          const retryDelay = status === 429 ? geminiRetryDelayMs(err.message) : undefined;
+          const cooldown = retryDelay ?? GEMINI_COOLDOWN_MS;
+          const until = performance.now() + cooldown;
+          // Phản hồi của yêu cầu chạy song song có thể đã đặt thời gian nghỉ dài hơn.
+          if (until >= (geminiCooldowns.get(model) ?? 0)) {
+            geminiCooldowns.set(model, until);
+            if (retryDelay !== undefined) {
+              const time = new Date(Date.now() + cooldown).toTimeString().slice(0, 5);
+              console.warn(`Gemini ${model} hết lượt ngày, nghỉ đến ${time}`);
+            }
+          }
+        }
+        break;
       }
-      if (!response.text) throw new Error("Gemini không trả về kết quả (có thể bị chặn bởi bộ lọc an toàn).");
-      const data = JSON.parse(response.text);
-      META.set(data, { provider: "gemini", model });
-      return data;
+      if (response.text) {
+        try {
+          const data = JSON.parse(response.text);
+          if (data && typeof data === "object" && !Array.isArray(data)) {
+            META.set(data, { provider: "gemini", model: response.modelVersion || model });
+            return data;
+          }
+        } catch (err) {
+          lastError = err;
+          break;
+        }
+      }
+      lastError = new Error("Gemini không trả về kết quả JSON.");
+      break;
     }
   }
-  throw lastErr ?? new Error("Đã hết thời gian gọi Gemini.");
+  const timeout = Math.floor(Math.min(AI_TIMEOUT_MS, deadline - performance.now()));
+  if (cfEnabled && timeout > 0) {
+    console.warn(`AI dự phòng: Workers AI ${cfModel}`);
+    try {
+      return await askWorkersAi({ system, schema, images, text }, timeout);
+    } catch (err) {
+      console.warn(`Workers AI ${cfModel}: ${err.status || err.name}`);
+    }
+  }
+
+  const busy = new AiBusyError();
+  // Giữ bộ đếm hết lượt và thời gian nghỉ của cổng AI khi chỉ dùng Gemini.
+  if (!cfEnabled && Number(lastError?.status) === 429) {
+    busy.status = 429;
+    busy.cause = lastError;
+  }
+  throw busy;
+}
+
+// Workers AI dùng lời nhắc JSON để các model vision có mức hỗ trợ JSON Mode khác nhau dùng chung được.
+async function askWorkersAi({ system, schema, images, text }, timeout) {
+  const content = images.length ? [
+    { type: "text", text },
+    ...images.map(({ mediaType, base64 }) => ({
+      type: "image_url",
+      image_url: { url: `data:${mediaType};base64,${base64}` },
+    })),
+  ] : text;
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId)}/ai/v1/chat/completions`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfAiToken}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeout),
+      body: JSON.stringify({
+        model: cfModel,
+        max_tokens: 2048,
+        messages: [
+          {
+            role: "system",
+            content: `Chỉ trả về một đối tượng JSON theo schema sau, không kèm Markdown hay lời dẫn.\n${JSON.stringify(schema)}\n\n${system}`,
+          },
+          { role: "user", content },
+        ],
+      }),
+    },
+  );
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw Object.assign(new Error("Workers AI trả lỗi HTTP."), { status: response.status });
+  }
+  const body = await response.json();
+  const output = body.choices?.[0]?.message?.content;
+  const data = typeof output === "string"
+    ? JSON.parse(output.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1"))
+    : output;
+  if (!hasRequiredFields(data, schema)) throw new Error("Workers AI trả JSON không hợp lệ.");
+  for (const key of Object.keys(data)) {
+    if (!Object.hasOwn(schema.properties, key)) delete data[key];
+  }
+  META.set(data, { provider: "cloudflare", model: typeof body.model === "string" && body.model ? body.model : cfModel });
+  return data;
+}
+
+function hasRequiredFields(value, schema) {
+  if (schema.type === "object") {
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      && schema.required.every((key) => Object.hasOwn(value, key) && hasRequiredFields(value[key], schema.properties[key]));
+  }
+  if (schema.type === "array") return Array.isArray(value) && value.every((item) => hasRequiredFields(item, schema.items));
+  if (schema.type === "integer") return Number.isInteger(value);
+  return typeof value === schema.type && (!schema.enum || schema.enum.includes(value));
 }
 
 async function askClaude({ system, schema, image, images = image ? [image] : [], text }) {
