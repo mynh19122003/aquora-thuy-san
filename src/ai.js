@@ -1,12 +1,14 @@
+import { setTimeout as delay } from "node:timers/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { diseases as baseDiseases, products, productById, GROUPS, SPECIES } from "./catalog.js";
 import { aiGate } from "./ai-gate.js";
+import { promptSection } from "./knowledge.js";
 
 const MODEL = "claude-opus-5-5";
 
 // Phiên bản lời nhắc: đổi khi sửa SYSTEM_PROMPT / WATER_PROMPT, để nhật ký biết mỗi kết quả do bản nào tạo ra.
-export const PROMPT_VERSION = { diagnose: "chan-doan-2026-12-08", water: "nuoc-ao-2026-11-20", nutrition: "dinh-duong-2026-11-25", chat: "tro-chuyen-2026-12-09" };
+export const PROMPT_VERSION = { diagnose: "chan-doan-2026-12-10", water: "nuoc-ao-2026-11-20", nutrition: "dinh-duong-2026-11-25", chat: "tro-chuyen-2026-12-09" };
 
 // Nhà cung cấp và model THỰC SỰ trả lời (Gemini có thể chuyển sang model dự phòng khi quá tải).
 const META = new WeakMap();
@@ -23,7 +25,10 @@ const client = new Anthropic({
   ...(process.env.ANTHROPIC_WORKSPACE_ID ? { defaultHeaders: { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } } : {}),
 });
 // Mỗi lần gọi Gemini tối đa 40 giây: Gemini treo thì bỏ, không giữ chỗ chạy AI mãi (chỉ có AI_CONCURRENCY chỗ).
-const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 40_000);
+const configuredTimeout = Number(process.env.AI_TIMEOUT_MS);
+const AI_TIMEOUT_MS = Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 40_000;
+const GEMINI_TOTAL_MS = 85_000;
+const GEMINI_QUEUE_MS = 45_000;
 // Google chặn Gemini API theo vị trí IP ("User location is not supported"), kể cả IP của một số máy chủ đám mây
 // (Render Singapore). Khi đó gọi qua trạm trung chuyển Cloudflare Worker (deploy/cloudflare/gemini-proxy.js):
 // GEMINI_BASE_URL là địa chỉ Worker, GEMINI_PROXY_KEY là mật khẩu riêng để người khác không dùng ké Worker.
@@ -42,35 +47,9 @@ const gemini = process.env.GEMINI_API_KEY
 
 const speciesGroupNames = GROUPS.map((group) => group.name.toLowerCase()).join(", ");
 
-// Danh mục bệnh lấy từ thư viện hiện hành (gồm bệnh chuyên gia thêm / sửa trong trang quản trị).
-const catalogTextOf = (diseases) =>
-  diseases
-    .map((d) => {
-      const causes = d.causes?.slice(0, 2).join("; ");
-      return [
-        `- id: ${d.id} | ${d.name} | Loài: ${d.species.map((x) => SPECIES[x] || x).join(", ")}`,
-        `  Tác nhân: ${d.agent || "chưa rõ"} | Nhóm tác nhân: ${d.group || "chưa rõ"} | Mức độ nguy hiểm: ${d.severity || "chưa rõ"}`,
-        `  Dấu hiệu: ${d.symptoms.join("; ")}`,
-        causes ? `  Nguyên nhân chính: ${causes}` : null,
-      ].filter(Boolean).join("\n");
-    })
-    .join("\n") || "(Không có bệnh trong danh mục này.)";
-
-function systemPromptOf(diseases, species) {
-  const knownSpecies = Object.hasOwn(SPECIES, species);
-  const primary = knownSpecies ? diseases.filter((d) => d.species.includes(species)) : diseases;
-  const secondary = knownSpecies ? diseases.filter((d) => !d.species.includes(species)) : [];
-  const catalog = [
-    knownSpecies ? "Bệnh của loài đã chọn:" : "Danh mục bệnh mà hệ thống có phác đồ:",
-    catalogTextOf(primary),
-    ...(secondary.length ? ["\nỨng viên phụ từ các loài cùng nhóm lớn:", catalogTextOf(secondary)] : []),
-  ].join("\n");
-
-  return `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả. Các nhóm nuôi trong hệ thống gồm ${speciesGroupNames}.
-
-${catalog}
-
-Nhiệm vụ:
+const DIAGNOSIS_PROMPT_MAX_CHARS = 30_000;
+const diagnosisIntro = `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả. Các nhóm nuôi trong hệ thống gồm ${speciesGroupNames}.`;
+const diagnosisInstructions = `Nhiệm vụ:
 1. Quan sát kỹ ảnh (nếu có) và mô tả của người nuôi. Xác định loài nuôi và các dấu hiệu bệnh lý nhìn thấy được.
 2. Chỉ chọn mã bệnh (disease_id) khi dấu hiệu quan sát được phù hợp. Xét bệnh của loài đã chọn trước. Chỉ cân nhắc ứng viên phụ khi dấu hiệu phù hợp với bệnh và có căn cứ về loài nhận diện. Nếu có đủ dữ kiện cho thấy vật nuôi khoẻ mạnh, dùng "healthy". Nếu ảnh mờ, thiếu dữ kiện hoặc không có bệnh phù hợp trong danh mục, dùng "unknown" và điền photo_tips với mẹo chụp lại, chẳng hạn chụp cận vùng tổn thương, đủ sáng và lấy nét.
 3. Đánh giá độ tin cậy (confidence, 0–100) một cách trung thực và có hiệu chỉnh:
@@ -83,6 +62,62 @@ Nhiệm vụ:
 5. Viết toàn bộ nội dung bằng tiếng Việt, ngắn gọn, dễ hiểu với người nuôi. Không tự kê thêm tên thuốc thương mại — hệ thống sẽ gắn phác đồ và sản phẩm theo disease_id.
 6. Nếu ảnh không liên quan đến thuỷ sản, đặt disease_id = "unknown", confidence = 0 và giải thích trong summary.
 7. Vùng nuôi (nếu có) chỉ để tham khảo mùa vụ, khí hậu, dịch bệnh thường gặp ở địa phương; không thay cho dấu hiệu quan sát được.`;
+
+function shorten(text, limit) {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= limit) return line;
+  const end = line.lastIndexOf(" ", limit - 1);
+  return `${line.slice(0, end > limit / 2 ? end : limit - 1).trimEnd()}…`;
+}
+
+// Giảm độ dài dấu hiệu và nguyên nhân khi nhóm có nhiều bệnh. Giữ mã của mọi ứng viên nếu còn chỗ.
+const catalogDetail = [
+  { symptoms: 260, causes: 250, brief: 64 },
+  { symptoms: 160, causes: 120, brief: 40 },
+  { symptoms: 105, causes: 55, brief: 32 },
+  { symptoms: 80, causes: 35, brief: 26 },
+];
+
+function diagnosisCatalog(diseases, species) {
+  const knownSpecies = Object.hasOwn(SPECIES, species);
+  const primaryTitle = knownSpecies ? "Bệnh của loài đã chọn:" : "Danh mục bệnh mà hệ thống có phác đồ:";
+  const secondaryTitle = "Ứng viên phụ từ các loài cùng nhóm lớn:";
+  const candidates = diseases.map((d) => ({ disease: d, primary: knownSpecies && d.species.includes(species) }));
+  const budget = DIAGNOSIS_PROMPT_MAX_CHARS - diagnosisIntro.length - diagnosisInstructions.length - 4;
+
+  // Giữ thứ tự bệnh đúng loài trước, rồi đến bệnh cùng nhóm (diseasesForPrompt).
+  for (const detail of catalogDetail) {
+    const rows = candidates.map(({ disease: d, primary }) => {
+      const label = `- id: ${d.id} | ${shorten(d.name || d.id, 120)}`;
+      if (!primary) return `${label} | ${shorten(d.symptoms.slice(0, 2).join("; "), detail.brief)}`;
+      const causes = shorten(d.causes?.slice(0, 2).join("; ") || "", detail.causes);
+      return [
+        label,
+        `  Tác nhân: ${shorten(d.agent || "chưa rõ", 80)} | Nhóm tác nhân: ${d.group || "chưa rõ"} | Mức độ nguy hiểm: ${d.severity || "chưa rõ"}`,
+        `  Dấu hiệu: ${shorten(d.symptoms.join("; "), detail.symptoms)}`,
+        ...(causes ? [`  Nguyên nhân chính: ${causes}`] : []),
+      ].join("\n");
+    });
+
+    const lines = [primaryTitle];
+    const ids = [];
+    let length = primaryTitle.length;
+    let secondaryStarted = false;
+    for (const [i, row] of rows.entries()) {
+      const startSecondary = knownSpecies && !candidates[i].primary && !secondaryStarted;
+      const heading = startSecondary ? `\n${secondaryTitle}\n` : "";
+      const rowLength = 1 + heading.length + row.length;
+      if (length + rowLength > budget) break;
+      lines.push(heading + row);
+      ids.push(candidates[i].disease.id);
+      length += rowLength;
+      secondaryStarted ||= startSecondary;
+    }
+    if (ids.length === rows.length || detail === catalogDetail.at(-1)) {
+      if (!ids.length) lines.push("(Không có bệnh trong danh mục này.)");
+      return { catalog: lines.join("\n"), diseaseIds: ids };
+    }
+  }
 }
 
 const DIAGNOSIS_SCHEMA = {
@@ -142,7 +177,11 @@ export function aiConfigured() {
 }
 
 /** Mọi lần gọi AI đi qua cổng giới hạn (ai-gate.js) để giữ trong hạn mức Gemini miễn phí. */
-const callAi = (kind, req) => aiGate.run(kind, () => (aiProvider() === "gemini" ? askGemini(req) : askClaude(req)));
+function callAi(kind, req) {
+  if (aiProvider() !== "gemini") return aiGate.run(kind, () => askClaude(req));
+  const deadline = performance.now() + GEMINI_TOTAL_MS;
+  return aiGate.run(kind, () => askGemini(req, deadline), { queueWaitLimitMs: GEMINI_QUEUE_MS });
+}
 
 export async function diagnose(input) {
   const { diseaseIds, ...request } = requestOf(input);
@@ -195,11 +234,19 @@ function userText({ images = [], description, species, speciesOther, pondInfo, r
 // Lời nhắc theo thư viện hiện hành; kiến thức kỹ thuật viên đã xuất bản được nối thêm phía sau.
 export function requestOf(input) {
   const diseases = diseasesForPrompt(input.diseases || baseDiseases, input.species);
-  const base = systemPromptOf(diseases, input.species);
+  const { catalog, diseaseIds } = diagnosisCatalog(diseases, input.species);
+  const base = [diagnosisIntro, catalog, diagnosisInstructions].join("\n\n");
+  const noteBudget = DIAGNOSIS_PROMPT_MAX_CHARS - base.length - 2;
+  const { notesByDisease } = input;
+  const notes = notesByDisease
+    ? promptSection(new Map(
+      diseaseIds.filter((id) => notesByDisease.has(id)).map((id) => [id, notesByDisease.get(id)])
+    ), noteBudget)
+    : input.notesText?.slice(0, Math.max(0, noteBudget));
   return {
-    system: input.notesText ? `${base}\n\n${input.notesText}` : base,
+    system: notes ? `${base}\n\n${notes}` : base,
     schema: DIAGNOSIS_SCHEMA,
-    diseaseIds: diseases.map((d) => d.id),
+    diseaseIds,
     images: input.images || (input.image ? [input.image] : []),
     text: userText({ ...input, images: input.images || (input.image ? [input.image] : []) }),
   };
@@ -359,40 +406,51 @@ export function askChat({ history = [], message, species, region, context, caseC
 }
 
 // ---------- Gọi AI dùng chung ----------
-async function askGemini({ system, schema, image, images = image ? [image] : [], text }) {
+async function askGemini({ system, schema, image, images = image ? [image] : [], text }, deadline) {
   const parts = [];
   for (const img of images) parts.push({ inlineData: { mimeType: img.mediaType, data: img.base64 } });
   parts.push({ text });
 
-  // Gói free hay báo 503 (quá tải) hoặc 429 (hết lượt): thử lại có giãn cách, rồi chuyển sang model dự phòng.
   const models = [...new Set([GEMINI_MODEL, GEMINI_FALLBACK_MODEL])];
   let lastErr;
-  for (const model of models) {
+  for (const [index, model] of models.entries()) {
+    const now = performance.now();
+    // Dành thời gian cho model còn lại, kể cả khi model chính dùng hết lượt chờ của mình.
+    const modelDeadline = now + Math.min(AI_TIMEOUT_MS, (deadline - now) / (models.length - index));
     for (let attempt = 0; attempt < 3; attempt++) {
+      const timeout = Math.floor(modelDeadline - performance.now());
+      if (timeout < 1) break;
+      let response;
       try {
-        const response = await gemini.models.generateContent({
+        response = await gemini.models.generateContent({
           model,
           contents: [{ role: "user", parts }],
           config: {
             systemInstruction: system,
             responseMimeType: "application/json",
             responseJsonSchema: schema,
+            httpOptions: { timeout },
           },
         });
-        if (!response.text) throw new Error("Gemini không trả về kết quả (có thể bị chặn bởi bộ lọc an toàn).");
-        const data = JSON.parse(response.text);
-        META.set(data, { provider: "gemini", model });
-        return data;
       } catch (err) {
         lastErr = err;
-        if (![429, 500, 503].includes(err.status)) throw err;
-        if (err.status === 429) break; // hết lượt của model này, chuyển ngay sang model dự phòng
-        console.warn(`Gemini ${model} quá tải (${err.status}), thử lại lần ${attempt + 1}…`);
-        await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt));
+        const status = Number(err?.status);
+        if (status && ![408, 429, 500, 502, 503, 504].includes(status)) throw err;
+        if (![500, 503].includes(status) || /\bDEADLINE_EXCEEDED\b/i.test(err.message)) break;
+
+        const backoff = 1500 * 2 ** attempt;
+        if (attempt === 2 || performance.now() + backoff >= modelDeadline) break;
+        console.warn(`Gemini ${model} quá tải (${status}), thử lại lần ${attempt + 1}…`);
+        await delay(backoff);
+        continue;
       }
+      if (!response.text) throw new Error("Gemini không trả về kết quả (có thể bị chặn bởi bộ lọc an toàn).");
+      const data = JSON.parse(response.text);
+      META.set(data, { provider: "gemini", model });
+      return data;
     }
   }
-  throw lastErr;
+  throw lastErr ?? new Error("Đã hết thời gian gọi Gemini.");
 }
 
 async function askClaude({ system, schema, image, images = image ? [image] : [], text }) {

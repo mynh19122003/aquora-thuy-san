@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGate } from "../src/ai-gate.js";
 import { diagnoseDemo, diseasesForPrompt, requestOf } from "../src/ai.js";
-import { diseases } from "../src/catalog.js";
+import { diseases, SPECIES } from "../src/catalog.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -19,6 +19,19 @@ test("giới hạn số lần gọi cùng lúc: lần sau chờ lần trước x
   await assert.rejects(() => slow("d", 10), { busy: true });
   await long;
   assert.ok(events.includes("busy"));
+});
+
+test("lượt gọi có thể đặt thời gian xếp hàng ngắn hơn giới hạn chung", async () => {
+  const gate = createGate({ concurrency: 1, queueWaitMs: 500 });
+  const running = gate.run("t", () => sleep(120));
+  try {
+    await assert.rejects(
+      () => gate.run("t", () => assert.fail("Lượt gọi đã hết thời gian chờ"), { queueWaitLimitMs: 20 }),
+      { busy: true }
+    );
+  } finally {
+    await running;
+  }
 });
 
 test("giới hạn mỗi phút: vượt mức thì xếp hàng, quá thời gian chờ thì báo bận", async () => {
@@ -120,6 +133,32 @@ test("schema chẩn đoán không chứa enum mã bệnh dù lời nhắc gửi 
     assert.equal(Object.hasOwn(field, "enum"), false);
   }
   assert.equal([...req.system.matchAll(/^- id: /gm)].length, diseases.length);
+});
+
+test("toàn bộ loài và Đối tượng khác giữ đủ ứng viên trong 30.000 ký tự", () => {
+  for (const species of [...Object.keys(SPECIES), "", "loai-chua-co"]) {
+    const { system, diseaseIds } = requestOf({ species, diseases });
+    assert.ok(system.length <= 30_000, `${species || "Đối tượng khác"}: ${system.length} ký tự`);
+    assert.deepEqual(diseaseIds, diseasesForPrompt(diseases, species).map((d) => d.id));
+    const detailCount = [...system.matchAll(/^  Dấu hiệu:/gm)].length;
+    assert.equal(detailCount, diseases.filter((d) => d.species.includes(species)).length);
+    assert.equal([...system.matchAll(/^- id: .* \| .* \| .+$/gm)].length, diseaseIds.length - detailCount);
+  }
+});
+
+test("kinh nghiệm đã duyệt dùng phần dung lượng còn lại và chỉ nhắc bệnh ứng viên", () => {
+  const notesByDisease = new Map([
+    ["dom-trang", [{ title: "Ghi chú ngoài nhóm", content: "Không đưa vào lời nhắc." }]],
+    ["lien-cau-khuan", [
+      { title: "Ghi chú đúng loài", content: "Dữ liệu tham khảo." },
+      { title: "Ghi chú vượt dung lượng", content: "Dữ liệu ".repeat(250) },
+    ]],
+  ]);
+  const { system } = requestOf({ species: "ca-ro-phi", notesByDisease });
+  assert.ok(system.length <= 30_000);
+  assert.match(system, /Ghi chú đúng loài/);
+  assert.match(system, /Quy tắc về độ tin cậy giữ nguyên\.$/);
+  assert.doesNotMatch(system, /Ghi chú ngoài nhóm|Ghi chú vượt dung lượng/);
 });
 
 test("chẩn đoán demo vẫn nhận từ khoá cũ và trả unknown cho Cua biển", () => {

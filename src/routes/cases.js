@@ -4,11 +4,11 @@ import { createRouter } from "../http/router.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { productById } from "../catalog.js";
 import { getLibrary, publicDisease } from "../library.js";
-import { aiConfigured, diagnose, diagnoseDemo, diseasesForPrompt, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult } from "../ai.js";
+import { aiConfigured, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult } from "../ai.js";
 import { userFromRequest } from "../accounts.js";
 import { store } from "../store.js";
 import { prepareImage } from "../images.js";
-import { promptSection, publishedByDisease } from "../knowledge.js";
+import { publishedByDisease } from "../knowledge.js";
 import { createLimiter, LIMITS, limitByIp, tooMany } from "../http/rate-limit.js";
 import { aiInfo, clip, logEntry, newId, normalizePhone, PHONE_RE, upload } from "../http/common.js";
 
@@ -150,10 +150,7 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
           pondInfo,
           region,
           speciesOther,
-          // Chỉ gửi kinh nghiệm của các bệnh có trong danh mục đưa vào lời nhắc.
-          notesText: promptSection(
-            new Map([...notes].filter(([id]) => diseasesForPrompt(lib.diseases, species).some((d) => d.id === id)))
-          ),
+          notesByDisease: notes,
           diseases: lib.diseases,
         })
       : diagnoseDemo({ description, species, hasImage: pics.length > 0, diseases: lib.diseases });

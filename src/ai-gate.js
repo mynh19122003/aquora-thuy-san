@@ -58,7 +58,7 @@ export function createGate({
     }
   }
 
-  async function acquire() {
+  async function acquire(queueWaitLimitMs) {
     if (cooldownUntil > now()) throw new AiBusyError();
     if (!waiters.length && slotFree()) return take();
     await new Promise((resolve, reject) => {
@@ -66,7 +66,7 @@ export function createGate({
       w.timer = setTimeout(() => {
         waiters.splice(waiters.indexOf(w), 1);
         reject(new AiBusyError("Nhiều người đang dùng AI cùng lúc, vui lòng thử lại sau ít phút."));
-      }, queueWaitMs);
+      }, Math.min(queueWaitMs, queueWaitLimitMs));
       w.timer.unref?.();
       waiters.push(w);
       pump();
@@ -79,9 +79,9 @@ export function createGate({
   }
 
   /** Chạy fn() khi tới lượt. Lỗi hết lượt (429) thì bật tạm ngưng. */
-  async function run(kind, fn) {
+  async function run(kind, fn, { queueWaitLimitMs = Infinity } = {}) {
     try {
-      await acquire();
+      await acquire(queueWaitLimitMs);
     } catch (err) {
       onEvent(kind, "busy");
       throw err;
