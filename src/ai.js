@@ -8,7 +8,7 @@ import { promptSection } from "./knowledge.js";
 const MODEL = "claude-opus-5-5";
 
 // Phiên bản lời nhắc: đổi khi sửa SYSTEM_PROMPT / WATER_PROMPT, để nhật ký biết mỗi kết quả do bản nào tạo ra.
-export const PROMPT_VERSION = { diagnose: "chan-doan-2026-12-10", water: "nuoc-ao-2026-11-20", nutrition: "dinh-duong-2026-11-25", chat: "tro-chuyen-2026-12-09" };
+export const PROMPT_VERSION = { diagnose: "chan-doan-2026-12-10-ngoai-thu-vien", water: "nuoc-ao-2026-11-20", nutrition: "dinh-duong-2026-11-25", chat: "tro-chuyen-2026-12-09" };
 
 // Nhà cung cấp và model THỰC SỰ trả lời (Gemini có thể chuyển sang model dự phòng khi quá tải).
 const META = new WeakMap();
@@ -48,10 +48,17 @@ const gemini = process.env.GEMINI_API_KEY
 const speciesGroupNames = GROUPS.map((group) => group.name.toLowerCase()).join(", ");
 
 const DIAGNOSIS_PROMPT_MAX_CHARS = 30_000;
+const OUTSIDE_CATALOG_ACTIONS = [
+  "Kiểm tra và theo dõi chất lượng nước ao.",
+  "Cách ly vật nuôi có dấu hiệu bệnh nếu có thể.",
+  "Giảm lượng thức ăn nếu vật nuôi ăn kém.",
+  "Liên hệ chuyên gia để được hướng dẫn lấy mẫu.",
+];
 const diagnosisIntro = `Bạn là chuyên gia bệnh học thuỷ sản, hỗ trợ người nuôi tại Việt Nam chẩn đoán sơ bộ qua ảnh và mô tả. Các nhóm nuôi trong hệ thống gồm ${speciesGroupNames}.`;
 const diagnosisInstructions = `Nhiệm vụ:
 1. Quan sát kỹ ảnh (nếu có) và mô tả của người nuôi. Xác định loài nuôi và các dấu hiệu bệnh lý nhìn thấy được.
-2. Chỉ chọn mã bệnh (disease_id) khi dấu hiệu quan sát được phù hợp. Xét bệnh của loài đã chọn trước. Chỉ cân nhắc ứng viên phụ khi dấu hiệu phù hợp với bệnh và có căn cứ về loài nhận diện. Nếu có đủ dữ kiện cho thấy vật nuôi khoẻ mạnh, dùng "healthy". Nếu ảnh mờ, thiếu dữ kiện hoặc không có bệnh phù hợp trong danh mục, dùng "unknown" và điền photo_tips với mẹo chụp lại, chẳng hạn chụp cận vùng tổn thương, đủ sáng và lấy nét.
+2. Ưu tiên dò danh mục, xét bệnh của loài đã chọn trước. Chỉ chọn mã bệnh (disease_id) khi dấu hiệu phù hợp, và chỉ chọn ứng viên phụ khi có căn cứ về loài nhận diện. Nếu đủ dữ kiện cho thấy vật nuôi khoẻ mạnh, dùng "healthy". Nếu thiếu dữ kiện, dùng "unknown" và điền photo_tips với mẹo chụp lại.
+   Chỉ điền outside_catalog khi không có bệnh phù hợp trong danh mục nhưng ảnh hoặc mô tả có dấu hiệu bệnh rõ. Giữ disease_id = "unknown", nêu tên bệnh nghi ngờ bằng tiếng Việt, tác nhân nghi ngờ (hoặc "Chưa rõ"), dấu hiệu thực có và chọn 2–4 việc phù hợp trong actions. Dùng cùng độ tin cậy cho nhận định và confidence cấp ngoài. Trình bày đây là nhận định sơ bộ, không nêu tên thuốc, liều hoặc chất cấm trong bất kỳ trường nào của ca này. Bỏ outside_catalog ở mọi trường hợp khác.
 3. Đánh giá độ tin cậy (confidence, 0–100) một cách trung thực và có hiệu chỉnh:
    - 85–95: dấu hiệu đặc trưng rõ ràng trên ảnh chất lượng tốt, khớp mô tả.
    - 60–84: dấu hiệu phù hợp nhưng có thể nhầm với bệnh khác.
@@ -157,6 +164,23 @@ const DIAGNOSIS_SCHEMA = {
     needs_lab_test: { type: "boolean" },
     immediate_actions: { type: "array", items: { type: "string" }, description: "2–4 việc cần làm ngay" },
     photo_tips: { type: "string", description: "Gợi ý chụp ảnh tốt hơn nếu ảnh chưa đủ rõ, để trống nếu không cần" },
+    outside_catalog: {
+      type: "object",
+      additionalProperties: false,
+      description: "Nhận định sơ bộ khi disease_id là unknown, không khớp danh mục và có dấu hiệu bệnh rõ",
+      required: ["name", "agent", "signs", "actions", "confidence"],
+      properties: {
+        name: { type: "string", description: "Tên bệnh nghi ngờ bằng tiếng Việt" },
+        agent: { type: "string", description: "Tác nhân nghi ngờ hoặc Chưa rõ" },
+        signs: { type: "array", items: { type: "string" }, description: "Dấu hiệu thấy trên ảnh hoặc có trong mô tả" },
+        actions: {
+          type: "array",
+          items: { type: "string", enum: OUTSIDE_CATALOG_ACTIONS },
+          description: "Chọn 2–4 việc phù hợp, không trùng lặp",
+        },
+        confidence: { type: "integer", description: "Độ tin cậy 0–100" },
+      },
+    },
   },
 };
 
@@ -183,10 +207,36 @@ function callAi(kind, req) {
   return aiGate.run(kind, () => askGemini(req, deadline), { queueWaitLimitMs: GEMINI_QUEUE_MS });
 }
 
+function normalizeOutsideCatalog(result, hasImage) {
+  const suggestion = result.outside_catalog;
+  if (result.disease_id !== "unknown" || !Number.isInteger(result.confidence) || result.confidence <= 0 || !suggestion)
+    return null;
+  const clean = (value, max) => typeof value === "string" ? shorten(value, max) : "";
+  const name = clean(suggestion.name, 120);
+  const agent = clean(suggestion.agent, 200);
+  const signs = Array.isArray(suggestion.signs)
+    ? suggestion.signs.map((sign) => clean(sign, 200)).filter(Boolean).slice(0, 8)
+    : [];
+  const actions = Array.isArray(suggestion.actions)
+    ? [...new Set(suggestion.actions.filter((action) => OUTSIDE_CATALOG_ACTIONS.includes(action)))]
+    : [];
+  if (!name || !agent || !signs.length || actions.length < 2 || !Number.isInteger(suggestion.confidence) || suggestion.confidence <= 0)
+    return null;
+  return { name, agent, signs, actions, confidence: Math.min(hasImage ? 100 : 60, suggestion.confidence) };
+}
+
 export async function diagnose(input) {
   const { diseaseIds, ...request } = requestOf(input);
   const result = await callAi("diagnose", request);
   const candidateIds = new Set(diseaseIds);
+  const outside = normalizeOutsideCatalog(result, request.images.length > 0);
+  if (outside) {
+    result.outside_catalog = outside;
+    result.confidence = outside.confidence;
+    result.immediate_actions = outside.actions;
+  } else {
+    delete result.outside_catalog;
+  }
   if (!candidateIds.has(result.disease_id) && result.disease_id !== "healthy" && result.disease_id !== "unknown") {
     result.disease_id = "unknown";
     // Theo lời nhắc, dưới 60 là mức tin cậy thấp.

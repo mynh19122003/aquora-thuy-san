@@ -114,17 +114,29 @@ Catalog _catalog({
       'galleries': {'diagnose': diagnoseGallery},
     });
 
-DiagnoseResponse _diagnosis(int confidence, {String diseaseId = 'ems'}) =>
+const _outsideNotice = 'Chưa có trong thư viện — nhận định tham khảo của AI, cần chuyên gia xác nhận';
+const _outsideSuggestion = {
+  'name': 'Hội chứng tổn thương vây',
+  'agent': 'Chưa rõ',
+  'signs': ['Vây rách ở nhiều cá'],
+  'actions': ['Kiểm tra và theo dõi chất lượng nước ao.', 'Liên hệ chuyên gia để được hướng dẫn lấy mẫu.'],
+  'confidence': 78,
+};
+
+DiagnoseResponse _diagnosis(int confidence, {String diseaseId = 'ems', bool outside = false}) =>
     DiagnoseResponse.fromJson(jsonDecode(jsonEncode({
       'id': 'ca12345',
       'result': {
         'species': 'Tôm thẻ chân trắng',
         'disease_id': diseaseId,
         'confidence': confidence,
-        'summary': 'Nhận định.'
+        'summary': 'Nhận định.',
+        if (diseaseId == 'unknown') 'photo_tips': 'Chụp cận vùng tổn thương.',
+        if (outside) 'outside_catalog': _outsideSuggestion,
       },
       'disease': diseaseId == 'ems' ? _disease : null,
       'products': [_product],
+      if (outside) 'outside_catalog_notice': _outsideNotice,
     })) as Map<String, dynamic>);
 
 Future<void> _pump(
@@ -281,6 +293,30 @@ void main() {
       await _pump(tester, DiagnosisResultScreen(_diagnosis(80, diseaseId: 'unknown')));
       expect(find.text('Nên gửi mẫu xét nghiệm'), findsOneWidget);
       expect(find.textContaining('chưa xác định được'), findsWidgets);
+      expect(find.text('Thử lại cho rõ hơn'), findsOneWidget);
+      expect(find.text('Chụp cận vùng tổn thương.'), findsOneWidget);
+      expect(find.text(_outsideNotice), findsNothing);
+    });
+
+    testWidgets('nhận định ngoài thư viện có cảnh báo, dấu hiệu, cách xử lý và liên hệ chuyên gia', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(80, diseaseId: 'unknown', outside: true)));
+      expect(find.text(_outsideNotice), findsOneWidget);
+      expect(find.text('Hội chứng tổn thương vây'), findsOneWidget);
+      expect(find.text('Vây rách ở nhiều cá'), findsOneWidget);
+      expect(find.text('Kiểm tra và theo dõi chất lượng nước ao.'), findsOneWidget);
+      expect(find.text('Nên gửi mẫu xét nghiệm'), findsOneWidget);
+      expect(find.text('Liên hệ chuyên gia'), findsWidgets);
+      expect(find.text('Thử lại cho rõ hơn'), findsNothing);
+      expect(find.text('Phác đồ điều trị'), findsNothing);
+    });
+
+    testWidgets('khớp thư viện vẫn hiện phác đồ và chi tiết bệnh', (tester) async {
+      await _pump(tester, DiagnosisResultScreen(_diagnosis(90, outside: true)));
+      expect(find.text('Hoại tử gan tuỵ cấp'), findsOneWidget);
+      expect(find.text('Phác đồ điều trị'), findsOneWidget);
+      expect(find.text('Giảm thức ăn'), findsOneWidget);
+      expect(find.text('Xem chi tiết bệnh'), findsOneWidget);
+      expect(find.text(_outsideNotice), findsNothing);
     });
 
     testWidgets('chưa đăng nhập: nói rõ chuyên gia sẽ gọi báo kết quả', (tester) async {

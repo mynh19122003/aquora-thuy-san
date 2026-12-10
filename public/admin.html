@@ -79,6 +79,7 @@
       <button class="nav-item" type="button" data-tab="knowledge"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><span>Kiến thức kỹ thuật viên</span></button>
       <div class="nav-group">Nội dung app</div>
       <button class="nav-item" type="button" data-tab="library"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>Thư viện bệnh &amp; ảnh</span></button>
+      <button class="nav-item" type="button" data-tab="outside-catalog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M10 7v6M7 10h6"/></svg><span>Bệnh AI gợi ý ngoài thư viện</span></button>
       <button class="nav-item" type="button" data-tab="nutrition"><svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="9" cy="8" rx="4" ry="3"/><ellipse cx="16" cy="9" rx="4" ry="3"/><ellipse cx="7" cy="15" rx="4" ry="3"/><ellipse cx="16" cy="16" rx="4" ry="3"/></svg><span>Dinh dưỡng</span></button>
       <button class="nav-item" type="button" data-tab="staff" id="stafftab" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Quản trị viên</span></button>
     </nav>
@@ -106,6 +107,7 @@
       <p class="small muted" style="margin:8px 0 0">Gọi lại đúng số điện thoại đó để xác minh là chủ tài khoản, rồi mới đặt và đọc mật khẩu tạm cho họ. Người nuôi đăng nhập bằng mật khẩu tạm và phải đổi mật khẩu mới ngay. Nhật ký ghi tên người đặt.</p>
     </details>
     <div id="aiacc" class="small" hidden style="margin:0 0 12px;padding:10px 12px;border:1px solid #e5e2db;border-radius:12px;overflow-x:auto"></div>
+    <button class="chip" id="back-outside-catalog" type="button" hidden style="margin-bottom:12px">Quay lại danh sách gợi ý</button>
     <div id="aiusage" class="small" hidden style="margin:0 0 12px;padding:10px 12px;border:1px solid #e5e2db;border-radius:12px"></div>
     <form id="kform" hidden style="margin:16px 0;padding:16px;border:1px solid var(--line,#e5e2db);border-radius:16px;display:grid;gap:10px;max-width:760px">
       <strong>Thêm kinh nghiệm điều trị mới</strong>

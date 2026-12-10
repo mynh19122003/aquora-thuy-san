@@ -430,6 +430,33 @@ class Differential {
   final int probability;
 }
 
+class OutsideCatalogDiagnosis {
+  const OutsideCatalogDiagnosis({
+    required this.name,
+    required this.agent,
+    required this.signs,
+    required this.actions,
+    required this.confidence,
+  });
+
+  final String name, agent;
+  final List<String> signs, actions;
+  final int confidence;
+
+  static OutsideCatalogDiagnosis? fromJson(Object? value) {
+    final json = _map(value);
+    final name = _str(json['name']).trim();
+    if (name.isEmpty) return null;
+    return OutsideCatalogDiagnosis(
+      name: name,
+      agent: _str(json['agent']),
+      signs: _strings(json['signs']),
+      actions: _strings(json['actions']),
+      confidence: _int(json['confidence']).clamp(0, 100).toInt(),
+    );
+  }
+}
+
 class DiagnosisResult {
   const DiagnosisResult({
     required this.species,
@@ -444,6 +471,7 @@ class DiagnosisResult {
     required this.photoTips,
     required this.demo,
     required this.aiError,
+    this.outsideCatalog,
   });
 
   final String species, diseaseId, summary, imageQuality, photoTips;
@@ -451,6 +479,7 @@ class DiagnosisResult {
   final List<String> observedSigns, immediateActions;
   final List<Differential> differentials;
   final bool needsLabTest, demo, aiError;
+  final OutsideCatalogDiagnosis? outsideCatalog;
 
   factory DiagnosisResult.fromJson(Map<String, dynamic> j) => DiagnosisResult(
         species: _str(j['species']),
@@ -466,6 +495,7 @@ class DiagnosisResult {
         photoTips: _str(j['photo_tips']),
         demo: j['demo'] == true,
         aiError: j['aiError'] == true,
+        outsideCatalog: j['disease_id'] == 'unknown' ? OutsideCatalogDiagnosis.fromJson(j['outside_catalog']) : null,
       );
 }
 
@@ -478,6 +508,11 @@ class DiagnoseResponse {
   final Disease? disease;
   final List<Product> products;
   final Map<String, dynamic> raw;
+
+  String get outsideCatalogNotice {
+    final notice = _str(raw['outside_catalog_notice']);
+    return notice.isNotEmpty ? notice : 'Chưa có trong thư viện — nhận định tham khảo của AI, cần chuyên gia xác nhận';
+  }
 
   factory DiagnoseResponse.fromJson(Map<String, dynamic> j) => DiagnoseResponse(
         id: _str(j['id']),

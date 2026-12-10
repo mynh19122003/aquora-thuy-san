@@ -9,10 +9,22 @@ import 'widgets.dart';
 /// Nội dung chia sẻ kết quả chẩn đoán (Zalo, tin nhắn…): ngắn gọn, đủ để kỹ thuật viên / người nhà nắm tình hình.
 String diagnosisShareText(DiagnoseResponse res, {String speciesName = ''}) {
   final r = res.result;
+  final outside = res.disease == null ? r.outsideCatalog : null;
+  final heading = '$appName · Kết quả chẩn đoán${speciesName.isEmpty ? '' : ' ($speciesName)'}';
+  if (outside != null) {
+    return [
+      heading,
+      res.outsideCatalogNotice,
+      'Bệnh nghi ngờ: ${outside.name}',
+      if (outside.signs.isNotEmpty) 'Dấu hiệu: ${outside.signs.join(', ')}',
+      if (outside.actions.isNotEmpty) 'Việc nên làm ngay:\n${outside.actions.map((a) => '- $a').join('\n')}',
+      if (res.id.isNotEmpty) 'Mã ca: ${res.id}',
+    ].join('\n');
+  }
   final title = res.disease?.name ??
       switch (r.diseaseId) { 'healthy' => 'Chưa thấy dấu hiệu bệnh', _ => 'Chưa xác định được bệnh' };
   return [
-    '$appName · Kết quả chẩn đoán${speciesName.isEmpty ? '' : ' ($speciesName)'}',
+    heading,
     'Kết quả: $title · độ tin cậy ${r.confidence}%',
     if (r.summary.isNotEmpty) 'Nhận định: ${r.summary}',
     if (r.immediateActions.isNotEmpty) 'Việc cần làm ngay:\n${r.immediateActions.map((a) => '- $a').join('\n')}',

@@ -1,16 +1,17 @@
 // Ca của người nuôi: chẩn đoán bệnh qua ảnh / mô tả, chẩn đoán nước ao, yêu cầu chuyên gia gọi lại.
 import express from "express";
+import { createHash } from "node:crypto";
 import { createRouter } from "../http/router.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { productById } from "../catalog.js";
 import { getLibrary, publicDisease } from "../library.js";
-import { aiConfigured, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult } from "../ai.js";
+import { aiConfigured, diagnose, diagnoseDemo, diagnoseWater, diagnoseWaterDemo, normalizeWaterResult, PROMPT_VERSION } from "../ai.js";
 import { userFromRequest } from "../accounts.js";
 import { store } from "../store.js";
 import { prepareImage } from "../images.js";
 import { publishedByDisease } from "../knowledge.js";
 import { createLimiter, LIMITS, limitByIp, tooMany } from "../http/rate-limit.js";
-import { aiInfo, clip, logEntry, newId, normalizePhone, PHONE_RE, upload } from "../http/common.js";
+import { aiInfo, clip, EXTRA_LABELS, logEntry, newId, normalizePhone, PHONE_RE, upload } from "../http/common.js";
 
 const router = createRouter();
 
@@ -94,12 +95,80 @@ const caseUpload = upload.fields([
   { name: "image", maxCount: 1 },
 ]);
 
+const OUTSIDE_CATALOG_NOTICE = "Chưa có trong thư viện — nhận định tham khảo của AI, cần chuyên gia xác nhận";
+const DIAGNOSIS_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+const pendingDiagnoses = new Map();
+
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+function fingerprintOf(files, description, species) {
+  const input = files.length
+    ? files.map(({ buffer }) => sha256(buffer)).sort()
+    : description.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+  return sha256(JSON.stringify([species, input]));
+}
+
+// Ca gửi đồng thời trong cùng tiến trình chờ ca đầu lưu kết quả, sau đó tra kho lại.
+async function withDiagnosisFingerprint(fingerprint, fn) {
+  while (pendingDiagnoses.has(fingerprint)) await pendingDiagnoses.get(fingerprint);
+  let finish;
+  pendingDiagnoses.set(fingerprint, new Promise((resolve) => { finish = resolve; }));
+  try {
+    return await fn();
+  } finally {
+    pendingDiagnoses.delete(fingerprint);
+    finish();
+  }
+}
+
+async function findPreviousDiagnosis(fingerprint, promptVersion, lib) {
+  const cutoff = Date.now() - DIAGNOSIS_MAX_AGE_MS;
+  const cases = await store.find("leads", { diagnosisFingerprint: fingerprint });
+  let previousAI, expert;
+  for (const { ai, lab } of cases) {
+    if (ai?.promptVersion !== promptVersion || !(Date.parse(ai.at) >= cutoff)) continue;
+    const label = lab?.label;
+    const disease = Object.hasOwn(lib.diseaseById, label) && lib.diseaseById[label];
+    const expertName = disease?.name || (Object.hasOwn(EXTRA_LABELS, label) && EXTRA_LABELS[label]);
+    if (expertName && Date.parse(lab.at) >= cutoff && (!expert || lab.at > expert.at)) {
+      expert = {
+        provider: null,
+        model: "chuyen-gia",
+        expertLabel: expertName,
+        promptVersion,
+        at: lab.at,
+        result: {
+          species: ai.result?.species || "",
+          disease_id: disease || label === "healthy" ? label : "unknown",
+          confidence: 100,
+          summary: `Kết quả đã được chuyên gia xác nhận: ${expertName}.`,
+          observed_signs: [],
+          differentials: [],
+          image_quality: ai.result?.image_quality || "",
+          needs_lab_test: false,
+          immediate_actions: [],
+          photo_tips: "",
+        },
+      };
+    }
+    const result = ai.result;
+    if (!result || !ai.provider || ai.provider === "demo" || result.demo || result.aiError || result.image_quality === "kem") continue;
+    const valid = Object.hasOwn(lib.diseaseById, result.disease_id)
+      || result.disease_id === "healthy"
+      || (result.disease_id === "unknown" && result.outside_catalog);
+    if (valid && (!previousAI || ai.at > previousAI.at)) previousAI = ai;
+  }
+  return expert || previousAI;
+}
+
 /** Phản hồi chẩn đoán từ kết quả AI đã có (dùng cả khi trả lại ca đã xử lý cho yêu cầu gửi lặp). */
 async function diagnoseResponse(id, result, lib, notes) {
   const baseDisease = lib.diseaseById[result.disease_id] || null;
   const disease = baseDisease && { ...publicDisease(baseDisease), advisorNotes: notes.get(baseDisease.id) || [] };
   const products = disease ? disease.productIds.map((pid) => productById[pid]).filter(Boolean) : [];
-  return { id, result, disease, products };
+  return {
+    id, result, disease, products,
+    ...(result.outside_catalog ? { outside_catalog_notice: OUTSIDE_CATALOG_NOTICE } : {}),
+  };
 }
 
 router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
@@ -131,64 +200,80 @@ router.post("/api/diagnose", diagnoseIp, caseUpload, async (req, res) => {
     if (pic.error) return res.status(400).json({ error: pic.error });
     pics.push(pic);
   }
-  const id = newId();
-  const imageFiles = [];
-  for (const [i, pic] of pics.entries()) {
-    const file = i === 0 ? `${id}.${pic.ext}` : `${id}-${i + 1}.${pic.ext}`;
-    await store.saveImage(file, pic.buffer, pic.mime);
-    imageFiles.push(file);
-  }
+  const diagnosisFingerprint = fingerprintOf(files, description, species);
+  return withDiagnosisFingerprint(diagnosisFingerprint, async () => {
+    if (clientRef) {
+      const done = await store.findOne("leads", { clientRef, phone });
+      if (done?.ai?.result) return res.json(await diagnoseResponse(done.id, done.ai.result, lib, notes));
+    }
+    const promptVersion = PROMPT_VERSION.diagnose;
+    const previous = await findPreviousDiagnosis(diagnosisFingerprint, promptVersion, lib);
+    const id = newId();
+    const imageFiles = [];
+    for (const [i, pic] of pics.entries()) {
+      const file = i === 0 ? `${id}.${pic.ext}` : `${id}-${i + 1}.${pic.ext}`;
+      await store.saveImage(file, pic.buffer, pic.mime);
+      imageFiles.push(file);
+    }
 
-  const user = await userFromRequest(req);
-  let result;
-  try {
-    result = aiConfigured()
-      ? await diagnose({
-          images: pics.map((p) => p.ai),
-          description,
-          species,
-          pondInfo,
-          region,
-          speciesOther,
-          notesByDisease: notes,
-          diseases: lib.diseases,
-        })
-      : diagnoseDemo({ description, species, hasImage: pics.length > 0, diseases: lib.diseases });
-  } catch (err) {
-    if (err.busy) console.warn("AI bận / hết lượt:", err.message);
-    else if (err instanceof Anthropic.RateLimitError) console.error("AI rate limited");
-    else if (err instanceof Anthropic.APIError) console.error("AI API error:", err.status, err.message);
-    else console.error("AI error:", err);
-    result = { ...diagnoseDemo({ description, species, hasImage: pics.length > 0, diseases: lib.diseases }), aiError: true };
-  }
+    const user = await userFromRequest(req);
+    let ai = previous;
+    if (!ai) {
+      let result;
+      const demo = () => diagnoseDemo({ description, species, hasImage: pics.length > 0, diseases: lib.diseases });
+      try {
+        result = aiConfigured()
+          ? await diagnose({
+              images: pics.map((p) => p.ai),
+              description,
+              species,
+              pondInfo,
+              region,
+              speciesOther,
+              notesByDisease: notes,
+              diseases: lib.diseases,
+            })
+          : demo();
+      } catch (err) {
+        if (err.busy) console.warn("AI bận / hết lượt:", err.message);
+        else if (err instanceof Anthropic.RateLimitError) console.error("AI rate limited");
+        else if (err instanceof Anthropic.APIError) console.error("AI API error:", err.status, err.message);
+        else console.error("AI error:", err);
+        result = { ...demo(), aiError: true };
+      }
+      ai = { ...aiInfo(result, "diagnose"), promptVersion, knowledgeIds: [...notes.values()].flat().map((n) => n.id), result };
+    }
 
-  const response = await diagnoseResponse(id, result, lib, notes);
-  const ai = { ...aiInfo(result, "diagnose"), knowledgeIds: [...notes.values()].flat().map((n) => n.id), result };
+    const { result } = ai;
+    const response = await diagnoseResponse(id, result, lib, notes);
+    const detail = `${ai.model} · ${response.disease?.name || result.disease_id} · ${result.confidence}%${imageFiles.length > 1 ? ` · ${imageFiles.length} ảnh` : ""}`;
+    await store.add("leads", {
+      id,
+      createdAt: new Date().toISOString(),
+      type: "chan-doan",
+      name,
+      phone,
+      species,
+      speciesOther,
+      region,
+      description,
+      pondInfo,
+      image: imageFiles[0] || null, // ảnh đầu (kho dữ liệu, app bản cũ dùng)
+      images: imageFiles,
+      clientRef,
+      diagnosisFingerprint,
+      trainConsent: consentOf(req.body),
+      diagnosis: { disease_id: result.disease_id, name: response.disease?.name || ai.expertLabel || null, confidence: result.confidence },
+      ...(result.outside_catalog ? { hasOutsideCatalog: true } : {}),
+      status: "moi",
+      note: "",
+      userId: user?.id || null,
+      ai,
+      log: [logEntry("AI", "ket-qua-ai", previous ? `dùng lại kết quả đã có · ${detail}` : detail)],
+    });
 
-  await store.add("leads", {
-    id,
-    createdAt: new Date().toISOString(),
-    type: "chan-doan",
-    name,
-    phone,
-    species,
-    speciesOther,
-    region,
-    description,
-    pondInfo,
-    image: imageFiles[0] || null, // ảnh đầu (kho dữ liệu, app bản cũ dùng)
-    images: imageFiles,
-    clientRef,
-    trainConsent: consentOf(req.body),
-    diagnosis: { disease_id: result.disease_id, name: response.disease?.name || null, confidence: result.confidence },
-    status: "moi",
-    note: "",
-    userId: user?.id || null,
-    ai,
-    log: [logEntry("AI", "ket-qua-ai", `${ai.model} · ${response.disease?.name || result.disease_id} · ${result.confidence}%${imageFiles.length > 1 ? ` · ${imageFiles.length} ảnh` : ""}`)],
+    res.json(response);
   });
-
-  res.json(response);
 });
 
 router.post("/api/contact", limitByIp("contact", LIMITS.contact), async (req, res) => {

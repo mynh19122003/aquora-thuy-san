@@ -24,8 +24,25 @@ async function page(kind, req, res) {
   const [rows, total] = await Promise.all([store.find(kind, {}, { limit, skip }), store.count(kind, {})]);
   res.set("X-Total-Count", String(total)).json(rows);
 }
-router.get("/api/admin/leads", requireAdmin, (req, res) => page("leads", req, res));
+router.get("/api/admin/leads", requireAdmin, async (req, res) => {
+  if (typeof req.query.caseId !== "string" || !req.query.caseId) return page("leads", req, res);
+  const lead = await store.get("leads", req.query.caseId);
+  res.json(lead ? [lead] : []);
+});
 router.get("/api/admin/orders", requireAdmin, (req, res) => page("orders", req, res));
+
+router.get("/api/admin/outside-catalog", requireAdmin, async (_req, res) => {
+  const groups = new Map();
+  const leads = await store.find("leads", { hasOutsideCatalog: true });
+  for (const lead of leads) {
+    const name = lead.ai.result.outside_catalog.name;
+    const key = name.normalize("NFC").toLocaleLowerCase("vi");
+    if (!groups.has(key)) groups.set(key, { name, cases: [] });
+    groups.get(key).cases.push({ id: lead.id, createdAt: lead.createdAt });
+  }
+  const rows = [...groups.values()].map((group) => ({ ...group, count: group.cases.length }));
+  res.json(rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "vi")));
+});
 
 // Kết quả xét nghiệm của chuyên gia cho một ca. Có thể đưa ảnh vào kho dữ liệu đã gắn nhãn (để huấn luyện AI sau này).
 router.post("/api/admin/leads/:id/lab", requireAdmin, async (req, res) => {

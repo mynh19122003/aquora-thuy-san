@@ -6,6 +6,7 @@ const getToken = () => { try { return localStorage.getItem(TOKEN) || ""; } catch
 const setToken = (t) => { try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch {} };
 let me = null;
 let tab = "overview";
+let openedLeadId = null;
 const STATUS = { moi: "Mới", "da-lien-he": "Đã liên hệ", "dang-theo-doi": "Đang theo dõi", "hoan-tat": "Hoàn tất" };
 const ROLE = { owner: "Quản trị chính", admin: "Quản trị viên" };
 const actor = () => (me ? me.name || me.phone : "");
@@ -231,11 +232,13 @@ const PAGE = {
   dataset: ["Kho dữ liệu AI", "Ảnh đã xét nghiệm xác nhận, độ chính xác và chi phí AI"],
   knowledge: ["Kiến thức kỹ thuật viên", "Kinh nghiệm điều trị cho AI và app dùng"],
   library: ["Thư viện bệnh & ảnh", "Bài cẩm nang và ảnh minh hoạ trong app"],
+  "outside-catalog": ["Bệnh AI gợi ý ngoài thư viện", "Mở ca gốc để kiểm tra trước khi bổ sung bệnh vào thư viện."],
   nutrition: ["Dinh dưỡng", "Bảng khẩu phần, cẩm nang cho ăn, câu hỏi gửi AI"],
   staff: ["Quản trị viên", "Cấp quyền và đặt lại mật khẩu cho nhân viên"],
 };
 function setTab(name) {
   tab = name;
+  openedLeadId = null;
   pageLimit = 200;
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   const [title, sub] = PAGE[tab] || [tab, ""];
@@ -889,13 +892,58 @@ function renderAiReports(table, rows, time) {
     </tr>`).join("") : '<tr><td colspan="5">Chưa có báo cáo AI.</td></tr>'}</tbody>`;
 }
 
+function renderOutsideCatalog(table, groups, time) {
+  table.innerHTML = `<thead><tr><th scope="col">Bệnh nghi ngờ</th><th scope="col">Số ca</th><th scope="col">Ca gốc</th></tr></thead>
+    <tbody>${groups.length ? groups.map((group) => `<tr>
+      <td>${esc(group.name)}</td>
+      <td>${group.count}</td>
+      <td><details><summary>Xem danh sách ca</summary><ul>${group.cases.map((c) => `<li>
+        <button class="chip" type="button" data-open-lead="${esc(c.id)}">Mở ca ${esc(c.id)}</button>
+        <span class="small muted">${time(c.createdAt)}</span>
+      </li>`).join("")}</ul></details></td>
+    </tr>`).join("") : '<tr><td colspan="3">Chưa có ca AI gợi ý ngoài thư viện.</td></tr>'}</tbody>`;
+}
+
+function leadDiagnosisHtml(lead) {
+  const outside = lead.ai?.result?.outside_catalog;
+  if (outside) {
+    const items = (lines) => `<ul>${lines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>`;
+    return `<strong>${esc(outside.name)}</strong><br>
+      <span class="muted">Gợi ý ngoài thư viện · ${esc(outside.confidence)}%</span>
+      <details><summary>Xem nhận định AI</summary>
+        <div>Tác nhân nghi ngờ: ${esc(outside.agent)}</div>
+        <b>Dấu hiệu</b>${items(outside.signs)}
+        <b>Việc nên làm ngay</b>${items(outside.actions)}
+      </details>`;
+  }
+  const diagnosis = lead.diagnosis;
+  return diagnosis
+    ? `${esc(diagnosis.name || diagnosis.disease_id)}<br><span class="muted">${diagnosis.confidence}%</span>`
+    : "Yêu cầu tư vấn";
+}
+
 let pageLimit = 200;
 document.getElementById("more").addEventListener("click", () => { pageLimit += 200; load(); });
+document.getElementById("back-outside-catalog").addEventListener("click", () => goTab("outside-catalog"));
+document.getElementById("table").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-open-lead]");
+  if (!button) return;
+  setTab("leads");
+  openedLeadId = button.dataset.openLead;
+  const table = document.getElementById("table");
+  table.innerHTML = '<tbody><tr><td role="status">Đang tải ca gốc…</td></tr></tbody>';
+  load();
+  document.getElementById("back-outside-catalog").focus();
+});
+
 async function load() {
+  const requestedTab = tab;
+  const leadId = openedLeadId;
   document.getElementById("tablewrap").hidden = tab in PANES;
   document.getElementById("more").hidden = true;
   document.getElementById("aiusage").hidden = document.getElementById("aiacc").hidden = true;
-  document.getElementById("pwreset").hidden = tab !== "leads";
+  document.getElementById("pwreset").hidden = tab !== "leads" || Boolean(leadId);
+  document.getElementById("back-outside-catalog").hidden = !leadId;
   for (const [k, el] of Object.entries(PANES)) document.getElementById(el).hidden = tab !== k;
   if (tab in PANES) {
     document.getElementById("kform").hidden = document.getElementById("dsbar").hidden = true;
@@ -907,20 +955,25 @@ async function load() {
   document.getElementById("aiusage").hidden = document.getElementById("aiacc").hidden = tab !== "dataset";
   if (tab === "dataset") renderAiUsage();
   if (tab === "knowledge" || tab === "dataset" || tab === "leads") await loadDiseases();
-  const requestedTab = tab;
-  const paged = tab === "leads" || tab === "orders" || tab === "ai-reports";
-  const r = await api(paged ? `/api/admin/${requestedTab}?limit=${pageLimit}` : `/api/admin/${requestedTab}`);
-  if (!r.ok || tab !== requestedTab) return;
+  const paged = !leadId && ["leads", "orders", "ai-reports"].includes(requestedTab);
+  const query = leadId ? `?caseId=${encodeURIComponent(leadId)}` : paged ? `?limit=${pageLimit}` : "";
+  const r = await api(`/api/admin/${requestedTab}${query}`).catch(() => null);
+  if (tab !== requestedTab || openedLeadId !== leadId) return;
+  const t = document.getElementById("table");
+  if (!r?.ok) {
+    if (leadId) t.innerHTML = '<tbody><tr><td role="status">Không tải được ca gốc.</td></tr></tbody>';
+    return;
+  }
   const rows = await r.json();
-  if (tab !== requestedTab) return;
+  if (tab !== requestedTab || openedLeadId !== leadId) return;
   // Ca và đơn chia trang: hiện nút "Tải thêm" khi còn bản ghi cũ hơn.
   const total = Number(r.headers.get("X-Total-Count") || rows.length);
   const more = document.getElementById("more");
   more.hidden = !paged || rows.length >= total;
   more.textContent = `Tải thêm (đang xem ${rows.length}/${total})`;
-  const t = document.getElementById("table");
   const statusSel = (x) => `<select data-id="${x.id}" data-field="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
   const time = (s) => new Date(s).toLocaleString("vi-VN");
+  if (tab === "outside-catalog") { renderOutsideCatalog(t, rows, time); return; }
   if (tab === "ai-reports") { renderAiReports(t, rows, time); return; }
   if (tab === "knowledge") { renderKnowledge(t, rows, time); return; }
   if (tab === "dataset") { renderDataset(t, rows, time); renderAiAccuracy(); return; }
@@ -929,10 +982,10 @@ async function load() {
       <td class="small">${time(x.createdAt)}<br><span class="muted">Mã ca: <b>${esc(x.id)}</b></span>${x.caseId ? `<br><span class="muted">Về ca: ${esc(x.caseId)}</span>` : ""}${x.userId ? '<br><span class="muted">Có tài khoản</span>' : ""}</td>
       <td><strong>${esc(x.name || "—")}</strong><br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td>
       <td class="small" style="max-width:320px">${esc(x.description)}${x.pondInfo ? `<br><span class="muted">Ao: ${esc(x.pondInfo)}</span>` : ""}</td>
-      <td class="small">${x.diagnosis ? `${esc(x.diagnosis.name || x.diagnosis.disease_id)}<br><span class="muted">${x.diagnosis.confidence}%</span>` : "Yêu cầu tư vấn"}</td>
+      <td class="small">${leadDiagnosisHtml(x)}</td>
       <td>${(x.images && x.images.length ? x.images : x.image ? [x.image] : []).map((f, i) => `<a href="#" data-img="${esc(f)}">Ảnh ${i + 1}</a>`).join("<br>") || "—"}</td>
       <td>${statusSel(x)}<input data-id="${x.id}" data-field="note" value="${esc(x.note || "")}" placeholder="Ghi chú nội bộ (người nuôi không thấy)" style="margin-top:6px">${x.userId ? `<textarea data-id="${x.id}" data-field="reply" rows="2" maxlength="1000" placeholder="Nhắn người nuôi (hiện trong app)" style="margin-top:6px;width:100%">${esc(x.reply?.text || "")}</textarea>` : '<div class="small muted" style="margin-top:6px">Khách chưa đăng nhập: gọi điện để báo.</div>'}${labHtml(x)}${logHtml(x)}</td>
-    </tr>`).join("")}</tbody>`;
+    </tr>`).join("") || (leadId ? '<tr><td colspan="6">Không tìm thấy ca gốc.</td></tr>' : "")}</tbody>`;
   } else {
     t.innerHTML = `<thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng</th><th>Trạng thái</th></tr></thead><tbody>${rows.map((x) => `<tr>
       <td><strong>${esc(x.id)}</strong><br><span class="small muted">${time(x.createdAt)}</span></td>

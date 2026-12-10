@@ -32,26 +32,34 @@ class DiagnosisResultScreen extends StatelessWidget {
     final catalog = context.watch<CatalogModel>().catalog;
     final r = response.result;
     final disease = response.disease;
+    final outside = disease == null ? r.outsideCatalog : null;
     final phone = context.select<ProfileModel, String>((p) => p.phone);
     final title = disease?.name ??
+        outside?.name ??
         switch (r.diseaseId) { 'healthy' => 'Chưa thấy dấu hiệu bệnh', _ => 'Chưa xác định được bệnh' };
     final (_, confidenceLabel) = confidenceInfo(r.confidence);
     // Cửa hàng tắt (mặc định): không hiện thuốc kèm giá và nút mua.
     final shop = catalog?.shopEnabled ?? false;
-    final products = shop ? response.products : const <Product>[];
+    final products = shop && outside == null ? response.products : const <Product>[];
     final total = products.fold<int>(0, (sum, p) => sum + p.price);
     final unknown = disease == null && r.diseaseId != 'healthy';
     final needsLab =
         LabSampleCard.needed(confidence: r.confidence, threshold: catalog?.labThreshold ?? 60, unknown: unknown);
-    final topic = disease != null ? 'Ca nghi ${disease.name} (${r.confidence}%)' : 'Ca chưa xác định được bệnh';
+    final topic = outside != null
+        ? 'Ca nghi ${outside.name} (nhận định AI ngoài thư viện)'
+        : disease != null
+            ? 'Ca nghi ${disease.name} (${r.confidence}%)'
+            : 'Ca chưa xác định được bệnh';
 
     return Scaffold(
       body: SafeArea(
           bottom: false,
           child: PageList(children: [
             const BrandBar(),
-            ScreenHeader(unknown ? 'Chưa đủ dữ kiện' : 'Kết quả chẩn đoán',
-                subtitle: unknown ? 'AI chưa xác định được bệnh' : (r.species.isNotEmpty ? r.species : null),
+            ScreenHeader(unknown && outside == null ? 'Chưa đủ dữ kiện' : 'Kết quả chẩn đoán',
+                subtitle: unknown && outside == null
+                    ? 'AI chưa xác định được bệnh'
+                    : (r.species.isNotEmpty ? r.species : null),
                 showBack: true,
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   ReportAiButton(kind: 'diagnosis', resultId: response.id, iconOnly: true),
@@ -72,7 +80,7 @@ class DiagnosisResultScreen extends StatelessWidget {
               tint: true,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  IconTile(unknown ? Icons.image_search_outlined : Icons.auto_awesome_outlined),
+                  IconTile(unknown && outside == null ? Icons.image_search_outlined : Icons.auto_awesome_outlined),
                   const SizedBox(width: 10),
                   const Expanded(child: Text('Nhận định của AI', style: AppType.cardTitle)),
                 ]),
@@ -92,8 +100,29 @@ class DiagnosisResultScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text('Độ tin cậy: $confidenceLabel', style: AppType.caption),
                 ],
-                if (r.summary.isNotEmpty) ...[const SizedBox(height: 8), Text(r.summary, style: AppType.body)],
-                if (unknown && r.summary.isEmpty)
+                if (outside != null) ...[
+                  const SizedBox(height: 8),
+                  Notice(response.outsideCatalogNotice, tone: NoticeTone.warn),
+                  if (outside.agent.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('Tác nhân nghi ngờ: ${outside.agent}', style: AppType.body),
+                  ],
+                  if (outside.signs.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const SectionTitle('Dấu hiệu ghi nhận'),
+                    BulletList(outside.signs),
+                  ],
+                  if (outside.actions.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const SectionTitle('Việc nên làm ngay'),
+                    NumberedSteps(outside.actions),
+                  ],
+                ],
+                if (outside == null && r.summary.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(r.summary, style: AppType.body),
+                ],
+                if (unknown && outside == null && r.summary.isEmpty)
                   const Text('Thử chụp rõ hơn hoặc liên hệ kỹ thuật viên để được hỗ trợ.', style: AppType.body),
               ]),
             ),
@@ -102,11 +131,15 @@ class DiagnosisResultScreen extends StatelessWidget {
               icon: const Icon(Icons.chat_bubble_outline),
               onPressed: () => openAiChat(
                 context,
-                diagnosis: (species: r.species, disease: title, confidence: r.confidence),
+                diagnosis: (
+                  species: r.species,
+                  disease: outside == null ? title : 'Nghi ${outside.name} (ngoài thư viện)',
+                  confidence: outside?.confidence ?? r.confidence,
+                ),
               ),
               label: const Text('Hỏi tiếp AI về ca này'),
             ),
-            if (unknown)
+            if (unknown && outside == null)
               SectionCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const SectionTitle('Thử lại cho rõ hơn'),
@@ -118,7 +151,7 @@ class DiagnosisResultScreen extends StatelessWidget {
                     },
                     child: const Text('Quay lại chẩn đoán')),
               ])),
-            if (r.immediateActions.isNotEmpty)
+            if (outside == null && r.immediateActions.isNotEmpty)
               SectionCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const SectionTitle('Việc cần làm ngay'),
@@ -161,7 +194,7 @@ class DiagnosisResultScreen extends StatelessWidget {
                 ),
               ]),
             ),
-            if (r.observedSigns.isNotEmpty)
+            if (outside == null && r.observedSigns.isNotEmpty)
               SectionCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const SectionTitle('Dấu hiệu AI nhận thấy'),
