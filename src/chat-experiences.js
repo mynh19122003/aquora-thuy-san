@@ -23,6 +23,9 @@ export async function saveChatExperience(id, input, admin) {
   const sourceChatId = original?.sourceChatId || (!id ? clip(input?.sourceChatId, 80) : "");
   const source = sourceChatId ? await store.get("ai-chats", sourceChatId) : null;
   if (!id && sourceChatId && !source) return { status: 404, error: "Không tìm thấy câu trả lời AI gốc." };
+  if (source?.off_topic === true) {
+    return { status: 403, error: "Câu hỏi ngoài phạm vi không được dùng làm kinh nghiệm." };
+  }
   if (!id && source && source.consentVersion !== 1) {
     return { status: 403, error: "Cuộc trò chuyện này chưa được đồng ý dùng làm kinh nghiệm." };
   }

@@ -22,6 +22,24 @@ const aiLimiter = createLimiter(LIMITS.chatAi);
 const feedbackReasons = new Set(["incorrect", "unclear", "not_applicable"]);
 const hashToken = (token) => createHash("sha256").update(token).digest("hex");
 
+function chatAnswer(result, formatText = String) {
+  if (typeof result.off_topic !== "boolean") throw new Error("AI chưa phân loại phạm vi câu hỏi.");
+  if (result.off_topic) {
+    return {
+      answer: "Mình chỉ hỗ trợ về nuôi trồng thuỷ sản và app Tôm Cá Khoẻ. Bạn có thể hỏi mình về ao nuôi hoặc cách dùng app nhé.",
+      tips: [],
+      askExpert: false,
+      off_topic: true,
+    };
+  }
+  return {
+    answer: formatText(result.answer || "").slice(0, 3000),
+    tips: (Array.isArray(result.tips) ? result.tips : []).map((t) => formatText(t).slice(0, 300)).slice(0, 4),
+    askExpert: Boolean(result.ask_expert),
+    off_topic: false,
+  };
+}
+
 /** Thư viện bệnh (rút gọn) + khẩu phần + cẩm nang của loài, làm dữ liệu tham khảo cho AI. */
 export async function chatContext(species) {
   const { diseases } = await getLibrary();
@@ -112,16 +130,12 @@ router.post("/api/chat/ai", async (req, res) => {
       const r = await askChat({
         history: cleanHistory(req.body.history), message, species, region, context: await chatContext(species),
       });
-      const answer = {
-        answer: String(r.answer || "").slice(0, 3000),
-        tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => String(t).slice(0, 300)).slice(0, 4),
-        askExpert: Boolean(r.ask_expert),
-      };
-      const user = await userFromRequest(req);
+      const answer = chatAnswer(r);
+      const user = answer.off_topic ? null : await userFromRequest(req);
       const id = newId();
       await store.add("ai-chats", {
-        id, createdAt: new Date().toISOString(), species, region, message, ...answer,
-        userId: user?.id || null, ai: aiInfo(r, "chat"),
+        id, createdAt: new Date().toISOString(), ...answer, ai: aiInfo(r, "chat"),
+        ...(answer.off_topic ? {} : { species, region, message, userId: user?.id || null }),
       });
       return res.json({ id, ...answer });
     }
@@ -157,18 +171,17 @@ router.post("/api/chat/ai", async (req, res) => {
       experiences: redact(experiences),
       context: redact(context),
     });
-    const answer = {
-      answer: redact(r.answer).slice(0, 3000),
-      tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => redact(t).slice(0, 300)).slice(0, 4),
-      askExpert: Boolean(r.ask_expert),
-    };
+    const answer = chatAnswer(r, redact);
     const id = newId();
     const feedbackToken = user ? "" : randomBytes(24).toString("hex");
     await store.add("ai-chats", {
-      id, createdAt: new Date().toISOString(), species: chatSpecies,
-      region: safeRegion, message: safeMessage, ...answer, consentVersion: 1,
-      userId: user?.id || null, ai: aiInfo(r, "chat"),
-      ...(feedbackToken ? { feedbackTokenHash: hashToken(feedbackToken) } : {}),
+      id, createdAt: new Date().toISOString(), ...answer, ai: aiInfo(r, "chat"),
+      // Giữ mã kết quả cho tính năng báo cáo nội dung. Chỉ chat trong phạm vi được lưu vào trí nhớ.
+      ...(answer.off_topic ? {} : {
+        species: chatSpecies, region: safeRegion, message: safeMessage, consentVersion: 1,
+        userId: user?.id || null,
+        ...(feedbackToken ? { feedbackTokenHash: hashToken(feedbackToken) } : {}),
+      }),
     });
     res.json({ id, ...answer, ...(feedbackToken ? { feedbackToken } : {}) });
   } catch (err) {
@@ -187,7 +200,7 @@ router.post("/api/chat/ai/:id/feedback", async (req, res) => {
   const id = req.params.id;
   const tokenHash = typeof feedbackToken === "string" && /^[a-f0-9]{48}$/.test(feedbackToken)
     ? hashToken(feedbackToken) : null;
-  const ownsReply = (item) => item?.consentVersion === 1 && (item.userId
+  const ownsReply = (item) => item?.consentVersion === 1 && item.off_topic !== true && (item.userId
     ? user?.id === item.userId
     : tokenHash !== null && tokenHash === item.feedbackTokenHash);
   if (!ownsReply(await store.get("ai-chats", id))) {

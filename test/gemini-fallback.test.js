@@ -232,15 +232,16 @@ test("Workers AI nhận ảnh dự phòng, chuẩn hoá mã bệnh và ghi model
 
 test("Workers AI phục vụ nước ao, dinh dưỡng và chat qua cùng chuỗi", async (t) => {
   const customModel = "@cf/test/vision";
+  const chatAnswer = { ...answer, off_topic: false };
   const { ai, calls, modelsCalled } = await setup(t, (_, _signal, count, isGemini) => {
     if (isGemini) return geminiError(429);
-    return cfReply(JSON.stringify(count === 3 ? water : answer), customModel);
+    return cfReply(JSON.stringify([water, answer, chatAnswer][count - 3]), customModel);
   }, { CF_ACCOUNT_ID: "test-account", CF_AI_TOKEN: "cf-test-key", CF_AI_MODEL: customModel });
   const result = await ai.diagnoseWater({ image, species: "tom-the" });
   assert.deepEqual(result.product_ids, []);
   assert.equal(ai.normalizeWaterResult(result).confidence, 0);
   assert.deepEqual(await ai.askNutrition({ question: "Cho tôm ăn thế nào?", context: "" }), answer);
-  assert.deepEqual(await ai.askChat({ message: "Tôm ăn ít", context: "" }), answer);
+  assert.deepEqual(await ai.askChat({ message: "Tôm ăn ít", context: "" }), chatAnswer);
   assert.deepEqual(modelsCalled(), [primary, fallback, customModel, customModel, customModel]);
   assert.equal(typeof calls.at(-1).body.messages[1].content, "string");
 });
