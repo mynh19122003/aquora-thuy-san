@@ -1,272 +1,474 @@
-# BÀN GIAO DỰ ÁN "TÔM CÁ KHOẺ" (tên mã: Aquora)
+# BÀN GIAO DỰ ÁN "TÔM CÁ KHOẺ" (tên mã: aquora)
 
-> File này để **bất kỳ trợ lý AI nào** (Claude, ChatGPT, Codex…) hoặc lập trình viên mới đọc một lần là làm tiếp được.
-> Đọc **toàn bộ** file trước khi sửa gì. Cập nhật lần cuối: 28/11/2026. Mã nguồn: https://github.com/mynh19122003/aquora-thuy-san (nhánh `main`).
->
-> **Lưu ý nhánh:** file này và bản sửa test Android nằm ở nhánh `test-android-va-ban-giao`, PR
-> https://github.com/mynh19122003/aquora-thuy-san/pull/1 (chưa gộp vào `main`). Việc đầu tiên: gộp PR này (hoặc
-> `git switch test-android-va-ban-giao`) rồi làm tiếp từ đó.
+> Viết lại toàn bộ ngày 12/12/2026 để **Codex (Bin)** và **Antigravity (Mây)** tiếp quản. Đọc hết file này trước khi làm.
+> Mã nguồn: https://github.com/mynh19122003/aquora-thuy-san, nhánh `main`. Commit mới nhất lúc viết: `f988c80`.
+> File này thay cho bản 28/11/2026 (đã lỗi thời).
 
 ---
 
-## 0. Quy tắc làm việc với chủ dự án (bắt buộc)
+## 0. Quy tắc bắt buộc với chủ dự án
 
-1. **Luôn trả lời bằng tiếng Việt**, ngắn gọn, dễ hiểu (chủ dự án không phải lập trình viên chuyên sâu). Lệnh để trong khối code, mỗi lệnh một khối.
-2. **Không in ra, không commit bí mật**: `.env`, `deploy/.env`, `app/android/key.properties`, `*.jks`, `*.keystore`, `deploy/rclone/`. Không gõ hộ mật khẩu thật của người dùng (mật khẩu thử ở máy local thì được).
-3. **Test đạt thì tự commit + push lên `main`**, không cần hỏi lại. Lời commit tiếng Việt, mô tả "vì sao". Riêng **triển khai thật lên VPS, xoá dữ liệu thật, tải file lớn, mua dịch vụ** thì phải hỏi trước.
-4. **Không chạy `dart format` cho cả thư mục `lib`**, chỉ định dạng file mình sửa (`dart format -l 120 <file>`), tránh diff rác.
-5. **Không sửa `docs/CAI-DAT-MAC.md`** khi chưa hỏi.
-6. Sửa xong phải chạy test (mục 7). Sửa giao diện thì xem ảnh chụp (mục 7.3) trước khi báo xong.
-7. Báo cáo trung thực: test hỏng thì nói hỏng, chưa kiểm tra thì nói chưa kiểm tra.
+1. **Trả lời tiếng Việt, ngắn gọn, dễ hiểu.** Chủ dự án không phải lập trình viên chuyên sâu. Mỗi lệnh để trong một khối code riêng.
+2. **Không in, không commit bí mật:** `.env`, `deploy/.env`, `app/android/key.properties`, `*.jks`, `*.keystore`, `deploy/rclone/`. Khoá API (Gemini, Cloudflare…) chỉ chủ dự án tự dán vào Render. Không lặp lại mật khẩu thử trong chat.
+3. **Test đạt thì tự commit và push `main`**, không hỏi lại. Lời commit tiếng Việt, cuối lời ghi tên AI làm (`(Bin)`, `(Mây)`).
+4. **Phải hỏi trước khi:**
+   - triển khai thật (Render, VPS); chủ dự án tự bấm deploy Render;
+   - xoá dữ liệu;
+   - cài hoặc tải thêm phần mềm;
+   - tạo tài khoản dịch vụ ngoài.
+5. **Không `dart format` cả `lib`.** Chỉ định dạng file mình sửa: `dart format -l 120 <file>`.
+6. **Không sửa `docs/CAI-DAT-MAC.md`** khi chưa hỏi.
+7. **Máy Mac Intel 8 GB, yếu:**
+   - Không chạy máy ảo iOS và Android cùng lúc.
+   - Không dùng iPhone 17 Pro, dùng **iPhone 16e**.
+   - Không chạy hai việc nặng cùng lúc (Gradle, Xcode, máy ảo).
+8. **Báo cáo trung thực.** Test hỏng thì nói hỏng, chưa thử thì nói chưa thử.
+9. **AI chỉ làm việc được giao**, không tự đề xuất việc mới, trừ khi có cách tốt hơn rõ rệt. Bị chặn quyền thì báo chủ dự án, không lách.
+10. **Không dùng ảnh có bản quyền hoặc có watermark của bên thứ ba.** Ảnh do AI tạo phải gắn nhãn "Ảnh minh hoạ".
 
 ---
 
-## 1. Dự án là gì
+## 1. Phân vai sau khi Claude rời đi
 
-App điện thoại cho **người nuôi tôm, cá, ốc, ếch ở Việt Nam** (chủ yếu miền Tây, nhiều người lớn tuổi):
+Trước đây Claude điều phối và kiểm thử, Bin code, Mây tìm tài liệu. Từ nay:
 
-| Tính năng | Mô tả ngắn |
+| Ai | Làm | Ghi chú |
+|---|---|---|
+| **Bin (Codex)** | Mọi việc code và sửa lỗi; **tự chạy test** nếu được phép chạy ngoài sandbox (xem mục 7) | Trước đây Bin chạy `codex exec -s workspace-write`: sandbox không chạy được Flutter, MongoDB test, không ghi được `.git`. Muốn tự test và commit thì cần chủ dự án cho chạy quyền đầy đủ |
+| **Mây (Antigravity)** | Tìm tài liệu, nghiên cứu, **tạo ảnh** (Gemini image), kiểm thử theo yêu cầu | Ghi kết quả vào `docs/nghien-cuu/` hoặc `.phoi-hop/`. Không sửa mã khi chưa được giao |
+
+**Luồng việc:** chủ dự án giao việc, AI làm, rồi cập nhật file bàn giao.
+
+**File bàn giao từng việc:** `.phoi-hop/ban-giao-<id>.md`.
+- Cập nhật sau mỗi bước: việc gì, xong bước nào, file đã sửa, bước tiếp theo, lệnh kiểm tra.
+- Xong hẳn thì dòng đầu ghi `XONG`.
+- Hết quota thì ghi dòng đầu `TẠM DỪNG — HẾT QUOTA, mở lại lúc …`.
+
+**Lệnh gọi từ dòng lệnh (máy này):**
+
+```bash
+codex exec -s workspace-write -o .phoi-hop/<viec>-ketqua.md "<yêu cầu>" </dev/null > .phoi-hop/<viec>.log 2>&1
+```
+```bash
+perl -e 'alarm 2400; exec @ARGV' agy --print "[TIM-TAI-LIEU] <yêu cầu>"
+```
+
+Máy không có lệnh `timeout`, nên dùng `perl -e 'alarm N; exec @ARGV'`. Riêng `flutter` không chết theo alarm, phải có vòng canh ngoài (xem mục 7.4).
+
+**Văn phòng AI:** `node scripts/van-phong.js` là trang theo dõi các AI (thêm `VAN_PHONG_LAN=1` để xem qua mạng LAN). Không bắt buộc.
+
+---
+
+## 2. Dự án là gì
+
+App cho **người nuôi thuỷ sản Việt Nam** (miền Tây, nhiều người lớn tuổi): tôm, cá, ốc, ếch, cua, nghêu sò, ba ba… Khách hàng/đối tác là chị **Mai**, người hay gặp nông dân để demo.
+
+| Tính năng | Mô tả |
 |---|---|
-| Chẩn đoán bệnh bằng ảnh | Chụp 1–4 ảnh hoặc mô tả bằng chữ/giọng nói → AI (Google Gemini) gợi ý bệnh, độ tin cậy, phác đồ. Kỹ thuật viên gọi lại xác nhận; có thể gửi mẫu xét nghiệm (PCR). |
-| Nước ao | Nhập chỉ số (nhiệt độ, pH, kiềm, oxy, NH₃, NO₂, độ mặn) → đánh giá ngay theo ngưỡng từng loài; hoặc chụp ảnh nước → AI đánh giá màu nước. |
-| Dinh dưỡng | Tính lượng thức ăn theo loài/cỡ/số con, nhật ký cho ăn, FCR, cân mẫu, chi phí và tổng kết vụ, cẩm nang, hỏi AI. |
-| Ao nuôi | Quản lý nhiều ao, biểu đồ, gắn ca chẩn đoán với ao. |
-| Nhắc việc | Thông báo trên máy: giờ cho ăn, đo nước, cân mẫu. |
-| Thư viện bệnh | Danh mục bệnh theo nhóm (cá, tôm, ốc, ếch), triệu chứng, ảnh. |
-| Tài khoản | Đăng ký bằng số điện thoại + **mã OTP**, đồng bộ ao/nhật ký/lịch sử giữa các máy, "Ảnh của tôi" (ca đã gửi, lời nhắn chuyên gia, kết quả xét nghiệm), xoá tài khoản. |
-| Chuyên gia (trang quản trị web) | Xem ca, gọi lại, trả lời, nhập kết quả xét nghiệm, kho dữ liệu AI, sửa thư viện bệnh, nội dung dinh dưỡng, quản lý nhân sự, nhật ký đăng nhập. |
-| Cửa hàng | Có code nhưng **đang TẮT** (`FEATURE_SHOP=false`) vì khách chưa có giấy phép kinh doanh thuốc. |
+| **Chẩn đoán bệnh** | Chụp 1–4 ảnh hoặc mô tả bằng chữ/giọng nói, AI (Gemini) gợi ý bệnh, độ tin cậy, phác đồ. Chuyên gia gọi lại xác nhận, có thể gửi mẫu PCR |
+| **Bệnh ngoài kho** | Ảnh không khớp bệnh nào trong kho thì AI tự nhận định, gắn nhãn "tham khảo". Quản trị xem để bổ sung kho (`outside_catalog`) |
+| **Nhớ kết quả** | Gửi lại đúng ảnh cũ (theo dấu vân tay SHA-256 ảnh + loài) hoặc đúng mô tả cũ thì trả kết quả cũ, không gọi AI |
+| **Chat AI** (nút "Hỏi AI" nổi) | Chỉ trả lời về nuôi thuỷ sản và cách dùng app. Câu ngoài phạm vi thì từ chối lịch sự (`off_topic`). Có trí nhớ cá nhân (xin đồng ý), 👍/👎, kho kinh nghiệm do chuyên gia duyệt |
+| **Nước ao** | Nhập chỉ số (nhiệt độ, pH, kiềm, oxy, NH₃, NO₂, độ mặn) để đánh giá theo ngưỡng từng loài, hoặc chụp ảnh màu nước |
+| **Dinh dưỡng** | Tính lượng thức ăn, nhật ký cho ăn, FCR, cân mẫu, chi phí, tổng kết vụ |
+| **Ao nuôi** | Nhiều ao, biểu đồ, gắn ca chẩn đoán vào ao. Form "Thêm ao" chọn loài bằng danh sách |
+| **Nhắc việc** | Thông báo giờ cho ăn, đo nước, cân mẫu |
+| **Thư viện bệnh** | **223 bệnh / 42 loài / 16 sản phẩm**, lọc theo nhóm (cá, tôm, cua, nhuyễn thể hai mảnh vỏ, bò sát…) |
+| **Tài khoản** | Số điện thoại + OTP 6 số, đồng bộ giữa các máy, "Ảnh của tôi", xoá tài khoản |
+| **Trang quản trị web** | `/admin.html`: ca, gọi lại, kết quả xét nghiệm, kho dữ liệu AI, thư viện bệnh, nội dung, nhân sự, nhật ký |
+| **Cửa hàng** | Có code nhưng **TẮT** (`FEATURE_SHOP=false`), vì chưa có giấy phép bán thuốc |
 
-**Tên hiển thị: "Tôm Cá Khoẻ"** (đổi từ "Aquora" ngày 28/11/2026). Tên nội bộ vẫn là `aquora` ở nhiều chỗ — **giữ nguyên**: package Android `vn.aquora.aquora_app` (đổi là mất app trên Google Play), bundle iOS `vn.aquora.aquoraApp`, tên DB `aquora`, tên thư mục, class `AquoraApp`.
+**Tên hiển thị "Tôm Cá Khoẻ".** Tên nội bộ `aquora` **giữ nguyên**:
+- package Android `vn.aquora.aquora_app`;
+- bundle iOS `vn.aquora.aquoraApp`;
+- tên DB `aquora`;
+- class `AquoraApp`.
 
----
-
-## 2. Kiến trúc
-
-```
-app/        App Flutter (Android, iOS, Windows) — giao diện người nuôi
-server.js   Máy chủ Node.js 20+ / Express 4 (ESM)
-src/        Mã máy chủ: routes, lưu trữ, AI, tài khoản, OTP…
-public/     Trang web tối thiểu: trang quản trị (admin.html), chính sách, điều khoản, xoá tài khoản, trang giới thiệu
-deploy/     Docker Compose cho VPS: app + MongoDB 7 + Caddy (HTTPS tự động), sao lưu
-scripts/    Công cụ: MongoDB chạy trên máy (dev-db.js), kiểm tra cấu hình, chuyển dữ liệu
-test/       Test máy chủ (node --test)
-docs/       Tài liệu (xem mục 10)
-```
-
-### 2.1 Máy chủ (`src/`)
-
-- `src/app.js` dựng Express, gắn route theo nhóm trong `src/routes/` (`public`, `cases`, `account`, `nutrition`, `orders`, `admin-accounts`, `admin-cases`, `admin-content`).
-- **Mọi router tạo bằng `createRouter()` trong `src/http/router.js`** (bọc handler async để lỗi không làm sập tiến trình). Thêm route mới phải dùng hàm này, không dùng `express.Router()` trực tiếp.
-- `src/store.js`: lớp lưu trữ chung, 3 kiểu: **MongoDB** (thật), file JSON (dev/test), Redis (cũ). API: `get/find/findOne/count/add/update/remove`, ảnh `saveImage/getImage/removeImage`. `update` trên MongoDB dùng **khoá lạc quan** (trường `_v`, thử lại tối đa 40 lần) để ghi song song không mất dữ liệu. Loại có hạn dùng (TTL): `sessions`, `ai-cache`, `login-fails`, `otp`, `audit-log`.
-- `src/accounts.js`: tài khoản, phiên (token 64 hex, 90 ngày), khoá 10 phút sau 5 lần sai (giữ lượt trước khi kiểm tra mật khẩu để chặn thử song song). Số điện thoại lưu dạng `0xxxxxxxxx` (`+84`/`84` tự đổi về `0`).
-- `src/otp.js`: OTP 6 số, hạn 5 phút, sai tối đa 5 lần, gửi lại sau 60 giây, tối đa 5 mã/ngày/số. `OTP_PROVIDER=log` là **chế độ thử** (in mã ra log). Chỗ gắn dịch vụ thật: hàm `deliver()` — gửi tới `toE164(phone)` (dạng `+84…`) với nội dung `smsText(code)` (không dấu, mã 6 số tách riêng để Android/iPhone tự điền).
-- `src/ai.js`, `src/ai-gate.js`: gọi Gemini (mặc định) hoặc Anthropic; có cổng giới hạn số lần gọi/phút, hàng đợi, bộ đệm, thời gian chờ. Không có khoá AI thì chạy **chế độ demo** (kết quả giả).
-- `src/images.js`: dùng `sharp` kiểm tra ảnh, xoay đúng chiều, **xoá EXIF (có GPS)**, thu về 1600 px JPEG; bản 1024 px gửi AI.
-- `src/audit.js`: nhật ký bảo mật trang quản trị (đăng nhập đúng/sai, cấp quyền, đặt lại mật khẩu), giữ 365 ngày.
-- `src/http/rate-limit.js`: giới hạn số lần gọi theo IP (trong bộ nhớ từng tiến trình).
-- `src/http/security.js`: tiêu đề bảo mật, CSP.
-- Danh sách API đầy đủ: **`docs/API.md`**.
-
-### 2.2 App Flutter (`app/lib/`)
-
-- `main.dart`: `buildApp()` dựng các Provider (state) rồi `AquoraApp` (MaterialApp, tiếng Việt).
-- `config.dart`: `appName = 'Tôm Cá Khoẻ'`, `apiBase` lấy từ `--dart-define=API_BASE=...` (mặc định `http://localhost:3000`).
-- `data/`: `api_client.dart` (mọi lời gọi máy chủ; API đăng nhập/OTP gửi số dạng `+84`), `models.dart`, `phone.dart` (chuẩn hoá số, `PhoneNationalFormatter`), `feeding.dart`, `water_standards.dart`.
-- `state/`: `app_state.dart` (Catalog, Nav, Cart, Profile, History, Settings, Pond, Auth, Sync…), `case_updates.dart` (tin mới từ chuyên gia), `pending.dart` (ca chờ gửi khi mất mạng), `reminders.dart` (thông báo), `token_vault.dart` (mã phiên trong Keychain/Keystore).
-- `ui/`: mỗi màn một file. `widgets.dart` chứa widget dùng chung (`PageList`, `SectionCard`, **`PhoneField`** có sẵn +84…). `otp_screen.dart` có `OtpBoxes` (6 ô mã; một ô nhập ẩn phía trên để dán/tự điền chạy) và tự đọc SMS trên Android bằng `smart_auth` (SMS User Consent API, không xin quyền đọc SMS).
-- `theme.dart`: màu (`AppColors`), bo góc (`AppShape`), font **Arimo** cho mọi chữ (kể cả nút) để giống nhau trên mọi máy.
-- Thiết kế: tối giản kiểu châu Âu, xanh rêu `#2E454B`, nền trắng ngà, điểm nhấn màu đồng. Người dùng lớn tuổi → chữ to, nút to, ít bước, có chế độ "Chữ to".
+**Thanh chức năng dưới cùng luôn hiện ở mọi màn** (app và Windows). Mỗi tab có navigator riêng, trong `app/lib/ui/shell.dart`.
 
 ---
 
-## 3. Chạy trên máy (Mac của chủ dự án)
+## 3. Kiến trúc
 
-Máy: **MacBook Air 2020 Intel i5 10 W, 8 GB RAM**, macOS 15.7. **Máy yếu**: không chạy hai việc nặng cùng lúc (Gradle, Xcode, máy ảo iPhone, máy ảo Android).
+```
+app/        App Flutter 3.47 (Android, iOS, Windows)
+server.js   Máy chủ Node.js 20+ / Express 4 (ESM); cluster.js chạy nhiều tiến trình
+src/        Mã máy chủ
+public/     Trang quản trị (admin.html), chính sách, điều khoản, xoá tài khoản, trang giới thiệu
+deploy/     Docker Compose cho VPS (app + MongoDB 7 + Caddy), sao lưu, cloudflare/gemini-proxy.js
+scripts/    dev-db.js (MongoDB trên máy), kiem-tra-cau-hinh.js, migrate, van-phong.js
+test/       Test máy chủ (node --test), test/mongo dùng mongodb-memory-server
+docs/       Tài liệu (mục 11)
+.phoi-hop/  Bàn giao, log, kết quả giữa các AI (gitignore, không lên git)
+```
+
+### 3.1 Máy chủ (`src/`)
+
+- **`app.js`:** dựng Express, gắn router trong `src/routes/`:
+  - `public`, `cases`, `account`, `nutrition`, `orders`, `chat`, `ai-reports`;
+  - `admin-accounts`, `admin-cases`, `admin-content`.
+- **Mọi router tạo bằng `createRouter()`** trong `src/http/router.js`, để lỗi async không làm sập tiến trình.
+- **`store.js`:** lưu trữ dùng chung, gồm MongoDB (thật), file JSON (dev/test), Redis (cũ).
+  - `update` trên MongoDB dùng khoá lạc quan (trường `_v`).
+  - Các loại có TTL: `sessions`, `ai-cache`, `login-fails`, `otp`, `audit-log`.
+- **`catalog.js`:** kho bệnh, loài (`SPECIES`), sản phẩm.
+  - Đây là **nguồn dữ liệu thật**: app tải danh mục từ máy chủ, nên thêm bệnh chỉ cần deploy máy chủ, không cần cài lại app.
+  - Quản trị cũng sửa được thư viện (`library.js`).
+- **`ai.js`:** gọi AI, xem chi tiết ở mục 4.
+- **`ai-gate.js`:** giới hạn lượt gọi mỗi phút, hàng đợi, thời gian chờ.
+- **`knowledge.js`:** bộ nhớ đệm kết quả theo dấu vân tay.
+- **`chat-experiences.js`, `chat-privacy.js`:** trí nhớ chat, kho kinh nghiệm, xin đồng ý lưu.
+  - App cũ không gửi `consent` thì vẫn trả lời, chỉ không lưu trí nhớ.
+  - `consent:false` thì trả 403.
+- **`accounts.js`:**
+  - phiên đăng nhập 90 ngày;
+  - sai 5 lần thì khoá 10 phút;
+  - số điện thoại lưu dạng `0xxxxxxxxx`.
+- **`otp.js`:**
+  - OTP hạn 5 phút; tối đa 5 mã/ngày.
+  - `OTP_PROVIDER=log`/`demo` là chế độ thử. **Chưa có nhà cung cấp SMS/Zalo thật**; chỗ gắn là hàm `deliver()`.
+- **`images.js`:** `sharp` xoay đúng chiều, **xoá EXIF/GPS**, thu về 1600 px. Bản 1024 px gửi AI.
+- **`audit.js`:** nhật ký quản trị, giữ 365 ngày.
+- **`http/rate-limit.js`, `http/security.js`:** giới hạn số lần gọi, CSP.
+- **Danh sách API đầy đủ: `docs/API.md`.**
+
+### 3.2 App Flutter (`app/lib/`)
+
+- **Khởi động và cấu hình:**
+  - `main.dart` dựng Provider, rồi `AquoraApp`.
+  - `config.dart`: `apiBase` lấy từ `--dart-define=API_BASE=...`.
+- **`data/`:**
+  - `api_client.dart` chứa mọi lời gọi máy chủ;
+  - `models.dart`, `phone.dart`, `feeding.dart`, `water_standards.dart`.
+- **`state/`:**
+  - `app_state.dart` (Catalog, Nav, Profile, History, Pond, Auth, Sync…);
+  - `case_updates.dart`, `pending.dart` (ca chờ gửi khi mất mạng);
+  - `reminders.dart`, `token_vault.dart`.
+- **`ui/`:** mỗi màn một file.
+  - `shell.dart`: thanh chức năng và navigator theo tab.
+  - `diagnosis_result_screen.dart`: có khối "bệnh ngoài kho".
+  - `chat_screen.dart`, `library_screen.dart`, `home_screen.dart`: có chừa chỗ cho nút "Hỏi AI" nổi.
+  - `widgets.dart`: `PageList`, `SectionCard`, `PhoneField`.
+- **`theme.dart`:**
+  - xanh rêu `#2E454B`, nền trắng ngà, điểm nhấn màu đồng;
+  - font **Arimo** cho mọi chữ, kể cả nút (`fontFamily: appFontFamily`);
+  - chữ to, nút to, có chế độ "Chữ to".
+- **Phiên bản:** `app/pubspec.yaml`, `version: 1.0.1+2`.
+
+---
+
+## 4. AI: cách đang chạy (quan trọng nhất)
+
+### 4.1 Đường đi
+
+```
+App → Render (tomcakhoe.onrender.com) → Cloudflare Worker (proxy) → Google Gemini
+```
+
+Google chặn Gemini theo IP của Render (Singapore), nên phải gọi qua Worker:
+- Mã Worker: `deploy/cloudflare/gemini-proxy.js`.
+- Biến môi trường `GEMINI_BASE_URL` và `GEMINI_PROXY_KEY`.
+- Hướng dẫn: `docs/HUONG-DAN-GEMINI-CLOUDFLARE.md`.
+
+### 4.2 Chuỗi model dự phòng (`src/ai.js`)
+
+1. **Thứ tự mặc định:** `GEMINI_MODELS` = `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite`.
+   - Nếu có đặt `GEMINI_MODEL` hoặc `GEMINI_FALLBACK_MODEL` thì chúng bị **đẩy lên đầu chuỗi**. Trên Render nên xoá hai biến này.
+2. **Tầng cuối:** Cloudflare Workers AI (`CF_ACCOUNT_ID`, `CF_AI_TOKEN`, `CF_AI_MODEL`, mặc định llama-4-scout).
+   - Chỉ chạy khi có khoá. Hiện **chưa bật**.
+3. **Xử lý lỗi:**
+   - `429`: nghỉ model đó theo `retryDelay` Google báo (`geminiCooldowns`).
+   - `500/502/503/504/408`/timeout: thử lại 1 lần, rồi sang model sau.
+   - `400`: ném lỗi luôn.
+   - `404` (model không tồn tại): sang model sau.
+   - Tổng thời gian tối đa 85 giây.
+4. **Gói miễn phí:** `gemini-3.8-flash` chỉ **20 lượt/ngày**, nên chuỗi tự xuống 3.6 rồi lite.
+5. **Thời gian đo được:** 3.6-flash khoảng 4,7 giây; lite khoảng 2 giây; cả chuỗi khi 3.8 đã hết lượt khoảng 22 giây.
+
+### 4.3 Chẩn đoán
+
+- **Lời nhắc chứa danh sách bệnh ứng viên** (`diseasesForPrompt`): loài đang chọn ghi chi tiết, loài khác ghi gọn, tổng **≤ 30k ký tự**.
+  - Trước đây 115–200k ký tự, gây lỗi 504.
+- **`responseJsonSchema` không chứa enum dài.**
+  - Enum 223 mã bệnh từng gây lỗi 400 "too many states".
+  - Mã bệnh lạ AI trả về được chuẩn hoá thành `unknown`.
+- **Bệnh không có trong kho:** AI trả khối `outside_catalog` (tên, mô tả, xử lý tham khảo). App hiện kèm nhãn tham khảo.
+- **Cache kết quả** (`src/routes/cases.js`, `src/knowledge.js`):
+  - khoá là SHA-256 của các ảnh + loài, hoặc mô tả đã chuẩn hoá + loài;
+  - ảnh cũ thì trả kết quả cũ, ảnh mới thì gọi AI.
+- **Không có khoá AI:** chạy chế độ demo (kết quả giả). Dùng cho test e2e.
+
+### 4.4 Chat (`CHAT_PROMPT` trong `src/ai.js`, `src/routes/chat.js`)
+
+- Chỉ trả lời về nuôi thuỷ sản, kèm cẩm nang dùng app (tên nút, các bước).
+- Từ chối bóng đá, viết code, đóng vai, lách luật. Câu hỏi lẫn lộn thì chỉ trả lời phần thuỷ sản.
+- Câu bị gắn `off_topic=true` không vào trí nhớ, không được chấm 👍/👎, không vào kho kinh nghiệm.
+
+---
+
+## 5. Môi trường và triển khai
+
+### 5.1 Máy chủ thật hiện tại: Render
+
+- **Địa chỉ:** https://tomcakhoe.onrender.com, MongoDB Atlas.
+- **Deploy:** từ `main`, **chủ dự án tự bấm**. Gói free có cold-start khoảng 1 phút.
+- **Biến môi trường trên Render** (chỉ ghi tên, không ghi giá trị):
+  - `MONGODB_URI`, `ADMIN_PASSWORD`;
+  - `GEMINI_API_KEY`, `GEMINI_BASE_URL`, `GEMINI_PROXY_KEY`, `GEMINI_MODELS` (tuỳ chọn);
+  - `CF_*` (tuỳ chọn);
+  - `OTP_PROVIDER`, `OTP_DEMO_PHONES`;
+  - `FEATURE_SHOP`, `CONTACT_HOTLINE`, `CONTACT_ZALO`, `CONTACT_EMAIL`, `LAB_ADDRESS`…
+- **Danh sách đầy đủ:** `docs/API.md` mục "Biến môi trường", `deploy/.env.example`.
+- **Các biến khác có trong mã:**
+  - `AI_PROVIDER`, `AI_CONCURRENCY`, `AI_RPM`, `AI_TIMEOUT_MS`, `AI_QUEUE_WAIT_MS`;
+  - `IMAGE_STORE`, `AQUORA_UPLOAD_DIR`, `MONGODB_DB`, `MONGODB_POOL`;
+  - `RATE_LIMIT_SCALE`, `TRUST_PROXY`, `WEB_INSTANCES`, `BRAND_DOMAIN`, `OTP_FIXED_CODE`, `LAB_THRESHOLD`, `LAB_NOTE`.
+- **Hướng dẫn:** `docs/HUONG-DAN-CODEX-RENDER.md`.
+
+### 5.2 VPS (chưa dùng)
+
+Khách đã mua VPS ngày 30/11, chưa có tên miền.
+- **Hướng dẫn:** `docs/HUONG-DAN-CODEX-VPS.md` (DuckDNS + HTTPS) và `docs/DEPLOY-VPS.md`.
+- **Sao lưu:**
+  - `deploy/backup.sh`;
+  - `deploy/offsite.sh` (rclone crypt, cần `BACKUP_REMOTE`, `BACKUP_PASSPHRASE`).
+
+### 5.3 Bản cài
+
+- **APK Android:**
+  ```bash
+  cd app && flutter build apk --release --dart-define=API_BASE=https://tomcakhoe.onrender.com
+  ```
+  Ra `app/build/app/outputs/flutter-apk/app-release.apk` (khoảng 68 MB). Bản gần nhất gửi chủ dự án: `~/Desktop/TomCaKhoe-10-12-v2.apk`.
+- **Windows:**
+  - GitHub Actions (`.github/workflows/build-windows.yml`) tự build khi `main` đổi trong `app/`.
+  - Link cố định: `https://github.com/mynh19122003/aquora-thuy-san/releases/download/windows-moi-nhat/TomCaKhoe-Windows.exe`.
+  - Tải bằng: `gh release download windows-moi-nhat -R mynh19122003/aquora-thuy-san -p TomCaKhoe-Windows.exe`.
+- **Google Play:** **chưa phát hành**. Xem `docs/CHPLAY.md` và `docs/google-play/`.
+  - Khoá ký: `app/tool/tao-khoa-ky.sh`.
+  - AAB: `app/tool/build-android-release.sh`.
+
+**Lưu ý:** thay đổi chỉ ở máy chủ (kho bệnh, AI, chat) thì không cần cài lại app. Thay đổi trong `app/` thì phải phát bản cài mới (xem mục 9.2 về tự cập nhật).
+
+---
+
+## 6. Chạy trên máy Mac
+
+**Máy:** MacBook Air 2020 Intel i5, 8 GB, macOS 15.7.
+- Ổ đĩa từng đầy 93%, đã dọn ngày 09/12. Kiểm tra `df -h` trước khi build.
+- Công cụ: Flutter 3.47.9, Node 26.
+- Android SDK ở `~/development/android-sdk`.
+- JDK 17: `JAVA_HOME=$HOME/development/jdk-17/Contents/Home`.
 
 ```bash
 npm install
 ```
 ```bash
-npm run db      # cửa sổ 1: MongoDB trên máy (dữ liệu ở data/mongo)
+npm run db
 ```
 ```bash
-npm run dev     # cửa sổ 2: máy chủ http://localhost:3000, trang quản trị /admin.html
+npm run dev
 ```
 
-`.env` ở thư mục gốc (không commit) cần: `MONGODB_URI=mongodb://127.0.0.1:27017`, `ADMIN_PASSWORD`, `GEMINI_API_KEY` (không có thì AI chạy demo). Danh sách biến: `docs/API.md` mục "Biến môi trường" và `deploy/.env.example`.
+- `npm run db` chạy MongoDB trên máy, cổng 27017, dữ liệu ở `data/mongo`.
+- `npm run dev` chạy máy chủ ở http://localhost:3000, trang quản trị `/admin.html`.
+- `.env` (không commit) cần `MONGODB_URI`, `ADMIN_PASSWORD`, `GEMINI_API_KEY`.
+  - **`.env` trên máy có `GEMINI_MODEL`**, sẽ đè chuỗi dự phòng. Khi thử chuỗi thì bỏ biến này đi.
+- Máy chủ thử e2e: cấu hình `e2e` trong `.claude/launch.json`.
+  - cổng 3200, DB `aquora-e2e`;
+  - `ADMIN_PASSWORD=e2e-thu-local`, `OTP_FIXED_CODE=246810`;
+  - AI demo (khoá Gemini rỗng).
+  - Chạy tay:
+    ```bash
+    env MONGODB_DB=aquora-e2e AQUORA_UPLOAD_DIR=/tmp/e2e-uploads ADMIN_PASSWORD=e2e-thu-local PORT=3200 GEMINI_API_KEY= AI_PROVIDER= ANTHROPIC_API_KEY= OTP_FIXED_CODE=246810 node server.js
+    ```
+    Cần `npm run db` đang chạy. Biến lấy từ cấu hình `e2e` trong `.claude/launch.json`.
+  - Sửa máy chủ xong phải khởi động lại e2e.
 
-Công cụ (Flutter 3.47.9, Node 26 trên Mac; Android SDK ở `~/development/android-sdk`, JDK 17 ở `~/development/jdk-17`, cần `JAVA_HOME=$HOME/development/jdk-17/Contents/Home`).
+---
 
-### 3.1 Chạy app
+## 7. Kiểm thử (bắt buộc trước khi commit)
 
-| Việc | Lệnh | Ghi chú |
+| Loại | Lệnh | Mốc gần nhất |
 |---|---|---|
-| iPhone ảo | `app/tool/may-ao.sh chay` | Phải chạy trong **Terminal thật** (cần phím r/R/q). Build lần đầu sau khi đổi phần gốc iOS ~12 phút, sau đó ~1–2 phút. |
-| Android ảo (mượt) | `app/tool/may-ao-android.sh muot` | Android 9 không dịch vụ Google, ~3 phút. Không hot reload. |
-| Android ảo (hot reload) | `app/tool/may-ao-android.sh chay` | Bản debug, giật. |
-| Tắt hết, trả RAM | `app/tool/may-ao.sh tat` rồi `app/tool/may-ao-android.sh tat` | Luôn tắt sau khi test. |
-| Xem giao diện **không cần máy ảo** | `app/tool/chup-man-hinh.sh` | ~1 phút, ~0,8 GB RAM; ảnh ra `app/build/screenshots/*.png`. **Ưu tiên cách này.** |
+| Máy chủ | `npm test` (cần mạng lần đầu để tải mongodb-memory-server) | **201/201** đạt (f988c80) |
+| App | `cd app && flutter analyze && flutter test` | **304/304** đạt (6566ca9; sau đó app không đổi) |
+| Ảnh giao diện, không cần máy ảo | `app/tool/chup-man-hinh.sh` → `app/build/screenshots/` | Ưu tiên khi sửa giao diện |
+| E2E Android (14 kịch bản, `app/integration_test/app_flow_test.dart`) | `app/tool/test-android.sh` từ gốc repo | **Đạt hết** ngày 10/12 (f988c80), khoảng 28 phút |
+| E2E iOS | Xem `docs/YEU-CAU-KIEM-THU-THIET-BI.md` mục "Cách đã chạy được" | Máy ảo iOS **không ổn định** trên máy này; ưu tiên Android |
 
-**Bài học về máy ảo Android trên máy này (đừng thử lại cái đã hỏng):**
-- Bản Android có dịch vụ Google (google_apis API 30/35) **không khởi động được** (Watchdog giết system_server vì quá chậm). Dùng máy ảo `TomCa_API28` (Android 9 `default`), tạo bằng `app/tool/may-ao-android.sh tao`.
-- Build Gradle cùng lúc máy ảo đang chạy → máy ảo treo. Script đã build trước rồi mới bật máy ảo.
-- Máy ảo bị buộc tắt → lần sau kẹt ở hộp thoại báo lỗi. Script đã bật với `-crash-report-mode disabled`.
-- Bộ vẽ Impeller cho màn trắng trên đồ hoạ phần mềm → chạy với `--no-enable-impeller` (chỉ khi test máy ảo).
-- App trong máy ảo Android gọi máy chủ Mac qua **`10.0.2.2`**, máy ảo iPhone qua `localhost`.
-- Tự điền OTP và camera chỉ thử được trên điện thoại thật.
+### 7.1 Android e2e
 
-Cấu hình riêng cho máy này (không nằm trong repo): `~/.gradle/gradle.properties` giới hạn Gradle 2,5 GB (repo đặt 8 GB cho máy Windows), Xcode 3 tác vụ biên dịch song song, Simulator đồ hoạ thấp.
+- Máy ảo **TomCa_API28** (Android 9, không dịch vụ Google, 2 GB RAM), `emulator-5554`.
+  - Bản có Google API không khởi động được trên máy này.
+- App trong máy ảo gọi máy Mac qua `10.0.2.2`.
+- **Phải bật máy chủ e2e cổng 3200 trước.** Không bao giờ chạy e2e vào máy chủ thật.
+- Test xong tắt máy ảo:
+  ```bash
+  app/tool/may-ao-android.sh tat
+  ```
 
----
+### 7.2 iOS
 
-## 4. Triển khai thật (khách đã mua VPS 30/11/2026, chưa có tên miền → làm theo `docs/HUONG-DAN-CODEX-VPS.md`)
+- Dùng iPhone 16e. Máy ảo hay treo vì RAM và swap. Nếu treo: tắt CoreSimulatorService, dọn ổ đĩa.
+- **Không chạy cùng Android.**
 
-Hướng dẫn từng bước: **`docs/DEPLOY-VPS.md`**. Tóm tắt:
+### 7.3 Đọc kết quả
 
-- VPS Việt Nam **2 vCPU / 4 GB / 60–80 GB SSD, Ubuntu 24.04** (BizFly, Viettel IDC, VNPT… khoảng 250–450 nghìn/tháng) + tên miền.
-- `deploy/docker-compose.yml`: `app` (Node, `NODE_ENV=production`, `TRUST_PROXY=1`), `mongo:7.0.14`, `caddy:2.8.4` (HTTPS tự động, giới hạn 18 MB/yêu cầu).
-- Điền `deploy/.env` từ `deploy/.env.example`, kiểm tra bằng `scripts/kiem-tra-cau-hinh.js` (báo LỖI/CẢNH BÁO, không in mật khẩu).
-- Sao lưu mỗi đêm: `deploy/backup.sh` (MongoDB + ảnh, giữ 14 ngày) và `deploy/offsite.sh` (chép **bản mã hoá** ra kho ngoài bằng rclone crypt, giữ 60 ngày; `--list`, `--get` để khôi phục). Cần `BACKUP_REMOTE`, `BACKUP_PASSPHRASE` (≥ 20 ký tự, **mất là không giải mã được**).
-- Máy chủ production **từ chối** mật khẩu quản trị mặc định khi chưa đặt `ADMIN_PASSWORD`.
-
-## 5. Phát hành Google Play (CHƯA làm)
-
-Hướng dẫn: **`docs/CHPLAY.md`** (checklist, mô tả cửa hàng, bảng Data safety, quyền, phân loại nội dung).
-
-- Tạo khoá ký một lần: `app/tool/tao-khoa-ky.sh` (sinh `~/aquora-keys/aquora-upload.jks` + `app/android/key.properties`; **sao lưu thư mục này**).
-- Đóng gói: `app/tool/build-android-release.sh https://<tên miền>` → `app/build/app/outputs/bundle/release/app-release.aab`.
-- Tên trên Google Play: **"Tôm Cá Khoẻ - Chẩn đoán bệnh"**. Biểu tượng 512 px: `app/assets/icon/google-play-512.png`; logo gốc: `app/assets/icon/logo-goc.png` (chữ trên logo vẫn là "AIAquaCare", nên làm lại logo có chữ "Tôm Cá Khoẻ").
-- Quyền Android: INTERNET, RECORD_AUDIO, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, VIBRATE. **Không có quyền đọc SMS** (đã gỡ USE_BIOMETRIC/USE_FINGERPRINT mà thư viện kéo theo, trong `AndroidManifest.xml`).
-- Bắt buộc: trang `https://<tên miền>/chinh-sach-rieng-tu.html` và `/xoa-tai-khoan.html`.
-- targetSdk 36, minSdk 24, `applicationId vn.aquora.aquora_app` (không đổi được sau khi phát hành).
-
----
-
-## 6. Trạng thái hiện tại (28/11/2026)
-
-**Đã xong và đã test:** toàn bộ tính năng ở mục 1 (trừ cửa hàng đang tắt), rà soát bảo mật backend (async crash, ghi song song, brute-force OTP/đăng nhập, mật khẩu mặc định, ảnh hỏng, thời gian chờ AI), sao lưu mã hoá ra ngoài, nhật ký đăng nhập quản trị, OTP 6 ô + tự điền + số +84, rà UX (nội dung chính lên đầu màn, hồ sơ theo đúng tài khoản, tự hết báo mất kết nối), đổi tên + biểu tượng mới, công cụ test nhẹ cho máy yếu, máy ảo Android chạy được.
-
-**Máy chủ thử nội bộ (02/12/2026):** [tomcakhoe.onrender.com](https://tomcakhoe.onrender.com), triển khai từ `main`
-với MongoDB Atlas. Chủ dự án bật `OTP_PROVIDER=demo` và điền `OTP_DEMO_PHONES` theo mục 7 của hướng dẫn Render để
-nhóm thử nhận mã qua thông báo và tự điền. Dùng dữ liệu thử và tắt `demo` trước khi có người dùng thật.
-
-**Bản Windows (03/12/2026).** Script tạo bộ cài `TomCaKhoe-<phiên bản>-Windows.exe` kết nối Render theo mặc định.
-Xem [hướng dẫn tạo bộ cài và 10 mục thử trên Windows](HUONG-DAN-BUILD-WINDOWS.md).
-
-**Chủ dự án phải tự làm / quyết định (đang chờ):**
-1. Mua VPS + tên miền, gửi IP và tên miền để triển khai.
-2. Tài khoản Google Play Console (nên loại **Tổ chức** — cần mã D-U-N-S — để khỏi chạy thử kín 12 người × 14 ngày).
-3. Chọn dịch vụ gửi OTP: đề xuất **Zalo ZNS (~400 đ/tin) + SMS dự phòng** (eSMS, SpeedSMS, Vietguys…). Cần giấy phép kinh doanh. **Chưa có thì người dùng không đăng ký được trên bản thật.**
-4. Số hotline, Zalo, địa chỉ nhận mẫu xét nghiệm, email hỗ trợ → điền `deploy/.env`.
-5. Chạy `app/tool/tao-khoa-ky.sh` và sao lưu `~/aquora-keys`.
-6. Có giữ khung "ảnh chờ" khi chưa có ảnh minh hoạ không (khách yêu cầu ngày 20/11; hiện đang ẨN khi chưa có ảnh thật).
-7. Kho lưu sao lưu ngoài (S3/Backblaze/Google Drive) + mật khẩu mã hoá.
-
-**Việc kỹ thuật nên làm tiếp (theo thứ tự ưu tiên):**
-1. Khi có nhà cung cấp OTP: viết phần gửi thật trong `deliver()` của `src/otp.js` (`OTP_PROVIDER=zalo|sms`), thử trên điện thoại Android thật (hộp "Cho phép đọc tin nhắn" của `smart_auth`).
-2. Sao lưu ảnh **chỉ chép ảnh mới** (rclone copy thư mục uploads) thay vì nén toàn bộ mỗi đêm × 14 bản (sẽ đầy ổ khi ảnh nhiều).
-3. Thu nhỏ ảnh của ca cũ (> 6 tháng, không nằm trong kho dữ liệu AI) về 1024 px.
-4. Theo dõi máy chủ còn sống (uptime) + báo khi sao lưu lỗi.
-5. Xác thực 2 lớp cho quản trị (sau khi có OTP thật).
-6. Rút gọn "Mã ca" hiển thị (đang là chuỗi 12 ký tự khó đọc qua điện thoại) — phải sửa cả ô tìm của trang quản trị.
-7. Nút "Gọi chuyên gia" ngay trên ca có kết quả xét nghiệm dương tính.
-8. Trang chủ: lưới "Tính năng" lặp lại thanh điều hướng dưới — cân nhắc rút gọn.
-9. Làm lại logo có chữ "Tôm Cá Khoẻ"; ảnh minh hoạ thật cho thư viện bệnh và các băng ảnh (tải lên trong trang quản trị).
-10. `desktop_drop` dùng Kotlin Gradle Plugin kiểu cũ — Flutter sau này sẽ báo lỗi build; theo dõi bản mới.
-11. Dữ liệu thử trên máy: tài khoản `0912000111` (mật khẩu thử local `thuapp123`) có ao "Ao số 2" đã thu hoạch và một ca có kết quả xét nghiệm. Chỉ ở MongoDB local.
-
----
-
-## 7. Kiểm thử
-
-### 7.1 Máy chủ
 ```bash
-npm test
+grep -E "All tests passed|Some tests failed|\[E\]|Expected" <log>
 ```
-135 test (node --test), gồm test MongoDB thật trong bộ nhớ (`mongodb-memory-server`): ghi song song, OTP/đăng nhập song song, quyền quản trị, nhật ký bảo mật, sao lưu cấu hình…
 
-### 7.2 App
+### 7.4 Vòng canh thời gian
+
+`flutter` không chết theo `perl alarm`, nên chạy kèm vòng canh:
+
 ```bash
-cd app && flutter analyze && flutter test
+(app/tool/test-android.sh > .phoi-hop/test-android.log 2>&1 & P=$!; for i in $(seq 1 270); do sleep 10; kill -0 $P 2>/dev/null || break; done; kill -0 $P 2>/dev/null && { pkill -P $P; kill $P; echo TIMEOUT; })
 ```
-248 test widget/đơn vị (kể cả bố cục ở 6 cỡ màn hình × 2 cỡ chữ).
 
-### 7.3 Ảnh chụp giao diện (không cần máy ảo)
-```bash
-app/tool/chup-man-hinh.sh
-```
-Chụp 7 màn (chào mừng, 4 tab chính, đăng ký, nhập mã) ra `app/build/screenshots/`. Có máy chủ ở `localhost:3000` thì dùng danh mục thật. File test: `app/tool/screenshots/chup_test.dart` (nạp font thật nên ảnh có chữ).
+### 7.5 Khi sửa test
 
-### 7.4 Test tích hợp (bấm như người dùng thật, 14 kịch bản)
-File `app/integration_test/app_flow_test.dart`. Chạy với máy chủ thử riêng (`e2e` trong `.claude/launch.json`: cổng 3200, DB `aquora-e2e`, `OTP_FIXED_CODE=246810`, `ADMIN_PASSWORD=e2e-thu-local`, AI demo).
-
-- **Trên Android ảo** (máy yếu, dùng bản profile build sẵn): `app/tool/test-android.sh` (xem đầu file).
-- Trên iPhone ảo: `flutter test integration_test -d <id> --dart-define=API_BASE=http://localhost:3200 --dart-define=ADMIN_KEY=e2e-thu-local --dart-define=OTP_CODE=246810`.
-- **Không** chạy với máy chủ thật (có tạo tài khoản, gửi ca, nhập kết quả xét nghiệm).
-
-**Kết quả trên máy ảo Android 9 (28/11/2026):**
-- Lần chạy đầu: 4/14 đạt, từ kịch bản 04 hỏng dây chuyền. Nguyên nhân ở **bộ test**, không phải app: test tích hợp
-  không bật sẵn bộ giả lập bàn phím nên `t.enterText()` không tới ô nhập trên Android. Đã sửa bằng
-  `binding.testTextInput.register()` ở đầu `app_flow_test.dart`; thêm hệ số chờ `SLOW` (mặc định 1, script Android dùng 3).
-- Lần 3: Android trong máy ảo **sập** ở kịch bản 05 (`am_low_memory`, Watchdog giết system_server) vì máy ảo chỉ có
-  1,5 GB RAM. Đã nâng máy ảo lên **2 GB RAM, 3 nhân** (`tool/may-ao-android.sh`) → chạy trọn, nhanh hơn (6,5 phút).
-- Lần 4: **10/14 đạt** (01–04, 06–09, 14). Hỏng 05, 10 (+11–13 hỏng theo vì 10 không tạo được tài khoản). Cả hai do
-  **bộ test lỗi thời**, không phải lỗi app:
-  - 05: màn 780 dp thấp hơn iPhone, cuộn xuống xem kết quả thì ô pH bị bỏ khỏi cây widget → đã thêm `toTop()` cuộn lên
-    trước khi gõ lại.
-  - 10: ô số điện thoại giờ có sẵn `+84` nên chỉ hiện 9 số (`984…`), test còn chờ `0984…` → đã sửa thành
-    `testPhone.substring(1)`.
-- Lần 5 (xác nhận sau khi sửa 05, 10): **chưa có kết quả** — kẹt ở bước cài APK lên máy ảo hơn 5 phút, đã dừng theo yêu
-  cầu chủ dự án. **Việc cần làm tiếp:** chạy lại `app/tool/test-android.sh` (khởi động lại máy ảo nếu cài APK bị kẹt:
-  `app/tool/may-ao-android.sh tat` rồi chạy lại), mong đợi 14/14; nếu kịch bản nào còn hỏng thì xem lỗi trong log
-  (`grep -E "\[E\]|Expected|Không thấy|Không cuộn"`) và sửa. Có thể chạy cùng bộ test trên iPhone ảo (lệnh ở trên) để
-  đối chiếu: trước các thay đổi ngày 28/11 iPhone ảo đạt 14/14.
-
-**Xác nhận ngày 02/12/2026: 14/14 đạt** trên Android 9 với MongoDB thử trên Mac, OTP cố định và AI giả lập.
-Hai kịch bản chẩn đoán đã được sửa để bắt đúng thông báo ngắn và cuộn tới nhãn kết quả thử. Android Emulator
-36.3.10 chạy không mở cửa sổ mất khoảng 5 phút cho bộ test sau khi cài APK.
+- Danh sách loài/nhóm dài làm hỏng test chọn loài (kịch bản 04, 14, `responsive_test`, `client_requests_test`).
+- Khi sửa phải cuộn đúng hoặc chọn theo tên, không theo vị trí.
 
 ---
 
 ## 8. Quy ước mã
 
-- Chú thích, chuỗi giao diện, lời commit: **tiếng Việt có dấu**. Chính tả theo kiểu cũ đang dùng trong app: "khoẻ", "hoà", "thuỷ" (dấu đặt trên chữ thứ hai).
-- Báo lỗi API: `{ "error": "câu tiếng Việt" }` + mã 4xx/5xx; app hiện nguyên câu này.
-- Mỗi tính năng mới phải có test (máy chủ: `test/*.test.js`; app: `app/test/*_test.dart`).
-- Trường người dùng gửi lên phải qua `clip()` (`src/http/common.js`) — cắt độ dài, ép kiểu chuỗi.
-- Ảnh luôn qua `prepareImage()` (xoá EXIF/GPS).
-- Không thêm quyền Android/iOS mới mà không cập nhật `docs/CHPLAY.md` (bảng quyền + Data safety).
-- Ô số điện thoại trong app dùng `PhoneField`; đọc giá trị bằng `normalizePhone()` (dạng `0…`) hoặc `toE164()` (dạng `+84…`).
-- Chữ trong theme phải có `fontFamily: appFontFamily` (nếu không nút sẽ dùng font hệ thống).
+- Chú thích, chuỗi giao diện, lời commit: **tiếng Việt có dấu**, kiểu dấu cũ: "khoẻ", "hoà", "thuỷ".
+- Lỗi API trả `{ "error": "câu tiếng Việt" }` kèm mã 4xx/5xx. App hiện nguyên câu này.
+- Mỗi tính năng mới phải có test (`test/*.test.js`, `app/test/*_test.dart`).
+- Dữ liệu người dùng gửi lên phải qua `clip()` (`src/http/common.js`). Ảnh phải qua `prepareImage()`.
+- **Giữ tương thích APK cũ.** Bà con không cài lại ngay, nên API mới không được bắt buộc trường mà app cũ không gửi.
+- Thêm quyền Android/iOS thì cập nhật `docs/CHPLAY.md`.
+- Ô số điện thoại dùng `PhoneField`. Đọc số bằng `normalizePhone()` (dạng `0…`) hoặc `toE164()` (dạng `+84…`).
+- Lời nhắn cho Gemini tạo ảnh: **không dùng chữ "bệnh"**, vì bộ lọc chặn. Chỉ mô tả hình ảnh.
 
-## 9. Bẫy đã gặp (đừng lặp lại)
+---
 
-- Express 4 không tự bắt lỗi trong handler async → luôn dùng `createRouter()`.
-- `sed` trên macOS khác GNU (không có `0,/re/`, `-i` cần `''`) → sửa file bằng công cụ sửa file hoặc Python.
-- `pkill -f` trong script có thể bắt nhầm chính dòng lệnh đang chạy → kiểm tra mẫu.
-- Máy chủ dev (`npm run db`, `npm run dev`) hay tắt khi app/IDE khởi động lại → kiểm tra `curl localhost:3000/api/health` trước khi test.
-- `flutter run` phải chạy trong terminal tương tác; chạy kiểu "lệnh một lần" sẽ bị dừng ngay.
-- Ảnh logo nguồn có nền hơi xám → khi làm biểu tượng phải làm trắng nền (đã làm trong `app/assets/icon/`).
-- Test widget không có font thật → chữ thành ô vuông; muốn ảnh có chữ thì nạp font như `chup_test.dart`.
+## 9. Việc đang dở và việc tiếp theo
 
-## 10. Tài liệu khác trong `docs/`
+### 9.1 Đang dở
+
+1. **Deploy Render bản mới nhất `f988c80`.** Chủ dự án tự làm.
+   - Trước khi deploy: xoá `GEMINI_MODEL`/`GEMINI_FALLBACK_MODEL` trên Render nếu có.
+   - Sau khi deploy: chẩn đoán thử 1 ảnh bệnh thật, gửi 2 lần để xác nhận cache, rồi chat thử 1 câu ngoài phạm vi.
+2. **Ảnh minh hoạ cho thư viện bệnh** (yêu cầu của chị Mai: mỗi bệnh vài ảnh đặc trưng).
+   - Mây tạo bằng Gemini image, mỗi bệnh 2 ảnh: `.phoi-hop/anh-benh/<ma-benh>-1.png`, `-2.png`.
+   - **Tiến độ 10/208 ảnh**, đủ 5 bệnh: `dom-trang`, `hoai-tu-gan-tuy`, `phan-trang`, `dau-vang`, `mem-vo`.
+   - Hay bị quota 429, khoảng 5 tiếng hồi một lần.
+   - Tài liệu: yêu cầu `.phoi-hop/yeu-cau-may-anh-benh.md`, danh sách `.phoi-hop/danh-sach-benh.txt`, tiến độ `.phoi-hop/ban-giao-may-anh-benh.md`, script hẹn giờ `.phoi-hop/hen-gio-anh.sh`.
+   - Danh sách 208 ảnh là của đợt đầu; kho hiện có 223 bệnh, cần bổ sung danh sách.
+   - **Khi có đủ ảnh:**
+     - gửi chủ dự án duyệt mẫu;
+     - Bin đưa vào thư viện, **gắn nhãn "Ảnh minh hoạ"** (ảnh AI có thể gây hiểu nhầm);
+     - nên để ảnh trên máy chủ (tải qua URL + cache) thay vì nhúng `assets/`, để thêm ảnh không phải build lại app.
+3. **Tự cập nhật app.** Chủ dự án hỏi cách cập nhật không phải cài APK nhiều lần. Mây đã nghiên cứu: `docs/nghien-cuu/cap-nhat-tu-dong.md`.
+   - **Đề xuất 3 lớp, miễn phí:**
+     1. Nội dung và cấu hình để trên máy chủ (`GET /api/app-config`, ảnh qua URL).
+     2. **Shorebird** gói free 5.000 lượt vá mỗi tháng, vá mã Dart cho cả Android và Windows.
+     3. Thay đổi native: Windows lên **Microsoft Store** (miễn phí); Android hiện hộp thoại "Có bản mới" và tải APK từ GitHub Releases.
+   - **Chủ dự án CHƯA chốt.** Cần hỏi:
+     - (a) có cài Shorebird không, và họ tự tạo tài khoản;
+     - (b) có đưa bản Windows lên Microsoft Store không;
+     - (c) có lên Google Play trước 2027 không.
+   - Theo Mây, từ năm 2027 Google bắt xác minh nhà phát triển cho cả APK cài tay. Chưa kiểm chứng.
+   - Lớp 1 làm được ngay, không cần tài khoản ngoài.
+4. **Dọn dữ liệu thử trên máy chủ thật:** ca `deb98a2b4cb7` và `30bf9053514c` (chủ dự án xoá qua trang quản trị).
+
+### 9.2 Việc sau demo (chủ dự án đã nêu)
+
+AI học từ hội thoại và nút chat nổi đã làm (commit `4afb2da`). Có thể còn chỉnh theo góp ý.
+
+### 9.3 Chờ chủ dự án quyết
+
+- **Dịch vụ OTP thật** (Zalo ZNS cùng SMS dự phòng; cần giấy phép kinh doanh).
+  - Chưa có thì người dùng thật không đăng ký được.
+  - Chỗ gắn: `deliver()` trong `src/otp.js`.
+- **Tài khoản Google Play Console.** Loại tổ chức thì không phải chạy thử kín 12 người × 14 ngày.
+- **Tên miền cho VPS**, kho sao lưu ngoài, hotline/Zalo/địa chỉ nhận mẫu.
+- **Logo mới có chữ "Tôm Cá Khoẻ"** (logo cũ ghi "AIAquaCare").
+
+### 9.4 Kỹ thuật nên làm (ưu tiên giảm dần)
+
+1. Sao lưu ảnh chỉ chép ảnh mới.
+2. Thu nhỏ ảnh ca cũ.
+3. Theo dõi máy chủ còn sống (uptime).
+4. Xác thực 2 lớp cho trang quản trị.
+5. Rút gọn "Mã ca".
+6. `desktop_drop` dùng Kotlin Gradle Plugin kiểu cũ, cần theo dõi bản mới.
+
+---
+
+## 10. Bẫy đã gặp (đừng lặp lại)
+
+**AI và Gemini**
+- **Lỗi 400 "too many states":** schema Gemini có enum dài. Đừng thêm enum mã bệnh hay sản phẩm vào schema.
+- **504 qua Cloudflare:** do lời nhắc quá dài. Giữ lời nhắc ≤ 30k ký tự.
+- **Cùng một ảnh cho kết quả khác nhau:** Gemini không ổn định, nên đã có cache. Đừng bỏ.
+- **Model `*-latest` hay quá tải:** dùng tên model cụ thể.
+
+**Tương thích app cũ**
+- Server từng bắt buộc `consent:true` làm hỏng APK cũ. Luôn kiểm tra app cũ không gửi trường mới.
+
+**Mây (agy)**
+- Lỗi "unknown model key MODEL_PLACEHOLDER_…": chạy lại với lời nhắc "tiếp tục".
+- Không cho agy chạy lệnh xoá.
+
+**Máy ảo**
+- iOS treo khi ổ đĩa đầy hoặc chạy nhiều việc cùng lúc. Kiểm tra `uptime` (tải < 8) và `df -h` trước.
+- Kịch bản 07 từng hỏng một lần vì mạng chập chờn. Chạy lại trước khi kết luận là lỗi.
+- Build Gradle trong lúc máy ảo đang chạy làm máy ảo treo. Script đã build trước rồi mới bật máy ảo.
+- Impeller cho màn trắng trên máy ảo: dùng `--no-enable-impeller` (chỉ khi test máy ảo).
+
+**Express**
+- Express 4 không tự bắt lỗi async: luôn dùng `createRouter()`.
+
+**Lệnh trên macOS**
+- `sed` trên macOS khác GNU: sửa file bằng công cụ sửa file hoặc Python.
+- `pkill -f` có thể bắt nhầm chính dòng lệnh đang chạy.
+
+**Flutter**
+- `flutter run` phải chạy trong terminal tương tác.
+- Test widget không có font thật thì chữ thành ô vuông: nạp font như `app/tool/screenshots/chup_test.dart`.
+
+---
+
+## 11. Tài liệu trong `docs/`
 
 | File | Nội dung |
 |---|---|
-| `API.md` | Toàn bộ API máy chủ, quyền, biến môi trường, lưu trữ, giới hạn gọi |
-| `DEPLOY-VPS.md` | Dựng VPS, tên miền, HTTPS, sao lưu, khôi phục, cập nhật |
-| `CHPLAY.md` | Nộp Google Play từ A đến Z |
-| `HUONG-DAN-CODEX-RENDER.md` | **Test nội bộ miễn phí, không cần thẻ** (~5 người): Render + MongoDB Atlas M0 + UptimeRobot |
-| `HUONG-DAN-BUILD-WINDOWS.md` | Cài công cụ, tạo bộ cài Tôm Cá Khoẻ và thử trên Windows |
-| `HUONG-DAN-CODEX-VPS.md` | **Đang dùng:** đưa lên VPS của khách khi chưa có tên miền (DuckDNS + HTTPS), từng bước cho Codex |
-| `HUONG-DAN-TEST-NOI-BO-VERCEL.md` | Dựng bản test nội bộ trên Vercel + MongoDB Atlas miễn phí (trước khi có VPS) | — không dùng nữa
-| `CAI-DAT-MAC.md` | Hướng dẫn cài môi trường trên Mac cho chủ dự án (không tự sửa) |
-| `PHUONG-AN-APP.md`, `KE-HOACH-HOAN-THIEN.md` | Kế hoạch ban đầu (một phần đã lỗi thời: Vercel/Redis không còn dùng) |
-| `HANDOFF-MAC.md` | Bàn giao cũ khi chuyển từ Windows sang Mac (lỗi thời, giữ để tham khảo) |
+| `API.md` | Toàn bộ API, quyền, biến môi trường, giới hạn |
+| `HUONG-DAN-GEMINI-CLOUDFLARE.md` | Worker proxy Gemini, thêm `GEMINI_MODELS`, `CF_*` trên Render |
+| `HUONG-DAN-CODEX-RENDER.md` | Render + MongoDB Atlas (đang dùng) |
+| `HUONG-DAN-CODEX-VPS.md`, `DEPLOY-VPS.md` | Lên VPS khi có tên miền |
+| `HUONG-DAN-BUILD-WINDOWS.md` | Bộ cài Windows |
+| `CHPLAY.md`, `google-play/` | Nộp Google Play |
+| `YEU-CAU-KIEM-THU-THIET-BI.md` | Cách chạy máy ảo iOS/Android đã thành công |
+| `YEU-CAU-CODEX-*.md` | Yêu cầu từng việc đã giao Bin (lịch sử, đọc để hiểu vì sao mã như vậy) |
+| `nghien-cuu/` | Tài liệu Mây tìm: bệnh thuỷ sản (đợt 2–4), AI miễn phí dự phòng, tự cập nhật app… |
+| `DEMO-NGAY-MAI.md` | Kịch bản demo |
+| `CAI-DAT-MAC.md` | Cài môi trường trên Mac (không tự sửa) |
+| `PHUONG-AN-APP.md`, `KE-HOACH-HOAN-THIEN.md`, `HANDOFF-MAC.md`, `HUONG-DAN-TEST-NOI-BO-VERCEL.md` | Cũ, một phần lỗi thời |
 
-## 11. Lịch sử chính (git log rút gọn)
+---
 
-- 10–11/2026: website + app Flutter → tài khoản, quản trị nhiều người → dinh dưỡng → bỏ Vercel, chuyển Node + MongoDB + Docker → đồng bộ, nhiều ảnh/ca, nhắc việc, biểu đồ → OTP → kho dữ liệu AI → tin mới từ chuyên gia, chi phí vụ nuôi.
-- 27/11: chuẩn bị Google Play + VPS; bỏ website người nuôi (chỉ còn trang vận hành); rà soát backend; sao lưu mã hoá; nhật ký quản trị.
-- 28/11: OTP 6 ô + tự điền + +84; rà UX; đổi tên **Tôm Cá Khoẻ** + biểu tượng mới; công cụ test nhẹ; máy ảo Android chạy được; test toàn bộ trên Android ảo.
+## 12. Lịch sử chính
+
+- **10–11/2026:** website, app Flutter, tài khoản, quản trị, dinh dưỡng. Chuyển sang Node + MongoDB + Docker. Thêm OTP, kho dữ liệu AI.
+- **28/11:** đổi tên "Tôm Cá Khoẻ"; OTP 6 ô; test Android ảo 14/14.
+- **02–03/12:** Render + Atlas; proxy Cloudflare cho Gemini; bản Windows tự build.
+- **08/12:** chốt phân vai Claude/Bin/Mây; ảnh trang chủ; khẩu hiệu màn chào.
+- **09/12:**
+  - AI học từ hội thoại (`4afb2da`);
+  - thanh chức năng mọi màn và 171 bệnh (`b88ec38`);
+  - 223 bệnh / 42 loài (`7ca8a36`).
+- **10/12:**
+  - sửa lỗi 400 (`80db612`);
+  - sửa lỗi 504 (`e85a2a5`);
+  - bệnh ngoài kho và cache kết quả (`6566ca9`);
+  - chuỗi dự phòng (`9cbf949`);
+  - chat đúng phạm vi (`f988c80`).
+  - E2E Android đạt hết; đã phát APK và bản Windows v2.
+- **12/12:** viết lại file bàn giao này; nghiên cứu tự cập nhật app (`docs/nghien-cuu/cap-nhat-tu-dong.md`).
