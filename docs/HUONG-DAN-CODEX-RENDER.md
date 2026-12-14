@@ -1,5 +1,7 @@
 # Hướng dẫn Codex: chạy thử nội bộ MIỄN PHÍ, KHÔNG CẦN THẺ — Render + MongoDB Atlas
 
+Chủ dự án cập nhật dịch vụ hiện có theo [hướng dẫn chạy trên Render](CHAY-TREN-RENDER.md). Tài liệu dưới đây ghi lại quy trình thử nội bộ ngày 02/12/2026.
+
 > **Dành cho Codex (hoặc trợ lý AI khác) làm cùng chủ dự án.** Viết ngày 02/12/2026.
 > Đọc trước `docs/BAN-GIAO.md` (quy tắc làm việc, kiến trúc). Làm **từng bước theo thứ tự**, xong bước nào kiểm tra
 > bước đó. Trả lời chủ dự án bằng **tiếng Việt**, ngắn gọn, mỗi lệnh một khối code. Không in ra, không commit mật khẩu.

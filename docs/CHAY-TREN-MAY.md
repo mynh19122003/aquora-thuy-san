@@ -2,6 +2,8 @@
 
 Máy cá nhân chạy API, trang quản trị và lưu dữ liệu. Địa chỉ mặc định là `http://127.0.0.1:3000` và chỉ nhận kết nối trên chính máy đó. Chế độ này chạy được khi mất mạng, dùng kết quả AI minh hoạ và ghi mã OTP thử vào Terminal.
 
+Để dùng ứng dụng qua Internet, xem [hướng dẫn chạy trên Render](CHAY-TREN-RENDER.md).
+
 ## 1. Mở gói trên Mac Intel
 
 Giải nén gói ZIP và mở `Chay-Tom-Ca-Khoe.command`. Bạn cũng có thể mở Terminal trong thư mục vừa giải nén rồi chạy lệnh dưới đây. Gói Mac Intel đã có Node.js và thư viện để chạy API.
