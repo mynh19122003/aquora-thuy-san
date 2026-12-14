@@ -28,6 +28,9 @@ function Wait-ForApi($process) {
 
 $launcher = $null
 try {
+  if ((Get-Item $exe).VersionInfo.ProductName -ne 'Tôm Cá Khoẻ Nội Bộ') {
+    throw 'Ứng dụng chưa có tên Windows riêng để tách vùng lưu thiết lập và phiên đăng nhập.'
+  }
   $launcher = Start-Bundle
   $health = Wait-ForApi $launcher
   if (-not $health.ok -or $health.storage -ne 'file' -or $health.ai -or $health.otp -ne 'log') {

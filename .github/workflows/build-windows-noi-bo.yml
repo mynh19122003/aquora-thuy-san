@@ -29,8 +29,15 @@ jobs:
 
       - name: Build ứng dụng Windows
         working-directory: app
-        shell: powershell
-        run: .\tool\package_windows.ps1 -Local -ApiBase http://127.0.0.1:3000
+        shell: pwsh
+        run: |
+          $resource = 'windows\runner\Runner.rc'
+          $original = Get-Content $resource -Raw -Encoding utf8
+          $local = $original.Replace('VALUE "ProductName", "Tôm Cá Khoẻ"', 'VALUE "ProductName", "Tôm Cá Khoẻ Nội Bộ"')
+          if ($local -eq $original) { throw 'Không tìm thấy tên ứng dụng trong tài nguyên Windows.' }
+          Set-Content -Path $resource -Value $local -NoNewline -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Local -ApiBase http://127.0.0.1:3000
+          if ($LASTEXITCODE) { throw 'Build ứng dụng Windows nội bộ thất bại.' }
 
       - name: Đóng gói API và ứng dụng
         shell: pwsh

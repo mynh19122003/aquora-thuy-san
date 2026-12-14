@@ -37,7 +37,7 @@ node scripts/chay-noi-bo.js
 
 ### Windows
 
-**Nếu dùng gói Windows nội bộ:** giải nén toàn bộ ZIP vào thư mục có quyền ghi, rồi mở `Chay-Tom-Ca-Khoe.cmd`. Gói x64 đã có ứng dụng, Node.js và các thư viện chạy API. Giữ cửa sổ dòng lệnh mở khi dùng. Bản đóng gói kết nối với cổng 3000 trên cùng máy. Mở `http://127.0.0.1:3000/admin.html` để vào quản trị.
+**Nếu dùng gói Windows nội bộ:** giải nén toàn bộ ZIP vào thư mục có quyền ghi, rồi mở `Chay-Tom-Ca-Khoe.cmd`. Gói x64 đã có ứng dụng, Node.js và các thư viện chạy API. Giữ cửa sổ dòng lệnh mở khi dùng. Bản đóng gói kết nối với cổng 3000 trên cùng máy và lưu thiết lập ứng dụng trong thư mục riêng mang tên **Tôm Cá Khoẻ Nội Bộ**. Mở `http://127.0.0.1:3000/admin.html` để vào quản trị.
 
 **Nếu tự build từ mã nguồn:** làm theo các bước dưới đây.
 
