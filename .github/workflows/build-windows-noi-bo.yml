@@ -33,7 +33,7 @@ jobs:
         run: .\tool\package_windows.ps1 -Local -ApiBase http://127.0.0.1:3000
 
       - name: Đóng gói API và ứng dụng
-        shell: powershell
+        shell: pwsh
         run: |
           npm ci --omit=dev
           if ($LASTEXITCODE) { throw 'Cài thư viện API thất bại' }
@@ -45,19 +45,19 @@ jobs:
           Copy-Item scripts\chay-noi-bo.js "$bundle\scripts"
           Copy-Item docs\CHAY-TREN-MAY.md, docs\CHAY-TREN-RENDER.md, docs\HUONG-DAN-BUILD-WINDOWS.md, docs\HUONG-DAN-GEMINI-CLOUDFLARE.md "$bundle\docs"
           Copy-Item scripts\windows\Chay-Tom-Ca-Khoe.cmd $bundle
-          Move-Item node_modules "$bundle\node_modules"
+          Copy-Item node_modules "$bundle\node_modules" -Recurse
           Copy-Item app\build\windows\x64\runner\Release "$bundle\Windows" -Recurse
 
           $node = (Get-Command node.exe).Source
           Copy-Item $node "$bundle\runtime\node.exe"
           Copy-Item (Join-Path (Split-Path $node) 'LICENSE') "$bundle\runtime\LICENSE"
+          Copy-Item "$bundle\Windows\msvcp140.dll", "$bundle\Windows\vcruntime140.dll", "$bundle\Windows\vcruntime140_1.dll" "$bundle\runtime"
           "Bản Windows nội bộ được build từ commit $env:GITHUB_SHA." | Set-Content "$bundle\PHIEN-BAN.txt" -Encoding UTF8
-          "AQUORA_BUNDLE=$bundle" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           tar.exe -a -cf TomCaKhoe-Windows-NoiBo-x64.zip -C $stage TomCaKhoe-Windows-NoiBo
           if ($LASTEXITCODE) { throw 'Không tạo được ZIP Windows' }
 
       - name: Kiểm tra gói đã giải nén trên Windows
-        shell: powershell
+        shell: pwsh
         run: |
           $check = Join-Path $env:RUNNER_TEMP 'kiem tra goi'
           New-Item -ItemType Directory $check | Out-Null
