@@ -6,8 +6,8 @@ $exe = Join-Path $Bundle 'Windows\TomCaKhoe.exe'
 $log = Join-Path (Split-Path $Bundle) 'launcher.log'
 $errors = Join-Path (Split-Path $Bundle) 'launcher-errors.log'
 
-function Start-Bundle {
-  Start-Process -FilePath $env:ComSpec -ArgumentList '/d', '/c', 'Chay-Tom-Ca-Khoe.cmd' `
+function Start-Bundle([string]$Command = 'Chay-Tom-Ca-Khoe.cmd') {
+  Start-Process -FilePath $env:ComSpec -ArgumentList '/d', '/c', $Command `
     -WorkingDirectory $Bundle -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $errors
 }
 
@@ -28,6 +28,9 @@ function Wait-ForApi($process) {
 
 $launcher = $null
 try {
+  foreach ($sourceFile in 'server.js', 'src\app.js', 'public\admin.html', 'app\lib\main.dart', 'app\windows\CMakeLists.txt', 'docs\CHAY-MA-NGUON-TREN-WINDOWS.md') {
+    if (-not (Test-Path -PathType Leaf (Join-Path $Bundle $sourceFile))) { throw "Gói nguồn thiếu $sourceFile." }
+  }
   if ((Get-Item $exe).VersionInfo.ProductName -ne 'Tôm Cá Khoẻ Nội Bộ') {
     throw 'Ứng dụng chưa có tên Windows riêng để tách vùng lưu thiết lập và phiên đăng nhập.'
   }
@@ -62,11 +65,11 @@ try {
   $owner = Invoke-RestMethod "$base/api/admin/setup" -Method Post -ContentType 'application/json' -Body ($setup | ConvertTo-Json)
   if ($owner.user.role -ne 'owner') { throw 'Thiết lập quản trị chính không thành công.' }
   Stop-Bundle $launcher
-  $launcher = Start-Bundle
+  $launcher = Start-Bundle 'Chay-Backend.cmd'
   $null = Wait-ForApi $launcher
   $login = Invoke-RestMethod "$base/api/admin/login" -Method Post -ContentType 'application/json' -Body ($account | ConvertTo-Json)
   if ($login.user.role -ne 'owner') { throw 'Không đọc lại được tài khoản sau khi mở lại.' }
-  Write-Host 'Đạt: tài khoản quản trị vẫn dùng được sau khi khởi động lại.'
+  Write-Host 'Đạt: chạy riêng backend từ mã nguồn và đăng nhập lại được sau khi khởi động lại.'
 } catch {
   if (Test-Path $log) { Get-Content $log }
   if (Test-Path $errors) { Get-Content $errors }

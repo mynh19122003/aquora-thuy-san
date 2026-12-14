@@ -46,12 +46,14 @@ jobs:
           if ($LASTEXITCODE) { throw 'Cài thư viện API thất bại' }
           $stage = Join-Path $env:RUNNER_TEMP 'goi noi bo'
           $bundle = Join-Path $stage 'TomCaKhoe-Windows-NoiBo'
-          New-Item -ItemType Directory -Force "$bundle\runtime", "$bundle\scripts", "$bundle\docs" | Out-Null
+          $source = Join-Path $stage 'ma-nguon.tar'
+          New-Item -ItemType Directory -Force "$bundle\runtime" | Out-Null
+          git archive --format=tar "--output=$source" HEAD
+          if ($LASTEXITCODE) { throw 'Không xuất được mã nguồn đã commit.' }
+          tar.exe -xf $source -C $bundle
+          if ($LASTEXITCODE) { throw 'Không chép được mã nguồn vào gói.' }
 
-          Copy-Item package.json, package-lock.json, server.js, src, public $bundle -Recurse
-          Copy-Item scripts\chay-noi-bo.js "$bundle\scripts"
-          Copy-Item docs\CHAY-TREN-MAY.md, docs\CHAY-TREN-RENDER.md, docs\HUONG-DAN-BUILD-WINDOWS.md, docs\HUONG-DAN-GEMINI-CLOUDFLARE.md "$bundle\docs"
-          Copy-Item scripts\windows\Chay-Tom-Ca-Khoe.cmd $bundle
+          Copy-Item scripts\windows\Chay-Tom-Ca-Khoe.cmd, scripts\windows\Chay-Backend.cmd $bundle
           Copy-Item node_modules "$bundle\node_modules" -Recurse
           Copy-Item app\build\windows\x64\runner\Release "$bundle\Windows" -Recurse
 
@@ -60,7 +62,7 @@ jobs:
           Copy-Item (Join-Path (Split-Path $node) 'LICENSE') "$bundle\runtime\LICENSE"
           Copy-Item "$bundle\Windows\msvcp140.dll", "$bundle\Windows\vcruntime140.dll", "$bundle\Windows\vcruntime140_1.dll" "$bundle\runtime"
           "Bản Windows nội bộ được build từ commit $env:GITHUB_SHA." | Set-Content "$bundle\PHIEN-BAN.txt" -Encoding UTF8
-          tar.exe -a -cf TomCaKhoe-Windows-NoiBo-x64.zip -C $stage TomCaKhoe-Windows-NoiBo
+          tar.exe -a -cf TomCaKhoe-DayDu-Windows-x64.zip -C $stage TomCaKhoe-Windows-NoiBo
           if ($LASTEXITCODE) { throw 'Không tạo được ZIP Windows' }
 
       - name: Kiểm tra gói đã giải nén trên Windows
@@ -68,7 +70,7 @@ jobs:
         run: |
           $check = Join-Path $env:RUNNER_TEMP 'kiem tra goi'
           New-Item -ItemType Directory $check | Out-Null
-          tar.exe -xf TomCaKhoe-Windows-NoiBo-x64.zip -C $check
+          tar.exe -xf TomCaKhoe-DayDu-Windows-x64.zip -C $check
           if ($LASTEXITCODE) { throw 'Không giải nén được gói Windows' }
           $bundle = Join-Path $check 'TomCaKhoe-Windows-NoiBo'
           .\scripts\windows\test_windows_noi_bo.ps1 -Bundle $bundle
@@ -76,7 +78,7 @@ jobs:
       - name: Lưu gói Windows nội bộ
         uses: actions/upload-artifact@v4
         with:
-          name: TomCaKhoe-Windows-NoiBo-x64
-          path: TomCaKhoe-Windows-NoiBo-x64.zip
+          name: TomCaKhoe-DayDu-Windows-x64
+          path: TomCaKhoe-DayDu-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
