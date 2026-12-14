@@ -13,13 +13,13 @@ const app = createApp(express());
 export const config = { maxDuration: 120 };
 
 /** Lắng nghe cổng PORT. Gọi trực tiếp (node server.js) hoặc từ từng tiến trình con của cluster.js. */
-export function start({ quiet = false } = {}) {
+export function start({ quiet = false, host } = {}) {
   const PORT = process.env.PORT || 3000;
-  const server = app.listen(PORT, () => {
+  const server = app.listen(PORT, host, () => {
     if (!quiet && otpProvider() === "demo")
       console.warn("CẢNH BÁO: OTP chế độ GIẢ LẬP (demo) — không xác minh quyền sở hữu số thử. Chỉ dùng test nội bộ.");
     if (quiet) return;
-    console.log(`Máy chủ đang chạy: http://localhost:${PORT}`);
+    console.log(`Máy chủ đang chạy: http://${host || "localhost"}:${PORT}`);
     console.log(aiConfigured() ? `AI: đã kết nối ${aiProvider()}` : "AI: chế độ DEMO (chưa có GEMINI_API_KEY / ANTHROPIC_API_KEY)");
     console.log(`Lưu trữ: ${storageKind}`);
     console.log(`Mã OTP: OTP_PROVIDER=${otpProvider()}`);
