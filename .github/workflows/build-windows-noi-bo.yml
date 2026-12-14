@@ -1,0 +1,75 @@
+name: Build Windows nội bộ
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Tải thư viện Flutter
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build ứng dụng Windows
+        working-directory: app
+        shell: powershell
+        run: .\tool\package_windows.ps1 -Local -ApiBase http://127.0.0.1:3000
+
+      - name: Đóng gói API và ứng dụng
+        shell: powershell
+        run: |
+          npm ci --omit=dev
+          if ($LASTEXITCODE) { throw 'Cài thư viện API thất bại' }
+          $stage = Join-Path $env:RUNNER_TEMP 'goi noi bo'
+          $bundle = Join-Path $stage 'TomCaKhoe-Windows-NoiBo'
+          New-Item -ItemType Directory -Force "$bundle\runtime", "$bundle\scripts", "$bundle\docs" | Out-Null
+
+          Copy-Item package.json, package-lock.json, server.js, src, public $bundle -Recurse
+          Copy-Item scripts\chay-noi-bo.js "$bundle\scripts"
+          Copy-Item docs\CHAY-TREN-MAY.md, docs\CHAY-TREN-RENDER.md, docs\HUONG-DAN-BUILD-WINDOWS.md, docs\HUONG-DAN-GEMINI-CLOUDFLARE.md "$bundle\docs"
+          Copy-Item scripts\windows\Chay-Tom-Ca-Khoe.cmd $bundle
+          Move-Item node_modules "$bundle\node_modules"
+          Copy-Item app\build\windows\x64\runner\Release "$bundle\Windows" -Recurse
+
+          $node = (Get-Command node.exe).Source
+          Copy-Item $node "$bundle\runtime\node.exe"
+          Copy-Item (Join-Path (Split-Path $node) 'LICENSE') "$bundle\runtime\LICENSE"
+          "Bản Windows nội bộ được build từ commit $env:GITHUB_SHA." | Set-Content "$bundle\PHIEN-BAN.txt" -Encoding UTF8
+          "AQUORA_BUNDLE=$bundle" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          tar.exe -a -cf TomCaKhoe-Windows-NoiBo-x64.zip -C $stage TomCaKhoe-Windows-NoiBo
+          if ($LASTEXITCODE) { throw 'Không tạo được ZIP Windows' }
+
+      - name: Kiểm tra gói đã giải nén trên Windows
+        shell: powershell
+        run: |
+          $check = Join-Path $env:RUNNER_TEMP 'kiem tra goi'
+          New-Item -ItemType Directory $check | Out-Null
+          tar.exe -xf TomCaKhoe-Windows-NoiBo-x64.zip -C $check
+          if ($LASTEXITCODE) { throw 'Không giải nén được gói Windows' }
+          $bundle = Join-Path $check 'TomCaKhoe-Windows-NoiBo'
+          .\scripts\windows\test_windows_noi_bo.ps1 -Bundle $bundle
+
+      - name: Lưu gói Windows nội bộ
+        uses: actions/upload-artifact@v4
+        with:
+          name: TomCaKhoe-Windows-NoiBo-x64
+          path: TomCaKhoe-Windows-NoiBo-x64.zip
+          if-no-files-found: error
+          retention-days: 14
